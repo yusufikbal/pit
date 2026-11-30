@@ -15,7 +15,7 @@ export const LAYOUT = {
   pitch: 150,
   labelWidth: 260,
   paddingX: 150,
-  paddingY: 20,
+  paddingY: 14,
   stem: 26,
   nodeRadius: 7,
   dateSize: 12.5,
@@ -53,7 +53,7 @@ export interface TimelineLayout {
 }
 
 /** Extra space above the labels for the "Today" pill. */
-export const TODAY_PILL = { height: 22, gap: 10 } as const;
+export const TODAY_PILL = { height: 22, gap: 6 } as const;
 
 // Approximate Inter advance widths (em). Conservative so wrapped text never exceeds the box.
 function charWidth(ch: string): number {

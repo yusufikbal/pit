@@ -33,6 +33,7 @@ export function HorizontalTimeline({ result, number, tone }: { result: PatentRes
   const events = mode === "key" ? keyEvents : allEvents;
   const today = todayIso();
   const layout = useMemo(() => computeLayout(events, { today }), [events, today]);
+  const [edges, setEdges] = useState({ left: false, right: false });
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const active = pinned ?? hover;
@@ -50,6 +51,21 @@ export function HorizontalTimeline({ result, number, tone }: { result: PatentRes
     const placeAbove = r.bottom + 260 > window.innerHeight && r.top > 280;
     return { id, left, top: placeAbove ? r.top - 10 : r.bottom + 10, placeAbove };
   }, []);
+
+  // Show the edge fades only where there is more content to scroll to.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () =>
+      setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [layout]);
 
   // Keep a pinned popover attached while scrolling/resizing; drop hover popovers.
   useEffect(() => {
@@ -122,9 +138,10 @@ export function HorizontalTimeline({ result, number, tone }: { result: PatentRes
         </p>
       ) : (
         <>
+          <div className="relative overflow-hidden rounded-[6px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_0_0_1px_rgba(0,0,0,0.035)]">
           <div
             ref={scrollRef}
-            className="pit-scroll overflow-x-auto overflow-y-hidden rounded-[6px] bg-white"
+            className="pit-scroll overflow-x-auto overflow-y-hidden"
             tabIndex={0}
             aria-label="Timeline, scroll horizontally"
           >
@@ -180,6 +197,16 @@ export function HorizontalTimeline({ result, number, tone }: { result: PatentRes
                 );
               })}
             </div>
+          </div>
+          {/* Edge fades: labels cut by the scroll area fade out instead of being clipped hard. */}
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-white to-transparent transition-opacity duration-200 ${edges.left ? "opacity-100" : "opacity-0"}`}
+          />
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-white to-transparent transition-opacity duration-200 ${edges.right ? "opacity-100" : "opacity-0"}`}
+          />
           </div>
 
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-[12.5px] text-mute" aria-label="Legend">
