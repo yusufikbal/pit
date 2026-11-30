@@ -36,7 +36,7 @@ describe("PNG export SVG", () => {
   it("contains report information and the full timeline, no UI elements", () => {
     const r = result("EP9000004");
     const { svg, width, height } = buildExportSvg(r, r.timeline, { background: "white", mode: "all" });
-    expect(svg).toContain("EP9000004B1");
+    expect(svg).toContain("EP 9000004 B1");
     expect(svg).toContain("Wireless charging coil arrangement");
     expect(svg).toContain("Example Proprietor GmbH");
     expect(svg).toContain("Patent Finally Revoked");
@@ -44,7 +44,7 @@ describe("PNG export SVG", () => {
     expect(svg).toContain("Not retrieved from the EPO");
     expect(svg).toContain("Opposition");
     expect(svg).toContain("Appeal");
-    expect(svg).toContain("DEMO DATA");
+    expect(svg).toContain("Demo data.");
     for (const e of r.timeline) expect(svg).toContain(e.date.split("-").reverse().join("."));
     expect(svg).not.toMatch(/<input|<button|Download PNG|Enter an EP/);
     expect(width).toBeGreaterThanOrEqual(computeLayout(r.timeline).width);
@@ -56,7 +56,7 @@ describe("PNG export SVG", () => {
     const { svg } = buildExportSvg(r, r.timeline, { background: "white", mode: "key" });
     expect(svg).toContain("European Patent Register (EPO), retrieved via EPO Open Patent Services");
     expect(svg).toContain("Data retrieved: 30.11.2026");
-    expect(svg).not.toContain("DEMO DATA");
+    expect(svg).not.toContain("Demo data.");
   });
 
   it("today marker: own slot between past and future events, shown in export", () => {

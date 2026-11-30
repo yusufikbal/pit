@@ -223,7 +223,7 @@ export function computeDeadlines(c: ManualCase, today: ISODate): { deadlines: De
   // Appeals
   c.appeals.forEach((a) => {
     const group = a.caseNumber.trim() || null;
-    const label = (s: string) => (group ? `${s} — ${group}` : s);
+    const label = (s: string) => (group ? `${s} (${group})` : s);
     const notice = d(a.noticeDate);
 
     const groundsNotified = d(a.groundsNotifiedDate);

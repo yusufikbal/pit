@@ -6,7 +6,7 @@ import { EmptyNote, Section } from "./Section";
 import { SourceLink } from "./SourceLink";
 
 const OUTCOME_LABEL: Record<OppositionDecision["outcome"], string> = {
-  rejected: "Opposition rejected — maintained as granted",
+  rejected: "Opposition rejected; patent maintained as granted",
   "maintained-amended": "Maintained in amended form",
   revoked: "Patent revoked",
   unknown: "Outcome not available",
@@ -51,19 +51,19 @@ export function OppositionPanel({ result }: { result: PatentResult }) {
         <Facts
           items={[
             {
-              label: "Opposition Division Decision",
+              label: "Opposition Division decision",
               value: decided.length ? decided.map((d) => OUTCOME_LABEL[d.outcome]).join("; ") : null,
             },
             {
-              label: "Date of Decision",
+              label: "Date of decision",
               value: decided.some((d) => d.date) ? decided.map((d) => formatDate(d.date)).join("; ") : null,
             },
-            { label: "Oral Proceedings", value: opp.oralProceedings.length ? opp.oralProceedings.map(hearingText).join("; ") : null },
-            { label: "Proprietor's Response", value: opp.proprietorResponseDate && formatDate(opp.proprietorResponseDate) },
-            { label: "Preliminary Opinion", value: opp.preliminaryOpinionDate && formatDate(opp.preliminaryOpinionDate) },
-            { label: "Grounds for Opposition", value: opp.grounds.length ? opp.grounds.join("; ") : null },
+            { label: "Oral proceedings", value: opp.oralProceedings.length ? opp.oralProceedings.map(hearingText).join("; ") : null },
+            { label: "Proprietor's response", value: opp.proprietorResponseDate && formatDate(opp.proprietorResponseDate) },
+            { label: "Preliminary opinion", value: opp.preliminaryOpinionDate && formatDate(opp.preliminaryOpinionDate) },
+            { label: "Grounds for opposition", value: opp.grounds.length ? opp.grounds.join("; ") : null },
           ]}
-          missingNote={opp.grounds.length ? undefined : "Grounds are set out in the notices of opposition (Register documents)"}
+          missingNote={opp.grounds.length ? undefined : "The grounds are set out in the notices of opposition (EPO documents)."}
         />
 
         <OpponentTable opponents={opp.opponents} withdrawn={withdrawn} showStatus={showStatus} />
@@ -74,8 +74,7 @@ export function OppositionPanel({ result }: { result: PatentResult }) {
   return (
     <Section
       id="opposition"
-      eyebrow="Opposition Division"
-      title="Opposition Proceedings"
+      title="Opposition"
       actions={<SourceLink href={p.documentListUrl}>EPO documents</SourceLink>}
     >
       {body}

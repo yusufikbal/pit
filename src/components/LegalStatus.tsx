@@ -1,4 +1,3 @@
-import { ShieldCheck, ShieldQuestion } from "lucide-react";
 import type { LegalStatus as LegalStatusT, LegalStatusCode } from "@/lib/types";
 
 export function statusColor(code: LegalStatusCode): {
@@ -45,93 +44,43 @@ export function statusColor(code: LegalStatusCode): {
   return { dot: "#C58A36", text: "#8A5A16", bg: "#FCF8F1", border: "#EEDCC0" };
 }
 
-/** Compact status badge. */
-export function StatusBadge({
-  code,
-  label,
-  large = false,
-}: {
-  code: LegalStatusCode;
-  label: string;
-  large?: boolean;
-}) {
+/** Compact status label (lists). */
+export function StatusBadge({ code, label }: { code: LegalStatusCode; label: string; large?: boolean }) {
   const c = statusColor(code);
   return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-md border font-semibold ${large ? "px-3.5 py-2 text-[17px]" : "px-2.5 py-1 text-[13px] font-medium"}`}
-      style={{ color: c.text, background: c.bg, borderColor: c.border }}
-    >
-      <span
-        className={`${large ? "size-2" : "size-1.5"} rounded-full`}
-        style={{ background: c.dot }}
-        aria-hidden
-      />
+    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium" style={{ color: c.text }}>
+      <span className="size-2 rounded-full" style={{ background: c.dot }} aria-hidden />
       {label}
     </span>
   );
 }
 
-/** Current procedural status with provenance and reasoning. */
-export function LegalStatus({
-  status,
-  large = false,
-}: {
-  status: LegalStatusT;
-  large?: boolean;
-}) {
+/** Current procedural status with its basis. */
+export function LegalStatus({ status, large = false }: { status: LegalStatusT; large?: boolean }) {
+  const c = statusColor(status.code);
   return (
-    <div>
-      {large && (
-        <p className="mb-1.5 text-[12px] font-medium text-slate-500">
-          Procedural status
+    <div className={large ? "border-l-[3px] pl-4" : ""} style={large ? { borderColor: c.dot } : undefined}>
+      {large && <p className="text-[12.5px] text-slate-500">Procedural status</p>}
+      {large ? (
+        <p className="mt-0.5 text-[21px] leading-snug font-semibold" style={{ color: c.text }}>
+          {status.label}
         </p>
+      ) : (
+        <StatusBadge code={status.code} label={status.label} />
       )}
-      <div
-        className={`flex flex-wrap items-center gap-2 ${large ? "lg:justify-end" : ""}`}
-      >
-        <StatusBadge code={status.code} label={status.label} large={large} />
-        {!large && (
-          <span
-            className="inline-flex items-center gap-1 text-[11.5px] text-slate-500"
-            title="This classification is derived by PIT from EPO Register data. It is not an official EPO status."
-          >
-            {status.verified ? (
-              <ShieldCheck className="size-3.5 text-slate-400" aria-hidden />
-            ) : (
-              <ShieldQuestion className="size-3.5 text-slate-400" aria-hidden />
-            )}
-            PIT classification{status.verified ? "" : " · not fully verified"}
-          </span>
-        )}
-      </div>
-      {status.detail && (
-        <p
-          className={`mt-2 text-slate-600 ${large ? "text-[14px]" : "text-[13px]"}`}
-        >
-          {status.detail}
-        </p>
-      )}
-      <details className="group mt-2">
-        <summary className="cursor-pointer list-none text-[12px] text-slate-500 hover:text-navy">
-          {large && (
-            <span>
-              PIT classification{status.verified ? "" : " (not fully verified)"}{" "}
-              ·{" "}
-            </span>
-          )}
-          <span className="underline decoration-line underline-offset-2">
-            How was this determined?
-          </span>
+      {status.detail && <p className={`mt-1 text-slate-600 ${large ? "text-[14px]" : "text-[13px]"}`}>{status.detail}</p>}
+      <details className="mt-2">
+        <summary className="cursor-pointer list-none text-[12.5px] text-slate-500 hover:text-navy">
+          <span className="underline decoration-slate-300 underline-offset-4">Basis of classification</span>
+          {!status.verified && <span className="ml-1.5 text-slate-400">(not fully verified)</span>}
         </summary>
-        <ul className="mt-2 space-y-1 border-l border-line pl-3 text-left text-[12.5px] text-slate-600">
+        <ul className="mt-2 space-y-1.5 text-left text-[13px] leading-relaxed text-slate-600">
           {status.reasoning.map((r, i) => (
             <li key={i}>{r}</li>
           ))}
           <li className="text-slate-500">
-            EPO Register status:{" "}
-            {status.epoStatusText
-              ? `“${status.epoStatusText}”`
-              : "Not available"}
+            Register status: {status.epoStatusText ? `“${status.epoStatusText}”` : "not available"}. This classification is
+            made by PIT and is not an official EPO statement.
           </li>
         </ul>
       </details>

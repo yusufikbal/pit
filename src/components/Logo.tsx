@@ -12,7 +12,7 @@ export function Logo({ height = 48, showTagline = false, className = "" }: LogoP
     <div className={`flex flex-col items-center ${className}`}>
       <svg
         role="img"
-        aria-label="PIT — Patent Intelligence & Tracking"
+        aria-label="PIT, Patent Intelligence & Tracking"
         width={width}
         height={height}
         viewBox={`0 0 ${LOGO_VIEWBOX.width} ${LOGO_VIEWBOX.height}`}

@@ -1,14 +1,13 @@
 "use client";
 
-import { FlaskConical, Globe, PencilLine, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { HISTORY_EVENT, loadHistory, migrateLegacyDraft, removeHistory, type HistoryEntry, type HistorySource } from "@/lib/history";
 import { statusColor } from "./LegalStatus";
 
-const SOURCE: Record<HistorySource, { label: string; Icon: typeof Globe; title: string }> = {
-  live: { label: "Live", Icon: Globe, title: "Retrieved from the European Patent Register (Live mode)" },
-  demo: { label: "Demo", Icon: FlaskConical, title: "Demo data" },
-  manual: { label: "Manual", Icon: PencilLine, title: "Entered manually" },
+const SOURCE: Record<HistorySource, { label: string; title: string }> = {
+  live: { label: "Register", title: "Retrieved from the European Patent Register" },
+  demo: { label: "Demo", title: "Demo data" },
+  manual: { label: "Manual", title: "Entered manually" },
 };
 
 function relative(iso: string) {
@@ -40,7 +39,7 @@ export function HistoryList({
   onOpen,
   filter,
   limit = 8,
-  title = "Recent",
+  title = "Recently viewed",
 }: {
   onOpen: (entry: HistoryEntry) => void;
   filter?: HistorySource[];
@@ -55,49 +54,44 @@ export function HistoryList({
 
   return (
     <section aria-label={title} className="w-full">
-      <div className="mb-1.5 flex items-baseline justify-between px-1">
-        <h2 className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">{title}</h2>
+      <div className="mb-2 flex items-baseline justify-between border-b border-slate-300 pb-2">
+        <h2 className="font-serif text-[17px] font-semibold text-navy">{title}</h2>
         {items.length > limit && (
-          <button type="button" onClick={() => setExpanded((x) => !x)} className="text-[12px] text-slate-400 hover:text-navy">
-            {expanded ? "Show less" : `Show all ${items.length}`}
+          <button type="button" onClick={() => setExpanded((x) => !x)} className="text-[12.5px] text-slate-500 hover:text-navy">
+            {expanded ? "Show fewer" : `Show all ${items.length}`}
           </button>
         )}
       </div>
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
+      <ul className="divide-y divide-slate-200">
         {shown.map((e) => {
           const s = SOURCE[e.source];
           const c = e.statusCode ? statusColor(e.statusCode) : null;
           return (
-            <li key={e.key} className="group flex items-center gap-1">
+            <li key={e.key} className="group flex items-center">
               <button
                 type="button"
                 onClick={() => onOpen(e)}
-                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-brand-blue"
+                className="flex min-w-0 flex-1 items-baseline gap-4 py-2.5 text-left hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-navy"
               >
-                <span
-                  title={s.title}
-                  className="inline-flex w-[66px] shrink-0 items-center gap-1 text-[11px] font-medium text-slate-500"
-                >
-                  <s.Icon className="size-3" aria-hidden />
-                  {s.label}
-                </span>
-                <span className="w-[112px] shrink-0 truncate text-[13px] font-semibold text-navy tabular">{e.number}</span>
-                <span className="hidden min-w-0 flex-1 truncate text-[12.5px] text-slate-500 sm:block">{e.title ?? ""}</span>
+                <span className="w-[118px] shrink-0 text-[14px] font-semibold text-navy tabular">{e.number}</span>
+                <span className="hidden min-w-0 flex-1 truncate text-[13px] text-slate-600 sm:block">{e.title ?? ""}</span>
                 {e.statusLabel && c && (
-                  <span className="hidden shrink-0 items-center gap-1.5 text-[12px] md:inline-flex" style={{ color: c.text }}>
-                    <span className="size-1.5 rounded-full" style={{ background: c.dot }} aria-hidden />
+                  <span className="hidden shrink-0 text-[12.5px] md:inline" style={{ color: c.text }}>
                     {e.statusLabel}
                   </span>
                 )}
-                <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-slate-400 sm:ml-0">{relative(e.savedAt)}</span>
+                <span title={s.title} className="w-[64px] shrink-0 text-right text-[11.5px] text-slate-400">
+                  {s.label}
+                </span>
+                <span className="w-[70px] shrink-0 text-right text-[11.5px] text-slate-400 tabular">{relative(e.savedAt)}</span>
               </button>
               <button
                 type="button"
                 onClick={() => removeHistory(e.key)}
                 aria-label={`Remove ${e.number} from the list`}
-                className="mr-1.5 rounded p-1 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#A12F2F] focus-visible:opacity-100"
+                className="ml-2 px-1 text-[16px] leading-none text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#A12F2F] focus-visible:opacity-100"
               >
-                <X className="size-3.5" aria-hidden />
+                ×
               </button>
             </li>
           );

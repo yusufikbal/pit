@@ -246,7 +246,7 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
         [
           ...reasoning,
           `${pending.length} appeal(s) pending${pending.map((a) => (a.caseNumber ? ` ${a.caseNumber}` : "")).join(",")}.`,
-          "Art. 106(1) EPC: the appeal has suspensive effect — the Opposition Division decision is not final.",
+          "Art. 106(1) EPC: the appeal has suspensive effect; the Opposition Division decision is not final.",
         ],
         epoStatusText,
         `Decision under appeal: ${OUTCOME_TEXT[latestDecision.outcome]} (not final)`,
@@ -424,7 +424,7 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
             : "No appeal recorded and the appeal period has expired.",
         ],
         epoStatusText,
-        periodPossiblyOpen ? "Interlocutory decision — not yet final" : null,
+        periodPossiblyOpen ? "Interlocutory decision, not yet final" : null,
       );
 
     default:

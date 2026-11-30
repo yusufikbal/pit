@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowLeft, FilePlus2, PencilLine, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   deleteManualCase,
@@ -31,7 +30,7 @@ import { DeadlinesPanel } from "./DeadlinesPanel";
 import { HistoryList } from "./HistoryList";
 import { HorizontalTimeline } from "./HorizontalTimeline";
 import { LegalStatus } from "./LegalStatus";
-import { Section } from "./Section";
+import { Section, TextButton } from "./Section";
 
 const OD_OUTCOMES: { value: OdOutcome; label: string }[] = [
   { value: "", label: "No decision yet" },
@@ -56,21 +55,21 @@ const ROLES: { value: AppellantRole; label: string }[] = [
 
 function Group({ title, children, onRemove }: { title: string; children: React.ReactNode; onRemove?: () => void }) {
   return (
-    <div className="rounded-md border border-line">
-      <div className="flex items-center justify-between border-b border-line bg-[#F8FAFC] px-3 py-2">
-        <p className="text-[12.5px] font-semibold text-slate-700">{title}</p>
+    <div className="border-l-2 border-slate-200 pl-4">
+      <div className="mb-3 flex items-baseline justify-between">
+        <p className="text-[13.5px] font-semibold text-slate-800">{title}</p>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
             aria-label={`Remove ${title}`}
-            className="rounded p-1 text-slate-400 hover:bg-white hover:text-[#A12F2F]"
+            className="text-[12.5px] text-slate-400 hover:text-[#A12F2F]"
           >
-            <Trash2 className="size-3.5" aria-hidden />
+            Remove
           </button>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </div>
   );
 }
@@ -80,10 +79,9 @@ function AddButton({ onClick, children }: { onClick: () => void; children: React
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:border-brand-blue hover:text-navy"
+      className="text-[13.5px] font-medium text-brand-blue underline decoration-slate-300 underline-offset-4 hover:text-navy"
     >
-      <Plus className="size-3.5" aria-hidden />
-      {children}
+      + {children}
     </button>
   );
 }
@@ -161,50 +159,35 @@ export function ManualMode({
   const hasGrant = !!result.patent.grantDate;
 
   return (
-    <div className="space-y-5 pit-fade-up">
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-line bg-[#F8FAFC] px-4 py-3">
-        <div className="flex items-start gap-2.5">
-          <PencilLine className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />
-          <div className="text-[13px] text-slate-600">
-            <p>
-              <strong className="font-semibold text-navy">Manual mode.</strong> No data is retrieved from the EPO. Enter
-              the dates from the Register or the EPO communications; time limits are calculated automatically.
-            </p>
-            <p className="mt-0.5 text-[12px] text-slate-500">
-              Cases are saved automatically in this browser only. Results are not verified against the European Patent Register.
-            </p>
-          </div>
+    <div className="space-y-10 pit-fade-up">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-2xl">
+          <h1 className="font-serif text-[28px] leading-tight font-semibold text-navy">Manual entry</h1>
+          <p className="mt-2 text-[14.5px] text-slate-600">
+            Enter the dates from the Register or from the EPO communications. PIT calculates the opposition and appeal
+            time limits as you type. Nothing is retrieved from the EPO, and cases are stored in this browser only.
+          </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
+        <div className="flex items-center gap-5">
+          <TextButton
             onClick={() => {
               keyRef.current = null;
               fallbackId.current = newId("case");
               setC(emptyCase(""));
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:text-navy"
           >
-            <FilePlus2 className="size-3.5" aria-hidden />
             New case
-          </button>
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:text-navy"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden />
-            Search
-          </button>
+          </TextButton>
+          <TextButton onClick={onBack}>Back to search</TextButton>
         </div>
       </div>
 
       <HistoryList title="Saved manual cases" filter={["manual"]} limit={5} onOpen={onOpenEntry} />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         {/* ── Form ── */}
         <div className="space-y-5">
-          <Section id="manual-patent" eyebrow="Manual entry" title="Patent">
+          <Section id="manual-patent" title="Patent">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextInput label="Publication number" value={c.publicationNumber} onChange={(v) => set("publicationNumber", v)} placeholder="EP3689365B1" />
               <DateInput
@@ -225,7 +208,7 @@ export function ManualMode({
             </div>
           </Section>
 
-          <Section id="manual-opposition" eyebrow="Opposition Division" title="Oppositions">
+          <Section id="manual-opposition" title="Opposition">
             <div className="space-y-3">
               {c.oppositions.map((o, i) => (
                 <Group key={o.id} title={`Opponent ${i + 1}`} onRemove={() => remove("oppositions", o.id)}>
@@ -242,7 +225,7 @@ export function ManualMode({
               {c.odRounds.map((r, i) => (
                 <Group
                   key={r.id}
-                  title={c.odRounds.length > 1 ? `Opposition Division — round ${i + 1}` : "Opposition Division"}
+                  title={c.odRounds.length > 1 ? `Opposition Division, round ${i + 1}` : "Opposition Division"}
                   onRemove={() => remove("odRounds", r.id)}
                 >
                   <DateInput label="Summons dispatched" value={r.summonsDispatchDate} onChange={(v) => update("odRounds", r.id, { summonsDispatchDate: v })} />
@@ -283,7 +266,7 @@ export function ManualMode({
             </div>
           </Section>
 
-          <Section id="manual-appeal" eyebrow="Boards of Appeal" title="Appeals">
+          <Section id="manual-appeal" title="Appeal">
             <div className="space-y-3">
               {c.appeals.map((a, i) => (
                 <Group key={a.id} title={a.caseNumber.trim() || `Appeal ${i + 1}`} onRemove={() => remove("appeals", a.id)}>
@@ -334,7 +317,7 @@ export function ManualMode({
             </div>
           </Section>
 
-          <Section id="manual-limits" eyebrow="Optional" title="Other time limits set by the EPO">
+          <Section id="manual-limits" title="Other time limits (optional)">
             <p className="mb-3 text-[12.5px] text-slate-500">
               E.g. the proprietor&apos;s reply to the notices of opposition (Rule 79(1) EPC, usually 4 months) or a
               communication under Rule 81(2) EPC. The period is set in the communication.
@@ -360,20 +343,18 @@ export function ManualMode({
 
         {/* ── Live results ── */}
         <aside className="space-y-5 lg:sticky lg:top-4">
-          <section className="rounded-lg border border-line bg-white px-5 py-4" aria-label="Procedural status">
-            <p className="mb-2 text-[11.5px] font-medium tracking-wide text-slate-500">Procedural Status</p>
+          <section className="border-t border-slate-300 pt-6" aria-label="Procedural status">
             {hasGrant ? (
-              <LegalStatus status={result.status} />
+              <LegalStatus status={result.status} large />
             ) : (
-              <p className="text-[13px] text-slate-500">Enter the date of the mention of grant.</p>
+              <p className="text-[14px] text-slate-500">Enter the date of the mention of grant to start.</p>
             )}
           </section>
-          <section className="rounded-lg border border-line bg-white px-5 py-4" aria-labelledby="deadlines-title">
-            <p className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">Calculated</p>
-            <h2 id="deadlines-title" className="mb-3 text-[16px] font-semibold text-navy">
-              Critical Time Limits
+          <section aria-labelledby="deadlines-title">
+            <h2 id="deadlines-title" className="mb-3 font-serif text-[19px] font-semibold text-navy">
+              Time limits
             </h2>
-            <DeadlinesPanel deadlines={result.deadlines ?? []} compact />
+            <DeadlinesPanel deadlines={result.deadlines ?? []} compact narrow />
           </section>
         </aside>
       </div>
@@ -382,7 +363,7 @@ export function ManualMode({
         <>
           <DataQualityNotice result={result} />
           <HorizontalTimeline result={result} />
-          <Section id="manual-deadlines-detail" eyebrow="Calculated" title="Time Limits — Details">
+          <Section id="manual-deadlines-detail" title="Time limits in detail">
             <DeadlinesPanel deadlines={result.deadlines ?? []} />
           </Section>
           <ResultFooter result={result} />

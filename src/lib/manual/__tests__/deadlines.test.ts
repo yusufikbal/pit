@@ -184,7 +184,7 @@ describe("manual mode — opposition period and export", () => {
     const r = buildManualResult(caseWith({ grantDate: "01.06.2026" }), new Date("2026-11-30T12:00:00Z"));
     const { svg } = buildExportSvg(r, r.timeline, { background: "white", mode: "key" });
     expect(svg).toContain("manual entry by the user");
-    expect(svg).toContain("FROM MANUAL ENTRY");
+    expect(svg).toContain("Procedural status (from manual entry)");
     expect(svg).not.toContain("retrieved via EPO Open Patent Services");
   });
 

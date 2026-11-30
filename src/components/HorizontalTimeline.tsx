@@ -104,8 +104,7 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
   return (
     <Section
       id="timeline"
-      eyebrow="Timeline"
-      title="Legal Proceedings Timeline"
+      title="Procedural timeline"
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <TimelineFilters mode={mode} onChange={setMode} counts={{ key: keyEvents.length, all: allEvents.length }} />
@@ -117,13 +116,13 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
         <p className="py-10 text-center text-[14px] text-slate-500">
           {result.timeline.length === 0
             ? "No timeline events could be derived from the available Register data."
-            : "No key events. Switch to “All Events” to see all records."}
+            : "No key events. Switch to “All events” to see all records."}
         </p>
       ) : (
         <>
           <div
             ref={scrollRef}
-            className="pit-scroll -mx-5 overflow-x-auto overflow-y-hidden px-0 sm:-mx-6"
+            className="pit-scroll overflow-x-auto overflow-y-hidden rounded-md border border-slate-200 bg-[#FBFCFD]"
             tabIndex={0}
             aria-label="Timeline, scroll horizontally"
           >
@@ -181,32 +180,32 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
             </div>
           </div>
 
-          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-[12px] text-slate-600" aria-label="Legend">
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-slate-500" aria-label="Legend">
             {(
               [
                 ["grant", "Grant"],
                 ["opposition", "Opposition"],
                 ["appeal", "Appeal"],
-                ["positive", "Favourable final outcome"],
+                ["positive", "Final, favourable"],
                 ["negative", "Final revocation"],
               ] as const
             ).map(([k, label]) => (
               <li key={k} className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full" style={{ background: TONE[k].fill }} aria-hidden />
+                <span className="size-2 rounded-full" style={{ background: TONE[k].fill }} aria-hidden />
                 {label}
               </li>
             ))}
             <li className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full border-[1.5px] border-dashed border-slate-500" aria-hidden />
-              Scheduled / future
+              <span className="size-2 rounded-full border border-dashed border-slate-500" aria-hidden />
+              Scheduled
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="flex size-2.5 items-center justify-center rounded-full bg-slate-500" aria-hidden>
-                <span className="size-1 rounded-full bg-white" />
+              <span className="flex size-2 items-center justify-center rounded-full bg-slate-500" aria-hidden>
+                <span className="size-[3px] rounded-full bg-white" />
               </span>
-              Calculated by PIT
+              Calculated
             </li>
-            <li className="ml-auto text-slate-400">Evenly spaced — not to time scale</li>
+            <li className="ml-auto text-slate-400">Not to time scale</li>
           </ul>
         </>
       )}

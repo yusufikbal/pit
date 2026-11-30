@@ -8,7 +8,7 @@
 import { addMonths, compareIso, todayIso } from "../dates";
 import { normalizePatentNumber } from "../patentNumber";
 import { registerUrl, documentListUrl, boardsOfAppealSearchUrl } from "../links";
-import { finalizeTimeline, type Candidate } from "../services/buildResult";
+import { BOARD_TITLE, finalizeTimeline, type Candidate } from "../services/buildResult";
 import { classifyLegalStatus } from "../services/legalStatus";
 import { formatAppealNumber } from "../services/recordClassifier";
 import type {
@@ -37,13 +37,6 @@ const OD_TYPE = {
   "maintained-amended": "PATENT_MAINTAINED_AS_AMENDED",
   revoked: "PATENT_REVOKED",
 } as const;
-const BOARD_TEXT: Record<string, string> = {
-  dismissed: "Appeal dismissed",
-  remitted: "Case remitted to the Opposition Division",
-  revoked: "Patent revoked by the Board",
-  "maintained-amended": "Patent maintained as amended",
-  "maintained-granted": "Patent maintained as granted",
-};
 
 function hearing(dateStr: string, held: boolean, today: ISODate): Hearing | null {
   const date = d(dateStr);
@@ -115,7 +108,7 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
       dateKind: many ? "Date of filing of the first notice of opposition" : "Date of filing of the notice of opposition",
       title: many ? `Oppositions Filed (${withDate.length})` : "Opposition Filed",
       party: many ? `First: ${byDate.get(firstOpp)![0].name}` : withDate[0].name,
-      description: withDate.map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")} — ${o.name}`).join("\n"),
+      description: withDate.map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")}  ${o.name}`).join("\n"),
       phase: "opposition",
       inAll: !many,
     });
@@ -285,7 +278,7 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
           type: lead.outcome === "remitted" ? "CASE_REMITTED" : "BOARD_DECISION",
           date: decisionDate,
           dateKind: "Date of decision",
-          title: lead.outcome === "remitted" ? "Case Remitted to Opposition Division" : `Board of Appeal Decision — ${BOARD_TEXT[lead.outcome]}`,
+          title: lead.outcome === "remitted" ? "Case Remitted to Opposition Division" : BOARD_TITLE[lead.outcome] ?? "Board of Appeal Decision",
           party: caseNumber,
           phase: "appeal",
           group: gid,
@@ -342,10 +335,10 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
       dateKind: dl.period ? `End of time limit (${dl.legalBasis})` : `Date set by the EPO (${dl.legalBasis})`,
       title: isPeriodEnd ? "Opposition Deadline" : `Deadline: ${dl.label}`,
       description: [
-        `${dl.legalBasis}${dl.period ? ` — ${dl.period} from ${dl.trigger.label.toLowerCase()}` : ""}.`,
+        `${dl.legalBasis}${dl.period ? `, ${dl.period} from ${dl.trigger.label.toLowerCase()}` : ""}.`,
         dl.startBasis,
         dl.extended ? `Extended from ${dl.rawDate} (weekend, Rule 134(1) EPC).` : null,
-        dl.metBy ? `${dl.metBy.label}: ${dl.metBy.date}${dl.state === "late" ? " — after the time limit" : ""}.` : null,
+        dl.metBy ? `${dl.metBy.label}: ${dl.metBy.date}${dl.state === "late" ? ", after the time limit" : ""}.` : null,
         dl.note,
       ]
         .filter(Boolean)
@@ -377,7 +370,7 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     appealPeriodEnd: latestAppealPeriodEnd(deadlines, c),
   });
   status.verified = false;
-  status.reasoning = ["Based on manually entered data — not verified against the European Patent Register.", ...status.reasoning];
+  status.reasoning = ["Based on manually entered data; not checked against the European Patent Register.", ...status.reasoning];
   if (status.code === "NO_OPPOSITION_FILED") status.detail = "No opposition entered";
 
   const timeline = finalizeTimeline(candidates, status).map((e) => {

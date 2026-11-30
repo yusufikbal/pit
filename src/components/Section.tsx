@@ -1,34 +1,46 @@
 interface SectionProps {
   id?: string;
-  eyebrow: string;
+  /** Kept for compatibility; not rendered (no eyebrow labels in the document layout). */
+  eyebrow?: string;
   title: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }
 
-export function Section({ id, eyebrow, title, actions, children, className = "" }: SectionProps) {
+/** Document-style section: serif heading on a hairline rule, no card chrome. */
+export function Section({ id, title, actions, children, className = "" }: SectionProps) {
   return (
-    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className={`rounded-lg border border-line bg-white ${className}`}>
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-        <div>
-          <p className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">{eyebrow}</p>
-          <h2 id={id ? `${id}-title` : undefined} className="mt-0.5 text-[18px] font-semibold text-navy">
-            {title}
-          </h2>
-        </div>
-        {actions}
+    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className={`border-t border-slate-300 pt-6 ${className}`}>
+      <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
+        <h2 id={id ? `${id}-title` : undefined} className="font-serif text-[22px] leading-tight font-semibold text-navy">
+          {title}
+        </h2>
+        {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
       </header>
-      <div className="px-5 py-5 sm:px-6">{children}</div>
+      {children}
     </section>
   );
 }
 
 export function EmptyNote({ title, children, tone = "neutral" }: { title: string; children?: React.ReactNode; tone?: "neutral" | "warn" }) {
   return (
-    <div className={`rounded-md border px-4 py-3 ${tone === "warn" ? "border-amber/40 bg-[#FCF8F1]" : "border-line bg-[#F8FAFC]"}`}>
-      <p className="text-[14px] font-medium text-slate-800">{title}</p>
-      {children && <p className="mt-0.5 text-[13px] text-slate-600">{children}</p>}
+    <div className={`border-l-2 py-1 pl-4 ${tone === "warn" ? "border-amber" : "border-slate-300"}`}>
+      <p className="text-[15px] font-medium text-slate-800">{title}</p>
+      {children && <p className="mt-0.5 text-[14px] text-slate-600">{children}</p>}
     </div>
+  );
+}
+
+/** Plain text button used for secondary actions. */
+export function TextButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-[13.5px] font-medium text-brand-blue underline decoration-slate-300 underline-offset-4 hover:text-navy hover:decoration-navy"
+    >
+      {children}
+    </button>
   );
 }

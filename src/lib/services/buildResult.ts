@@ -64,6 +64,14 @@ export const EVENT_TITLES: Record<TimelineEventType, string> = {
   OTHER: "Procedural Step",
 };
 
+export const BOARD_TITLE: Record<string, string> = {
+  dismissed: "Board Decision: Appeal Dismissed",
+  revoked: "Board Decision: Patent Revoked",
+  "maintained-amended": "Board Decision: Maintained as Amended",
+  "maintained-granted": "Board Decision: Maintained as Granted",
+  "set-aside": "Board Decision: Decision Set Aside",
+};
+
 const NON_KEY: Set<TimelineEventType> = new Set(["OPPOSITION_WITHDRAWN", "OTHER"]);
 /** Facts that occur once; different sources may carry different dates for them. */
 const SINGLETON: Set<TimelineEventType> = new Set(["PATENT_GRANTED", "NO_OPPOSITION_FILED", "OPPOSITION_DEADLINE"]);
@@ -188,13 +196,13 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
   if (!grantDate) missing.push("Grant Date");
 
   const biblioSrc = (label: string, code?: string): SourceReference => ({
-    label: `European Patent Register — ${label}`,
+    label: `European Patent Register: ${label}`,
     url: regUrl,
     recordId: `biblio:${label}`,
     code: code ?? null,
   });
   const docSrc = (label: string, recordId: string | null, code: string | null): SourceReference => ({
-    label: `European Patent Register — ${label}`,
+    label: `European Patent Register: ${label}`,
     url: docListUrl ?? regUrl,
     recordId,
     code,
@@ -224,7 +232,7 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
       provenance: "pit-derived",
       description:
         "Calculated by PIT: 9 months from the mention of grant (Art. 99(1) EPC). Subject to extension under Rule 134 EPC.",
-      source: biblioSrc("publication reference (B1) — PIT calculation"),
+      source: biblioSrc("publication reference (B1), PIT calculation"),
       priority: 0,
     });
   }
@@ -288,7 +296,7 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
       dateKind: many ? "Date of filing of the first notice of opposition" : "Date of filing of the notice of opposition",
       title: many ? `Oppositions Filed (${all.length})` : "Opposition Filed",
       party: many ? `First: ${byFilingDate.get(first)![0].name}` : all[0].name,
-      description: all.map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")} — ${o.name}`).join("\n"),
+      description: all.map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")}  ${o.name}`).join("\n"),
       phase: "opposition",
       source: biblioSrc("opposition data (date-opposition-filed)"),
       priority: 0,
@@ -737,20 +745,11 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     }
     if (a.decision?.date) {
       const oc = a.decision.outcome;
-      const ocText: Record<string, string> = {
-        dismissed: "Appeal dismissed",
-        remitted: "Case remitted to the Opposition Division",
-        revoked: "Patent revoked by the Board",
-        "maintained-amended": "Patent maintained as amended",
-        "maintained-granted": "Patent maintained as granted",
-        "set-aside": "Decision under appeal set aside",
-        unknown: "Outcome not available",
-      };
       candidates.push({
         type: oc === "remitted" ? "CASE_REMITTED" : "BOARD_DECISION",
         date: a.decision.date,
         dateKind: "Date of decision",
-        title: oc === "remitted" ? "Case Remitted to Opposition Division" : `Board of Appeal Decision — ${ocText[oc]}`,
+        title: oc === "remitted" ? "Case Remitted to Opposition Division" : BOARD_TITLE[oc] ?? "Board of Appeal Decision",
         description: a.decision.sourceText ? `Register: "${a.decision.sourceText}"` : null,
         party: a.caseNumber,
         phase: "appeal",
@@ -832,6 +831,7 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     candidates.push({
       type: "PATENT_REVOKED",
       date: raw.revocationDate,
+      title: "Revocation Takes Effect",
       dateKind: "Date of revocation (Register)",
       phase: oppositionAppeals.length ? "appeal" : "opposition",
       description: "Date of revocation as recorded in the European Patent Register.",

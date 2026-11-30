@@ -7,7 +7,7 @@ import type { ManualCase } from "@/lib/manual/model";
 import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
-import { DataQualityNotice, ResultFooter } from "./DataNotices";
+import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { DemoBanner, DemoCatalog } from "./DemoNotice";
 import { ErrorState } from "./ErrorState";
 import { HistoryList } from "./HistoryList";
@@ -20,6 +20,7 @@ import { OppositionPanel } from "./OppositionPanel";
 import { PatentOverview } from "./PatentOverview";
 import { PatentSearch } from "./PatentSearch";
 import { ResultDeadlines } from "./ResultDeadlines";
+import { TextButton } from "./Section";
 
 type State =
   | { phase: "idle" }
@@ -153,57 +154,27 @@ export function PitApp() {
 
   const searched = state.phase !== "idle";
   const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
+  const changeMode = (m: DataMode) => {
+    setMode(m);
+    if (state.phase === "success" || state.phase === "error") {
+      // Re-run the current query in the newly chosen mode; never mix modes.
+      void search(state.query, m);
+    }
+  };
 
   return (
-    <div className="min-h-screen">
-      {mode === "demo" && state.phase !== "manual" && (
-        <div className="bg-[#8A5A16] px-4 py-1.5 text-center text-[12px] font-medium tracking-wide text-white">
-          DEMO MODE — sample data only, not live European Patent Register data
-        </div>
-      )}
-      <div
-        className="transition-[padding] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]"
-        style={{ paddingTop: searched ? 24 : "max(40px, calc(42vh - 150px))" }}
-      >
-        <div className="mx-auto flex max-w-2xl flex-col items-center px-4">
-          <button
-            type="button"
-            onClick={goHome}
-            aria-label="PIT home"
-            className="origin-center rounded transition-transform duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-blue"
-            style={{ transform: searched ? "scale(0.62)" : "scale(1)" }}
-            tabIndex={searched ? 0 : -1}
-          >
-            <Logo height={60} showTagline />
-          </button>
-          <div className={`w-full transition-[margin] duration-500 ${searched ? "-mt-3" : "mt-9"}`}>
-            <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v, mode)} compact={searched} />
+    <div className={`flex min-h-screen flex-col ${mode === "demo" ? "border-t-[3px] border-[#C58A36]" : ""}`}>
+      {!searched ? (
+        <div className="flex flex-1 flex-col items-center px-4" style={{ paddingTop: "max(48px, calc(38vh - 150px))" }}>
+          <Logo height={58} showTagline />
+          <div className="mt-10 w-full max-w-[620px]">
+            <PatentSearch key={searchKey} initialValue="" onSearch={(v) => void search(v, mode)} />
           </div>
-          <div className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-2 ${searched ? "mt-2.5" : "mt-5"}`}>
-            <ModeSwitch
-              mode={mode}
-              onChange={(m) => {
-                setMode(m);
-                if (state.phase === "success" || state.phase === "error") {
-                  // Re-run the current query in the newly chosen mode; never mix modes.
-                  void search(state.query, m);
-                }
-              }}
-            />
-            {state.phase !== "manual" && (
-              <button
-                type="button"
-                onClick={() => openManual(state.phase === "idle" ? "" : state.query)}
-                className="text-[12.5px] text-slate-400 underline decoration-line underline-offset-4 transition-colors hover:text-navy"
-              >
-                Enter dates manually
-              </button>
-            )}
+          <div className="mt-4 flex w-full max-w-[620px] flex-wrap items-start justify-between gap-3">
+            <ModeSwitch mode={mode} onChange={changeMode} />
+            <TextButton onClick={() => openManual("")}>Enter dates manually</TextButton>
           </div>
-        </div>
-
-        {state.phase === "idle" && (
-          <div className="mx-auto mt-10 flex max-w-2xl flex-col gap-6 px-4 pb-16">
+          <div className="mt-12 flex w-full max-w-[620px] flex-col gap-10 pb-16">
             {mode === "demo" && (
               <DemoCatalog
                 onPick={(n) => {
@@ -214,61 +185,85 @@ export function PitApp() {
             )}
             <HistoryList onOpen={openEntry} />
           </div>
-        )}
-      </div>
-
-      {searched && (
-        <main className="mx-auto mt-8 max-w-6xl px-4 sm:px-6" aria-live="polite">
-          {state.phase === "loading" && <LoadingState number={state.display} demo={state.mode === "demo"} />}
-          {state.phase === "error" && (
-            <ErrorState
-              error={state.error}
-              onRetry={() => void search(state.query, state.mode)}
-              onManual={() => openManual(state.query)}
-              onDemo={
-                state.mode === "live"
-                  ? () => {
-                      setMode("demo");
-                      setState({ phase: "idle" });
-                      setSearchKey((k) => k + 1);
-                      setUrl({ q: null, demo: "1" });
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {state.phase === "manual" && (
-            <ManualMode
-              key={state.nonce}
-              prefill={state.query}
-              initialCase={state.initialCase}
-              caseKey={state.caseKey}
-              onBack={goHome}
-              onOpenEntry={openEntry}
-            />
-          )}
-          {state.phase === "success" && (
-            <div key={state.data.retrievedAt + state.data.normalizedNumber} className="space-y-5 pit-fade-up">
-              {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
-              <PatentOverview result={state.data} />
-              <DataQualityNotice result={state.data} />
-              <HorizontalTimeline result={state.data} />
-              <ResultDeadlines
-                result={state.data}
-                onEdit={() => {
-                  const c = resultToManualCase(state.data);
-                  const key = historyKey("manual", c.publicationNumber);
-                  saveManualCase(key, c);
-                  openManual("", c, key);
-                }}
-              />
-              <OppositionPanel result={state.data} />
-              <AppealPanel result={state.data} />
-              <ResultFooter result={state.data} />
+        </div>
+      ) : (
+        <>
+          <header className="pit-fade-down border-b border-slate-200 bg-white">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+              <button
+                type="button"
+                onClick={goHome}
+                aria-label="PIT home"
+                className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-navy"
+              >
+                <Logo height={28} />
+                <span className="hidden text-[12.5px] text-slate-500 md:inline">Patent İtiraz Takip</span>
+              </button>
+              <div className="order-3 w-full md:order-none md:w-auto md:max-w-[380px] md:flex-1">
+                <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
+              </div>
+              <div className="ml-auto flex items-center gap-5">
+                <ModeSwitch mode={mode} onChange={changeMode} showNote={false} />
+                {state.phase !== "manual" && (
+                  <TextButton onClick={() => openManual(state.query)}>Manual entry</TextButton>
+                )}
+              </div>
             </div>
-          )}
-        </main>
+          </header>
+
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 sm:px-6" aria-live="polite">
+            {state.phase === "loading" && <LoadingState number={state.display} demo={state.mode === "demo"} />}
+            {state.phase === "error" && (
+              <ErrorState
+                error={state.error}
+                onRetry={() => void search(state.query, state.mode)}
+                onManual={() => openManual(state.query)}
+                onDemo={
+                  state.mode === "live"
+                    ? () => {
+                        setMode("demo");
+                        setState({ phase: "idle" });
+                        setSearchKey((k) => k + 1);
+                        setUrl({ q: null, demo: "1" });
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {state.phase === "manual" && (
+              <ManualMode
+                key={state.nonce}
+                prefill={state.query}
+                initialCase={state.initialCase}
+                caseKey={state.caseKey}
+                onBack={goHome}
+                onOpenEntry={openEntry}
+              />
+            )}
+            {state.phase === "success" && (
+              <div key={state.data.retrievedAt + state.data.normalizedNumber} className="space-y-10 pit-fade-up">
+                {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
+                <PatentOverview result={state.data} />
+                <DataQualityNotice result={state.data} />
+                <HorizontalTimeline result={state.data} />
+                <ResultDeadlines
+                  result={state.data}
+                  onEdit={() => {
+                    const c = resultToManualCase(state.data);
+                    const key = historyKey("manual", c.publicationNumber);
+                    saveManualCase(key, c);
+                    openManual("", c, key);
+                  }}
+                />
+                <OppositionPanel result={state.data} />
+                <AppealPanel result={state.data} />
+                <ResultFooter result={state.data} />
+              </div>
+            )}
+          </main>
+        </>
       )}
+      <SiteFooter />
     </div>
   );
 }

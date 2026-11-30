@@ -3,16 +3,10 @@ import type { PatentResult } from "@/lib/types";
 import { LegalStatus } from "./LegalStatus";
 import { SourceLink } from "./SourceLink";
 
-function KeyFact({ label, value, hint }: { label: string; value: string | null; hint?: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[12px] font-medium text-slate-500">{label}</p>
-      <p className={`mt-0.5 text-[18px] leading-snug font-semibold tabular ${value ? "text-navy" : "text-slate-300"}`}>
-        {value ?? "Not available"}
-      </p>
-      {hint && value && <p className="text-[11.5px] text-slate-400">{hint}</p>}
-    </div>
-  );
+function spacedNumber(n: string) {
+  // EP2962690B1 → EP 2962690 B1 (as commonly written in reports)
+  const m = /^EP(\d{7})([AB]\d)?$/.exec(n);
+  return m ? `EP ${m[1]}${m[2] ? ` ${m[2]}` : ""}` : n;
 }
 
 export function PatentOverview({ result }: { result: PatentResult }) {
@@ -22,35 +16,51 @@ export function PatentOverview({ result }: { result: PatentResult }) {
     p.filingDate && `filed ${formatDate(p.filingDate)}`,
     p.priorityDate && `priority ${formatDate(p.priorityDate)}`,
   ].filter(Boolean);
+  const facts: [string, string | null, string?][] = [
+    ["Proprietor", p.proprietors.length ? p.proprietors.map((x) => x.name).join("; ") : null],
+    ["Grant", p.grantDate ? formatDate(p.grantDate) : null, "mention of grant"],
+    ["Opposition deadline", p.oppositionDeadline ? formatDate(p.oppositionDeadline) : null, "calculated"],
+  ];
 
   return (
-    <section aria-labelledby="overview-title" className="rounded-lg border border-line bg-white">
-      <div className="flex flex-col gap-5 px-5 pt-6 pb-5 sm:px-7 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 lg:max-w-[62%]">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 id="overview-title" className="text-[30px] leading-tight font-bold tracking-tight text-navy tabular">
-              {p.publicationNumber}
+    <section aria-labelledby="overview-title" className="pb-2">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 id="overview-title" className="text-[30px] leading-tight font-semibold tracking-tight text-navy tabular">
+              {spacedNumber(p.publicationNumber)}
             </h1>
-            <SourceLink href={p.registerUrl} iconOnly title="Open in the European Patent Register" className="mt-1" />
+            {p.registerUrl && (
+              <SourceLink href={p.registerUrl} className="text-[13px]">
+                European Patent Register
+              </SourceLink>
+            )}
           </div>
-          <p className={`mt-2 text-[15.5px] leading-relaxed ${p.title ? "text-slate-700" : "text-slate-400"}`}>
+          <p
+            className={`mt-3 font-serif leading-snug ${p.title ? "text-slate-800" : "text-slate-400"} ${
+              p.title && p.title === p.title.toUpperCase() ? "text-[17px] tracking-[0.01em]" : "text-[20px]"
+            }`}
+          >
             {p.title ?? "Title not available"}
           </p>
-          {secondary.length > 0 && <p className="mt-2 text-[12.5px] text-slate-400 tabular">{secondary.join(" · ")}</p>}
+          {secondary.length > 0 && <p className="mt-3 text-[13px] text-slate-500 tabular">{secondary.join(" · ")}</p>}
         </div>
-        <div className="lg:min-w-[280px] lg:text-right">
+        <div className="lg:pt-1">
           <LegalStatus status={result.status} large />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-line px-5 py-5 sm:grid-cols-3 sm:px-7">
-        <KeyFact label="Patent Proprietor" value={p.proprietors.length ? p.proprietors.map((x) => x.name).join("; ") : null} />
-        <KeyFact label="Grant Date" value={p.grantDate ? formatDate(p.grantDate) : null} hint="Mention of grant" />
-        <KeyFact
-          label="Opposition Deadline"
-          value={p.oppositionDeadline ? formatDate(p.oppositionDeadline) : null}
-          hint="9 months from grant · calculated"
-        />
-      </div>
+      <dl className="mt-7 grid grid-cols-1 gap-x-10 gap-y-4 border-t border-slate-200 pt-5 sm:grid-cols-3">
+        {facts.map(([label, value, hint]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-[12.5px] text-slate-500">{label}</dt>
+            <dd className={`mt-1 text-[17px] leading-snug font-medium tabular ${value ? "text-navy" : "text-slate-400"}`}>
+              {value ?? "Not available"}
+              {value && hint && <span className="ml-2 text-[12px] font-normal text-slate-400">{hint}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
+

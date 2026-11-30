@@ -19,4 +19,5 @@ export const TONE: Record<TimelineTone, { fill: string; text: string; label: str
   neutral: { fill: "#64748B", text: "#475569", label: "Other" },
 };
 
-export const FONT_FAMILY = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+export const FONT_FAMILY = "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+export const SERIF_FAMILY = "'Source Serif 4', Georgia, 'Times New Roman', serif";

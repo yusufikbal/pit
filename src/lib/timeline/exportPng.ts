@@ -13,7 +13,7 @@ import { logoMarkup, LOGO_VIEWBOX } from "../logo";
 import type { PatentResult, TimelineEvent } from "../types";
 import { computeLayout, wrapText } from "./layout";
 import { escapeXml, renderTimelineSvgBody } from "./renderSvg";
-import { BRAND, FONT_FAMILY, TONE } from "./theme";
+import { BRAND, FONT_FAMILY, SERIF_FAMILY, TONE } from "./theme";
 
 export type ExportScale = 1 | 2 | 4;
 export type ExportBackground = "white" | "transparent";
@@ -24,13 +24,19 @@ export interface ExportOptions {
   mode: "key" | "all";
 }
 
-const FONT_FILES: { weight: number; file: string; range: string }[] = [
-  { weight: 400, file: "inter-latin-400-normal.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
-  { weight: 600, file: "inter-latin-600-normal.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
-  { weight: 700, file: "inter-latin-700-normal.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
-  { weight: 400, file: "inter-latin-ext-400-normal.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
-  { weight: 600, file: "inter-latin-ext-600-normal.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
-  { weight: 700, file: "inter-latin-ext-700-normal.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+const FONT_FILES: { family: string; weight: number; file: string; range: string }[] = [
+  { family: "IBM Plex Sans", weight: 400, file: "plex-sans-latin-400.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { family: "IBM Plex Sans", weight: 400, file: "plex-sans-latin-ext-400.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { family: "IBM Plex Sans", weight: 500, file: "plex-sans-latin-500.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { family: "IBM Plex Sans", weight: 500, file: "plex-sans-latin-ext-500.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { family: "IBM Plex Sans", weight: 600, file: "plex-sans-latin-600.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { family: "IBM Plex Sans", weight: 600, file: "plex-sans-latin-ext-600.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { family: "IBM Plex Sans", weight: 700, file: "plex-sans-latin-700.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { family: "IBM Plex Sans", weight: 700, file: "plex-sans-latin-ext-700.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { family: "Source Serif 4", weight: 400, file: "source-serif-latin-400.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { family: "Source Serif 4", weight: 400, file: "source-serif-latin-ext-400.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { family: "Source Serif 4", weight: 600, file: "source-serif-latin-600.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { family: "Source Serif 4", weight: 600, file: "source-serif-latin-ext-600.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
 ];
 
 let fontCssPromise: Promise<string> | null = null;
@@ -53,7 +59,7 @@ export function loadEmbeddedFontCss(basePath = "/fonts/"): Promise<string> {
         const res = await fetch(basePath + f.file);
         if (!res.ok) throw new Error(`font ${f.file}: HTTP ${res.status}`);
         const b64 = await toBase64(await res.arrayBuffer());
-        return `@font-face{font-family:'Inter';font-style:normal;font-weight:${f.weight};src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${f.range};}`;
+        return `@font-face{font-family:'${f.family}';font-style:normal;font-weight:${f.weight};src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${f.range};}`;
       }),
     )
       .then((rules) => rules.join(""))
@@ -84,72 +90,73 @@ export function buildExportSvg(
   const parts: string[] = [];
   let y = M;
 
-  // Header: logo + document label
-  const logoH = 38;
+  // Header: logo, document label, rule
+  const logoH = 34;
   const logoScale = logoH / LOGO_VIEWBOX.height;
   parts.push(`<g transform="translate(${M} ${y}) scale(${logoScale})">${logoMarkup()}</g>`);
   parts.push(
-    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 24}" font-size="12" font-weight="600" fill="#64748B" letter-spacing="0.04em">Patent İtiraz Takip</text>`,
+    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 22}" font-size="12.5" fill="#64748B">Patent İtiraz Takip</text>`,
   );
   parts.push(
-    `<text x="${width - M}" y="${y + 16}" text-anchor="end" font-size="12" font-weight="600" fill="#64748B" letter-spacing="0.12em">LEGAL PROCEEDINGS TIMELINE</text>`,
-    `<text x="${width - M}" y="${y + 34}" text-anchor="end" font-size="12" fill="#64748B">${escapeXml(
-      opts.mode === "key" ? "Key events" : "All events",
+    `<text x="${width - M}" y="${y + 22}" text-anchor="end" font-size="13" fill="#475569">Procedural timeline · ${escapeXml(
+      opts.mode === "key" ? "key events" : "all events",
     )}</text>`,
   );
-  y += logoH + 28;
-  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#E2E8F0"/>`);
-  y += 34;
+  y += logoH + 22;
+  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#CBD5E1"/>`);
+  y += 40;
 
-  // Patent number
-  parts.push(`<text x="${M}" y="${y}" font-size="26" font-weight="700" fill="${navy}">${escapeXml(result.patent.publicationNumber)}</text>`);
-  // Status pill (right)
-  const statusLabel = result.status.label;
-  const pillText = `${statusLabel}`;
-  const pillW = Math.max(160, pillText.length * 7.6 + 32);
+  // Patent number (left) and status (right, with coloured rule)
   const statusColor = statusTone(result.status.code);
+  const statusW = 330;
+  const sx = width - M - statusW;
   parts.push(
-    `<text x="${width - M}" y="${y - 30}" text-anchor="end" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.1em">${result.dataSource === "manual" ? "PROCEDURAL STATUS (FROM MANUAL ENTRY)" : result.dataSource === "demo" ? "PROCEDURAL STATUS (DEMO DATA)" : "PROCEDURAL STATUS (PIT CLASSIFICATION)"}</text>`,
-    `<rect x="${width - M - pillW}" y="${y - 22}" width="${pillW}" height="30" rx="6" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.5"/>`,
-    `<text x="${width - M - pillW / 2}" y="${y - 2}" text-anchor="middle" font-size="14" font-weight="600" fill="${statusColor}">${escapeXml(pillText)}</text>`,
+    `<text x="${M}" y="${y}" font-size="28" font-weight="600" fill="${navy}">${escapeXml(spacedNumber(result.patent.publicationNumber))}</text>`,
+  );
+  const statusCaption =
+    result.dataSource === "manual" ? "Procedural status (from manual entry)" : result.dataSource === "demo" ? "Procedural status (demo data)" : "Procedural status";
+  parts.push(
+    `<rect x="${sx}" y="${y - 26}" width="3" height="${result.status.detail ? 62 : 44}" fill="${statusColor}"/>`,
+    `<text x="${sx + 16}" y="${y - 12}" font-size="12" fill="#64748B">${escapeXml(statusCaption)}</text>`,
+    `<text x="${sx + 16}" y="${y + 10}" font-size="19" font-weight="600" fill="${statusColor}">${escapeXml(result.status.label)}</text>`,
   );
   if (result.status.detail) {
-    parts.push(
-      `<text x="${width - M}" y="${y + 24}" text-anchor="end" font-size="12" fill="#475569">${escapeXml(result.status.detail)}</text>`,
-    );
+    for (const [k, line] of wrapText(result.status.detail, statusW - 20, 12.5).slice(0, 2).entries()) {
+      parts.push(`<text x="${sx + 16}" y="${y + 30 + k * 17}" font-size="12.5" fill="#475569">${escapeXml(line)}</text>`);
+    }
   }
-  y += 14;
 
-  const leftW = contentW - pillW - 40;
-  const titleLines = wrapText(result.patent.title ?? "Title not available", leftW, 15, 500);
+  const leftW = contentW - statusW - 48;
+  const titleLines = wrapText(result.patent.title ?? "Title not available", leftW, 16, 400);
+  y += 10;
   for (const line of titleLines) {
-    y += 21;
-    parts.push(`<text x="${M}" y="${y}" font-size="15" font-weight="500" fill="#0F172A">${escapeXml(line)}</text>`);
+    y += 23;
+    parts.push(`<text x="${M}" y="${y}" font-family="${escapeXml(SERIF_FAMILY)}" font-size="16" fill="#1E293B">${escapeXml(line)}</text>`);
   }
   const proprietor = result.patent.proprietors.map((p) => p.name).join("; ") || "Not available";
-  const propLines = wrapText(`Proprietor: ${proprietor}`, leftW, 13, 400);
-  y += 6;
-  for (const line of propLines) {
+  const facts = [
+    `Proprietor: ${proprietor}`,
+    `Grant ${formatDate(result.patent.grantDate)}`,
+    `Opposition deadline ${formatDate(result.patent.oppositionDeadline)} (calculated)`,
+    result.dataSource === "manual" ? null : result.patent.applicationNumber ? `Application ${result.patent.applicationNumber}` : null,
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
+  y += 12;
+  for (const line of wrapText(facts, leftW, 13, 400)) {
     y += 19;
     parts.push(`<text x="${M}" y="${y}" font-size="13" fill="#475569">${escapeXml(line)}</text>`);
   }
-  const facts = [
-    result.dataSource === "manual" ? "Manual entry" : `Application ${result.patent.applicationNumber ?? "Not available"}`,
-    `Grant ${formatDate(result.patent.grantDate)}`,
-    `Opposition deadline ${formatDate(result.patent.oppositionDeadline)} (calculated)`,
-  ].join("   ·   ");
-  y += 20;
-  parts.push(`<text x="${M}" y="${y}" font-size="12" fill="#64748B">${escapeXml(facts)}</text>`);
-  y += 26;
+  y = Math.max(y, M + logoH + 22 + 40 + 70) + 28;
 
   // Timeline
   const tlX = M + Math.max(0, (contentW - layout.width) / 2);
   parts.push(
-    `<rect x="${M}" y="${y}" width="${contentW}" height="${layout.height + 24}" rx="8" fill="${opts.background === "white" ? "#F8FAFC" : "none"}" stroke="#E2E8F0"/>`,
+    `<rect x="${M}" y="${y}" width="${contentW}" height="${layout.height + 24}" rx="6" fill="${opts.background === "white" ? "#FBFCFD" : "none"}" stroke="#E2E8F0"/>`,
   );
   parts.push(
     `<g transform="translate(${tlX} ${y + 12})">${renderTimelineSvgBody(layout, {
-      nodeBackground: opts.background === "white" ? "#F8FAFC" : BRAND.white,
+      nodeBackground: opts.background === "white" ? "#FBFCFD" : BRAND.white,
     })}</g>`,
   );
   if (events.length === 0) {
@@ -162,9 +169,9 @@ export function buildExportSvg(
     [TONE.grant.fill, "Grant", "fill"],
     [TONE.opposition.fill, "Opposition", "fill"],
     [TONE.appeal.fill, "Appeal", "fill"],
-    [TONE.positive.fill, "Favourable final outcome", "fill"],
+    [TONE.positive.fill, "Final, favourable", "fill"],
     [TONE.negative.fill, "Final revocation", "fill"],
-    ["#64748B", "Scheduled / future", "hollow"],
+    ["#64748B", "Scheduled", "hollow"],
     ["#64748B", "Calculated by PIT", "ring"],
   ];
   let lx = M;
@@ -185,7 +192,7 @@ export function buildExportSvg(
     result.dataSource === "demo"
       ? `Data source: demo data (${result.demo?.label ?? "not live"}). Not retrieved from the EPO. Generated ${formatDateTime(result.retrievedAt)}.`
       : result.dataSource === "manual"
-      ? `Data source: manual entry by the user — not retrieved from or verified against the European Patent Register. Time limits calculated by PIT: ${formatDateTime(result.retrievedAt)}. EPO closing days (Rule 134(1) EPC) not included.`
+      ? `Data source: manual entry by the user, not retrieved from or checked against the European Patent Register. Time limits calculated by PIT: ${formatDateTime(result.retrievedAt)}. EPO closing days (Rule 134(1) EPC) not included.`
       : `Data source: European Patent Register (EPO), retrieved via EPO Open Patent Services (OPS). Data retrieved: ${formatDateTime(result.retrievedAt)}.`;
   const footer2 =
     "Procedural status classification, calculated dates and colour coding are derived by PIT and are not official EPO statements. Opposition/appeal status only; national validity is not covered.";
@@ -197,8 +204,8 @@ export function buildExportSvg(
     y += 4;
     const demoLine =
       result.demo?.kind === "register-extract"
-        ? `DEMO DATA — ${result.demo.label}: transcribed from Register printouts, not retrieved live from the EPO.`
-        : "DEMO DATA — fictional data for demonstration, not retrieved from the EPO.";
+        ? `Demo data. ${result.demo.label}, transcribed from Register printouts; not retrieved live from the EPO.`
+        : "Demo data. Fictional case for demonstration; not retrieved from the EPO.";
     for (const line of wrapText(demoLine, contentW, 13, 700)) {
       parts.push(`<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#8A5A16">${escapeXml(line)}</text>`);
       y += 18;
@@ -211,6 +218,11 @@ export function buildExportSvg(
   const style = `<style>${opts.fontCss ?? ""} text{font-family:${FONT_FAMILY};}</style>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${style}</defs>${bg}<g font-family="${escapeXml(FONT_FAMILY)}">${parts.join("")}</g></svg>`;
   return { svg, width, height };
+}
+
+function spacedNumber(n: string) {
+  const m = /^EP(\d{7})([AB]\d)?$/.exec(n);
+  return m ? `EP ${m[1]}${m[2] ? ` ${m[2]}` : ""}` : n;
 }
 
 function statusTone(code: string): string {

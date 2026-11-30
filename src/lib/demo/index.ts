@@ -20,19 +20,19 @@ export function listDemos(now = new Date()): DemoEntry[] {
   return [
     {
       number: "EP2962690",
-      label: "Register extract — 15 oppositions, 12 appeals, revoked by the Board, petition for review",
+      label: "15 oppositions, 12 appeals, revoked on appeal, petition for review",
       meta: {
         kind: "register-extract",
         label: `Register extract · snapshot ${formatDate(EP2962690_SNAPSHOT_DATE)}`,
         note: `Transcribed by hand from European Patent Register printouts dated ${formatDate(
           EP2962690_SNAPSHOT_DATE,
-        )}. Static demo data — not retrieved live from the EPO and not updated.`,
+        )}. Static demo data; not retrieved live from the EPO and not updated.`,
       },
       raw: ep2962690,
     },
     ...Object.entries(fictional).map(([number, s]) => ({
       number,
-      label: `Fictional — ${s.label}`,
+      label: s.label,
       meta: {
         kind: "fictional" as const,
         label: "Fictional demo",

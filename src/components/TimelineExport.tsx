@@ -67,14 +67,14 @@ export function TimelineExport({
 
   return (
     <div ref={ref} className="relative">
-      <div className="inline-flex rounded-md border border-line">
+      <div className="inline-flex rounded-md border border-slate-300 bg-white">
         <button
           type="button"
           onClick={run}
           disabled={busy || events.length === 0}
           className="inline-flex items-center gap-2 rounded-l-md px-3 py-1.5 text-[13px] font-medium text-navy hover:bg-surface disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-brand-blue"
         >
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" strokeWidth={1.75} aria-hidden />}
           Download PNG
         </button>
         <button
@@ -82,7 +82,7 @@ export function TimelineExport({
           aria-label="PNG export options"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className="border-l border-line px-2 text-slate-500 hover:bg-surface hover:text-navy focus-visible:outline-2 focus-visible:outline-brand-blue"
+          className="border-l border-slate-300 px-2 text-slate-500 hover:bg-surface hover:text-navy focus-visible:outline-2 focus-visible:outline-brand-blue"
         >
           <ChevronDown className="size-4" aria-hidden />
         </button>

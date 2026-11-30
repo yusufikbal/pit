@@ -12,11 +12,11 @@ export function TimelineFilters({
   counts: { key: number; all: number };
 }) {
   const opts: { value: TimelineMode; label: string; count: number }[] = [
-    { value: "key", label: "Key Events", count: counts.key },
-    { value: "all", label: "All Events", count: counts.all },
+    { value: "key", label: "Key events", count: counts.key },
+    { value: "all", label: "All events", count: counts.all },
   ];
   return (
-    <div role="radiogroup" aria-label="Timeline view" className="inline-flex rounded-md border border-line p-0.5">
+    <div role="radiogroup" aria-label="Timeline view" className="inline-flex overflow-hidden rounded-md border border-slate-300">
       {opts.map((o) => (
         <button
           key={o.value}
@@ -24,8 +24,8 @@ export function TimelineFilters({
           role="radio"
           aria-checked={mode === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-[5px] px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue ${
-            mode === o.value ? "bg-navy text-white" : "text-slate-600 hover:text-navy"
+          className={`px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${
+            o.value === "all" ? "border-l border-slate-300 " : ""}${mode === o.value ? "bg-navy text-white" : "bg-white text-slate-600 hover:text-navy"
           }`}
         >
           {o.label}

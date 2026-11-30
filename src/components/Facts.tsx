@@ -1,7 +1,6 @@
 /**
- * Shows only the values that are available, prominently. Fields without data
- * are collected into one muted "Not available" line instead of a grid of
- * empty cells.
+ * Shows the values that are available; fields without data are listed once,
+ * in a single line, instead of a grid of empty cells.
  */
 export interface Fact {
   label: string;
@@ -19,22 +18,21 @@ export function Facts({ items, columns = 3, missingNote }: { items: Fact[]; colu
   return (
     <div>
       {present.length > 0 && (
-        <dl className={`grid grid-cols-1 gap-x-8 gap-y-4 ${cols}`}>
+        <dl className={`grid grid-cols-1 gap-x-10 gap-y-5 ${cols}`}>
           {present.map((f) => (
             <div key={f.label} className={`min-w-0 ${f.wide ? "sm:col-span-2" : ""}`}>
-              <dt className="text-[12px] font-medium text-slate-500">{f.label}</dt>
-              <dd className="mt-0.5 text-[15px] leading-snug font-medium break-words text-slate-900">
+              <dt className="text-[12.5px] text-slate-500">{f.label}</dt>
+              <dd className="mt-1 text-[15.5px] leading-snug break-words text-slate-900">
                 {f.value}
-                {f.hint && <span className="ml-1.5 text-[12px] font-normal text-slate-400">{f.hint}</span>}
+                {f.hint && <span className="ml-2 text-[12.5px] text-slate-400">{f.hint}</span>}
               </dd>
             </div>
           ))}
         </dl>
       )}
       {missing.length > 0 && (
-        <p className={`text-[12px] text-slate-400 ${present.length ? "mt-4" : ""}`}>
-          Not available in the source data: {missing.map((f) => f.label).join(", ")}
-          {missingNote ? `. ${missingNote}` : ""}
+        <p className={`text-[13px] text-slate-500 ${present.length ? "mt-5" : ""}`}>
+          Not recorded: {missing.map((f) => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(", ")}.{missingNote ? ` ${missingNote}` : ""}
         </p>
       )}
     </div>
