@@ -150,95 +150,130 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     }
   }
 
-  // Appeals
+  // Appeals — entries with the same case number are one appeal case (several
+  // parties may appeal the same decision); the case outcome applies to all.
   const activeOpponents = opponents;
-  const appeals: Appeal[] = c.appeals
-    .filter((a) => a.noticeDate.trim() || a.caseNumber.trim())
-    .map((a) => {
-      const { caseNumber, board } = formatAppealNumber(a.caseNumber.trim() || null);
-      const role = a.appellantRole || null;
-      const group = caseNumber;
-      const notice = d(a.noticeDate);
-      const grounds = d(a.groundsDate);
-      const decisionDate = d(a.decisionDate);
-      const withdrawn = a.outcome === "withdrawn";
-      const decided = !!a.outcome && !withdrawn;
-      const appellants: Party[] = a.appellantName.trim()
-        ? [{ name: a.appellantName.trim() }]
-        : role === "proprietor"
-          ? proprietors
-          : [];
-      const respondents: Party[] = role === "proprietor" ? activeOpponents : role === "opponent" ? proprietors : [];
+  const entries = c.appeals.filter((a) => a.noticeDate.trim() || a.caseNumber.trim());
+  const groups = new Map<string, typeof entries>();
+  entries.forEach((a, i) => {
+    const k = a.caseNumber.replace(/\s/g, "").toUpperCase().split("-")[0] || `__${i}`;
+    groups.set(k, [...(groups.get(k) ?? []), a]);
+  });
+  const fmtList = (ds: ISODate[]) => ds.map((x) => x.split("-").reverse().join(".")).join(", ");
+  const appeals: Appeal[] = [...groups.values()].map((group) => {
+    const lead = group.find((a) => a.outcome) ?? group[0];
+    const { caseNumber, board } = formatAppealNumber(lead.caseNumber.trim() || null);
+    const roles = new Set(group.map((a) => a.appellantRole).filter(Boolean));
+    const role = roles.size === 1 ? ([...roles][0] as "proprietor" | "opponent") : null;
+    const gid = caseNumber;
+    const filings = group.map((a) => ({ noticeDate: d(a.noticeDate), feeDate: null, groundsDate: d(a.groundsDate) }));
+    const notices = filings.map((f) => f.noticeDate).filter((x): x is ISODate => !!x).sort();
+    const grounds = filings.map((f) => f.groundsDate).filter((x): x is ISODate => !!x).sort();
+    const decisionDate = d(lead.decisionDate);
+    const withdrawn = lead.outcome === "withdrawn";
+    const decided = !!lead.outcome && !withdrawn;
+    const names = group.map((a) => a.appellantName.trim()).filter(Boolean);
+    const appellants: Party[] = names.length ? names.map((name) => ({ name })) : role === "proprietor" ? proprietors : [];
+    const respondents: Party[] = role === "proprietor" ? activeOpponents : role === "opponent" ? proprietors : [];
+    const n = filings.length;
 
-      if (notice) {
-        push({
-          type: "NOTICE_OF_APPEAL",
-          date: notice,
-          dateKind: "Date of filing of the notice of appeal",
-          party: role ? `Appellant: ${role === "proprietor" ? "Proprietor" : "Opponent"}` : null,
-          phase: "appeal",
-          group,
-        });
-      }
-      if (grounds) {
-        push({ type: "STATEMENT_OF_GROUNDS", date: grounds, dateKind: "Date of filing of the statement of grounds", phase: "appeal", group });
-      }
-      const summons = d(a.summonsDispatchDate);
-      if (summons) {
-        push({ type: "BOARD_COMMUNICATION", date: summons, dateKind: "Date of dispatch", title: "Summons to Appeal Oral Proceedings", phase: "appeal", group });
-      }
-      const h = hearing(a.hearingDate, a.hearingHeld, today);
-      if (h) {
-        push({
-          type: h.state === "scheduled" ? "APPEAL_ORAL_PROCEEDINGS_SCHEDULED" : "APPEAL_ORAL_PROCEEDINGS",
-          date: h.date,
-          dateKind: "Date of hearing",
-          title: h.state === "scheduled" ? "Appeal Oral Proceedings Scheduled" : h.state === "held" ? "Appeal Oral Proceedings Held" : "Appeal Oral Proceedings",
-          phase: "appeal",
-          scheduled: h.state === "scheduled",
-          group,
-        });
-      }
-      if (decisionDate && a.outcome) {
-        if (withdrawn) {
-          push({ type: "APPEAL_WITHDRAWN", date: decisionDate, dateKind: "Date of withdrawal", phase: "appeal", group });
-        } else {
-          push({
-            type: a.outcome === "remitted" ? "CASE_REMITTED" : "BOARD_DECISION",
-            date: decisionDate,
-            dateKind: "Date of decision",
-            title: a.outcome === "remitted" ? "Case Remitted to Opposition Division" : `Board of Appeal Decision — ${BOARD_TEXT[a.outcome]}`,
-            party: caseNumber,
-            phase: "appeal",
-            group,
-          });
-        }
-      }
-      if (a.outcome && !decisionDate) warnings.push(`Appeal ${caseNumber ?? ""}: outcome entered without a date.`.replace("  ", " "));
-
-      return {
-        caseNumber,
-        rawCaseNumber: a.caseNumber.trim() || null,
-        board,
-        phase: "opposition",
-        appellantRole: role,
-        appellants,
-        respondents,
-        partiesDerived: !a.appellantName.trim() && !!role,
-        interlocutoryRevisionDate: null,
-        decisionDispatchDate: null,
-        dateOfFiling: notice,
-        statementOfGroundsDate: grounds,
-        communications: summons ? [{ date: summons, text: "Summons to oral proceedings", source: MANUAL_SOURCE }] : [],
-        preliminaryOpinionDate: null,
-        oralProceedings: h ? [h] : [],
-        decision: decided ? { date: decisionDate, outcome: a.outcome as AppealOutcome, sourceText: null, source: MANUAL_SOURCE } : null,
-        withdrawnDate: withdrawn ? decisionDate : null,
-        status: withdrawn ? "withdrawn" : decided ? "decided" : "pending",
-        decisionSearchUrl: caseNumber ? boardsOfAppealSearchUrl() : null,
-        sources: [MANUAL_SOURCE],
-      } satisfies Appeal;
+    notices.forEach((date, i) => {
+      push({
+        type: "NOTICE_OF_APPEAL",
+        date,
+        dateKind: "Date of filing of the notice of appeal",
+        title: i === 0 && n > 1 ? `Notices of Appeal Filed (${n} appeals)` : "Notice of Appeal Filed",
+        party: i === 0 ? (n > 1 ? `${n} appeals` : role ? `Appellant: ${role === "proprietor" ? "Proprietor" : "Opponent"}` : null) : null,
+        description: n > 1 && i === 0 ? `Notices filed: ${fmtList(notices)}` : null,
+        phase: "appeal",
+        group: gid,
+        key: i === 0,
+      });
     });
+    grounds.forEach((date, i) => {
+      push({
+        type: "STATEMENT_OF_GROUNDS",
+        date,
+        dateKind: "Date of filing of the statement of grounds",
+        title: i === 0 && grounds.length > 1 ? `Statements of Grounds Filed (${grounds.length})` : "Statement of Grounds of Appeal Filed",
+        description: grounds.length > 1 && i === 0 ? `Statements filed: ${fmtList(grounds)}` : null,
+        phase: "appeal",
+        group: gid,
+        key: i === 0,
+      });
+    });
+    const summons = group.map((a) => d(a.summonsDispatchDate)).find(Boolean) ?? null;
+    if (summons) {
+      push({ type: "BOARD_COMMUNICATION", date: summons, dateKind: "Date of dispatch", title: "Summons to Appeal Oral Proceedings", phase: "appeal", group: gid });
+    }
+    const hEntry = group.find((a) => a.hearingDate.trim());
+    const h = hEntry ? hearing(hEntry.hearingDate, hEntry.hearingHeld, today) : null;
+    if (h) {
+      push({
+        type: h.state === "scheduled" ? "APPEAL_ORAL_PROCEEDINGS_SCHEDULED" : "APPEAL_ORAL_PROCEEDINGS",
+        date: h.date,
+        dateKind: "Date of hearing",
+        title: h.state === "scheduled" ? "Appeal Oral Proceedings Scheduled" : h.state === "held" ? "Appeal Oral Proceedings Held" : "Appeal Oral Proceedings",
+        phase: "appeal",
+        scheduled: h.state === "scheduled",
+        group: gid,
+      });
+    }
+    if (decisionDate && lead.outcome) {
+      if (withdrawn) {
+        push({ type: "APPEAL_WITHDRAWN", date: decisionDate, dateKind: "Date of withdrawal", phase: "appeal", group: gid });
+      } else {
+        push({
+          type: lead.outcome === "remitted" ? "CASE_REMITTED" : "BOARD_DECISION",
+          date: decisionDate,
+          dateKind: "Date of decision",
+          title: lead.outcome === "remitted" ? "Case Remitted to Opposition Division" : `Board of Appeal Decision — ${BOARD_TEXT[lead.outcome]}`,
+          party: caseNumber,
+          phase: "appeal",
+          group: gid,
+        });
+      }
+    }
+    if (lead.outcome && !decisionDate) warnings.push(`Appeal ${caseNumber ?? ""}: outcome entered without a date.`.replace("  ", " "));
+    const petition = group.map((a) => d(a.petitionDate ?? "")).find(Boolean) ?? null;
+    if (petition) {
+      push({
+        type: "OTHER",
+        title: "Petition for Review Filed",
+        date: petition,
+        dateKind: "Date of filing of the petition for review",
+        description: "Petition for review (Art. 112a EPC). No suspensive effect (Art. 112a(3) EPC).",
+        phase: "appeal",
+        group: gid,
+        key: true,
+        normText: `petition ${gid ?? ""}`,
+      });
+    }
+
+    return {
+      caseNumber,
+      rawCaseNumber: lead.caseNumber.trim() || null,
+      board,
+      phase: "opposition",
+      appellantRole: role,
+      appellants,
+      respondents,
+      partiesDerived: names.length === 0 && !!role,
+      interlocutoryRevisionDate: null,
+      decisionDispatchDate: d(lead.dispatchDate ?? ""),
+      filings,
+      dateOfFiling: notices[0] ?? null,
+      statementOfGroundsDate: grounds[0] ?? null,
+      communications: summons ? [{ date: summons, text: "Summons to oral proceedings", source: MANUAL_SOURCE }] : [],
+      preliminaryOpinionDate: null,
+      oralProceedings: h ? [h] : [],
+      decision: decided ? { date: decisionDate, outcome: lead.outcome as AppealOutcome, sourceText: null, source: MANUAL_SOURCE } : null,
+      withdrawnDate: withdrawn ? decisionDate : null,
+      status: withdrawn ? "withdrawn" : decided ? "decided" : "pending",
+      decisionSearchUrl: caseNumber ? boardsOfAppealSearchUrl() : null,
+      sources: [MANUAL_SOURCE],
+    } satisfies Appeal;
+  });
 
   // Calculated time limits as timeline events (PIT-derived)
   for (const dl of deadlines) {
@@ -329,6 +364,7 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     oppositionDataAvailable: true,
     appeals,
     appealDataAvailable: true,
+    petitions: [],
     timeline,
     dataQuality: { missing, warnings, constituents: [] },
     retrievedAt: now.toISOString(),

@@ -13,9 +13,10 @@ function errorResponse(error: ApiErrorBody, status: number) {
   return NextResponse.json<ApiResponse>({ ok: false, error }, { status, headers });
 }
 
-/** GET /api/patent?number=EP3689365B1 */
+/** GET /api/patent?number=EP3689365B1[&mode=live|demo] — Live is the default. */
 export async function GET(req: NextRequest) {
   const query = req.nextUrl.searchParams.get("number") ?? "";
+  const mode = req.nextUrl.searchParams.get("mode") === "demo" ? "demo" : "live";
   let num;
   try {
     num = normalizePatentNumber(query);
@@ -27,10 +28,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const data = await getPatent(num, query);
+    const data = await getPatent(num, query, mode);
     return NextResponse.json<ApiResponse>(
       { ok: true, data },
-      { headers: { "Cache-Control": "private, max-age=300" } },
+      { headers: { "Cache-Control": "private, max-age=300", "X-PIT-Data-Mode": mode } },
     );
   } catch (e) {
     if (e instanceof EpoError) {

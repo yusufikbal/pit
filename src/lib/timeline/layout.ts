@@ -8,7 +8,7 @@
  * which is wider than the label width, so labels never overlap.
  */
 import { formatDate } from "../dates";
-import type { TimelineEvent } from "../types";
+import type { ISODate, TimelineEvent } from "../types";
 import { TONE } from "./theme";
 
 export const LAYOUT = {
@@ -48,7 +48,12 @@ export interface TimelineLayout {
   height: number;
   axisY: number;
   items: LaidOutEvent[];
+  /** "Today" marker: its own slot between past and future events. */
+  today: { x: number; date: ISODate; label: string; pillY: number } | null;
 }
+
+/** Extra space above the labels for the "Today" pill. */
+export const TODAY_PILL = { height: 22, gap: 10 } as const;
 
 // Approximate Inter advance widths (em). Conservative so wrapped text never exceeds the box.
 function charWidth(ch: string): number {
@@ -116,7 +121,7 @@ function segmentTone(phase: TimelineEvent["phase"]): "appeal" | "opposition" | "
   return phase === "appeal" ? "appeal" : phase === "opposition" ? "opposition" : "neutral";
 }
 
-export function computeLayout(events: TimelineEvent[]): TimelineLayout {
+export function computeLayout(events: TimelineEvent[], opts: { today?: ISODate | null } = {}): TimelineLayout {
   const L = LAYOUT;
   const textWidth = L.labelWidth;
   const lh = (size: number) => size * L.lineGap;
@@ -137,13 +142,20 @@ export function computeLayout(events: TimelineEvent[]): TimelineLayout {
   const maxAbove = Math.max(0, ...prelim.filter((p) => p.index % 2 === 0).map((p) => p.labelHeight));
   const maxBelow = Math.max(0, ...prelim.filter((p) => p.index % 2 === 1).map((p) => p.labelHeight));
 
-  const axisY = L.paddingY + maxAbove + L.stem + L.nodeRadius;
+  const today = opts.today && events.length > 0 ? opts.today : null;
+  // Slot of the today marker: after all events dated today or earlier.
+  const todaySlot = today ? events.filter((e) => e.date <= today).length : -1;
+  const slotOf = (i: number) => (today && i >= todaySlot ? i + 1 : i);
+  const slots = events.length + (today ? 1 : 0);
+
+  const top = L.paddingY + (today ? TODAY_PILL.height + TODAY_PILL.gap : 0);
+  const axisY = top + maxAbove + L.stem + L.nodeRadius;
   const height = axisY + L.nodeRadius + L.stem + maxBelow + L.paddingY;
-  const width = L.paddingX * 2 + Math.max(0, events.length - 1) * L.pitch;
+  const width = L.paddingX * 2 + Math.max(0, slots - 1) * L.pitch;
 
   const items: LaidOutEvent[] = prelim.map((p) => {
     const side = p.index % 2 === 0 ? "above" : "below";
-    const x = L.paddingX + p.index * L.pitch;
+    const x = L.paddingX + slotOf(p.index) * L.pitch;
     const labelY =
       side === "above"
         ? axisY - L.nodeRadius - L.stem - p.labelHeight
@@ -168,5 +180,13 @@ export function computeLayout(events: TimelineEvent[]): TimelineLayout {
     };
   });
 
-  return { width, height, axisY, items };
+  return {
+    width,
+    height,
+    axisY,
+    items,
+    today: today
+      ? { x: L.paddingX + todaySlot * L.pitch, date: today, label: `TODAY · ${formatDate(today)}`, pillY: L.paddingY }
+      : null,
+  };
 }

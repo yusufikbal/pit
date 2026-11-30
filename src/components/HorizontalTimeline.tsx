@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { todayIso } from "@/lib/dates";
 import { computeLayout, LAYOUT } from "@/lib/timeline/layout";
 import { renderTimelineSvgBody } from "@/lib/timeline/renderSvg";
 import { TONE } from "@/lib/timeline/theme";
@@ -29,7 +30,10 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
 
   const keyEvents = useMemo(() => result.timeline.filter((e) => e.key), [result.timeline]);
   const events = mode === "key" ? keyEvents : result.timeline;
-  const layout = useMemo(() => computeLayout(events), [events]);
+  const today = todayIso();
+  const layout = useMemo(() => computeLayout(events, { today }), [events, today]);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const active = pinned ?? hover;
   const svgMarkup = useMemo(
     () => renderTimelineSvgBody(layout, { selectedId: active?.id ?? null }),
@@ -86,7 +90,12 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
   useEffect(() => {
     setPinned(null);
     setHover(null);
-    scrollRef.current?.scrollTo({ left: 0 });
+    // Bring "today" into view (right-aligned) on wide timelines; otherwise start at the oldest event.
+    const el = scrollRef.current;
+    if (el) {
+      const t = layoutRef.current.today;
+      el.scrollTo({ left: t && el.scrollWidth > el.clientWidth ? Math.max(0, t.x - el.clientWidth + 170) : 0 });
+    }
   }, [result.normalizedNumber, result.dataSource, mode]);
 
   const activeEvent = active ? events.find((e) => e.id === active.id) : null;

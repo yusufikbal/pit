@@ -14,10 +14,9 @@ export function getCredentials(): { key: string; secret: string } | null {
 }
 
 /**
- * Mock data is a development aid only. It is used exclusively when
- * PIT_USE_MOCK_DATA=true AND the app is not running in production. It is
- * never used as a fallback when the EPO API fails.
+ * Demo mode serves clearly labelled demo data when — and only when — the user
+ * explicitly selects Demo mode. It can be switched off with PIT_DEMO_MODE=false.
  */
-export function mockModeEnabled(): boolean {
-  return process.env.PIT_USE_MOCK_DATA === "true" && process.env.NODE_ENV !== "production";
+export function demoModeEnabled(): boolean {
+  return process.env.PIT_DEMO_MODE !== "false";
 }

@@ -8,7 +8,7 @@
  * @font-face so the rasterised PNG keeps fonts, colours and layout. The SVG is
  * rasterised on a canvas at 1×/2×/4×.
  */
-import { fileDateStamp, formatDate, formatDateTime } from "../dates";
+import { fileDateStamp, formatDate, formatDateTime, todayIso } from "../dates";
 import { logoMarkup, LOGO_VIEWBOX } from "../logo";
 import type { PatentResult, TimelineEvent } from "../types";
 import { computeLayout, wrapText } from "./layout";
@@ -74,10 +74,10 @@ export function exportFileName(result: PatentResult, now = new Date()): string {
 export function buildExportSvg(
   result: PatentResult,
   events: TimelineEvent[],
-  opts: { background: ExportBackground; mode: "key" | "all"; fontCss?: string },
+  opts: { background: ExportBackground; mode: "key" | "all"; fontCss?: string; today?: string | null },
 ): { svg: string; width: number; height: number } {
   const M = 48; // outer margin
-  const layout = computeLayout(events);
+  const layout = computeLayout(events, { today: opts.today ?? null });
   const width = Math.max(1200, layout.width + M * 2);
   const contentW = width - M * 2;
   const navy = BRAND.navy;
@@ -109,7 +109,7 @@ export function buildExportSvg(
   const pillW = Math.max(160, pillText.length * 7.6 + 32);
   const statusColor = statusTone(result.status.code);
   parts.push(
-    `<text x="${width - M}" y="${y - 30}" text-anchor="end" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.1em">${result.dataSource === "manual" ? "PROCEDURAL STATUS (FROM MANUAL ENTRY)" : "PROCEDURAL STATUS (PIT CLASSIFICATION)"}</text>`,
+    `<text x="${width - M}" y="${y - 30}" text-anchor="end" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.1em">${result.dataSource === "manual" ? "PROCEDURAL STATUS (FROM MANUAL ENTRY)" : result.dataSource === "demo" ? "PROCEDURAL STATUS (DEMO DATA)" : "PROCEDURAL STATUS (PIT CLASSIFICATION)"}</text>`,
     `<rect x="${width - M - pillW}" y="${y - 22}" width="${pillW}" height="30" rx="6" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.5"/>`,
     `<text x="${width - M - pillW / 2}" y="${y - 2}" text-anchor="middle" font-size="14" font-weight="600" fill="${statusColor}">${escapeXml(pillText)}</text>`,
   );
@@ -182,7 +182,9 @@ export function buildExportSvg(
 
   // Footer: source + retrieval date
   const footer1 =
-    result.dataSource === "manual"
+    result.dataSource === "demo"
+      ? `Data source: demo data (${result.demo?.label ?? "not live"}). Not retrieved from the EPO. Generated ${formatDateTime(result.retrievedAt)}.`
+      : result.dataSource === "manual"
       ? `Data source: manual entry by the user — not retrieved from or verified against the European Patent Register. Time limits calculated by PIT: ${formatDateTime(result.retrievedAt)}. EPO closing days (Rule 134(1) EPC) not included.`
       : `Data source: European Patent Register (EPO), retrieved via EPO Open Patent Services (OPS). Data retrieved: ${formatDateTime(result.retrievedAt)}.`;
   const footer2 =
@@ -191,12 +193,16 @@ export function buildExportSvg(
     parts.push(`<text x="${M}" y="${y}" font-size="11.5" fill="#64748B">${escapeXml(line)}</text>`);
     y += 17;
   }
-  if (result.dataSource === "mock") {
+  if (result.dataSource === "demo") {
     y += 4;
-    parts.push(
-      `<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#A12F2F">MOCK DATA — fictional development data, not retrieved from the EPO.</text>`,
-    );
-    y += 18;
+    const demoLine =
+      result.demo?.kind === "register-extract"
+        ? `DEMO DATA — ${result.demo.label}: transcribed from Register printouts, not retrieved live from the EPO.`
+        : "DEMO DATA — fictional data for demonstration, not retrieved from the EPO.";
+    for (const line of wrapText(demoLine, contentW, 13, 700)) {
+      parts.push(`<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#8A5A16">${escapeXml(line)}</text>`);
+      y += 18;
+    }
   }
   y += M - 17;
 
@@ -266,7 +272,7 @@ export async function downloadTimelinePng(
   opts: ExportOptions,
 ): Promise<{ scaleUsed: number; fileName: string }> {
   const fontCss = await loadEmbeddedFontCss();
-  const { svg, width, height } = buildExportSvg(result, events, { ...opts, fontCss });
+  const { svg, width, height } = buildExportSvg(result, events, { ...opts, fontCss, today: todayIso() });
   const scale = effectiveScale(width, height, opts.scale);
 
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));

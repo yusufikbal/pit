@@ -1,7 +1,17 @@
 "use client";
 
-import { ArrowLeft, PencilLine, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, FilePlus2, PencilLine, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  deleteManualCase,
+  historyKey,
+  loadManualCase,
+  manualCaseKey,
+  recordHistory,
+  removeHistory,
+  saveManualCase,
+  type HistoryEntry,
+} from "@/lib/history";
 import { buildManualResult } from "@/lib/manual/buildManualResult";
 import {
   emptyAppeal,
@@ -9,6 +19,7 @@ import {
   emptyCustomLimit,
   emptyOdRound,
   emptyOpposition,
+  newId,
   type AppellantRole,
   type BoardOutcome,
   type ManualCase,
@@ -17,27 +28,10 @@ import {
 import { CheckInput, DateInput, SelectInput, TextInput } from "./DateInput";
 import { DataQualityNotice, ResultFooter } from "./DataNotices";
 import { DeadlinesPanel } from "./DeadlinesPanel";
+import { HistoryList } from "./HistoryList";
 import { HorizontalTimeline } from "./HorizontalTimeline";
 import { LegalStatus } from "./LegalStatus";
 import { Section } from "./Section";
-
-const STORAGE_KEY = "pit.manual.v1";
-
-function loadDraft(prefill: string): ManualCase {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as ManualCase;
-      if (parsed && Array.isArray(parsed.oppositions)) {
-        // A different patent number requested → start a fresh case.
-        if (!prefill || parsed.publicationNumber.replace(/\s/g, "") === prefill.replace(/\s/g, "")) return parsed;
-      }
-    }
-  } catch {
-    /* storage unavailable */
-  }
-  return emptyCase(prefill);
-}
 
 const OD_OUTCOMES: { value: OdOutcome; label: string }[] = [
   { value: "", label: "No decision yet" },
@@ -94,27 +88,34 @@ function AddButton({ onClick, children }: { onClick: () => void; children: React
   );
 }
 
-export function ManualMode({ prefill, onBack }: { prefill: string; onBack: () => void }) {
-  const [c, setC] = useState<ManualCase>(() => emptyCase(prefill));
+export function ManualMode({
+  prefill,
+  initialCase,
+  caseKey: initialKey,
+  onBack,
+  onOpenEntry,
+}: {
+  prefill: string;
+  initialCase?: ManualCase | null;
+  caseKey?: string | null;
+  onBack: () => void;
+  onOpenEntry: (e: HistoryEntry) => void;
+}) {
+  const [c, setC] = useState<ManualCase>(() => initialCase ?? emptyCase(prefill));
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const keyRef = useRef<string | null>(null);
+  const fallbackId = useRef(newId("case"));
 
   useEffect(() => {
-    setC(loadDraft(prefill));
+    let start: ManualCase | null = initialCase ?? null;
+    if (!start && initialKey) start = loadManualCase(initialKey);
+    if (!start && prefill) start = loadManualCase(historyKey("manual", prefill));
+    const chosen = start ?? emptyCase(prefill);
+    setC(chosen);
+    keyRef.current = initialKey ?? (start ? manualCaseKey(chosen, fallbackId.current) : null);
     setLoaded(true);
-  }, [prefill]);
-
-  useEffect(() => {
-    if (!loaded) return;
-    const t = setTimeout(() => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(c));
-      } catch {
-        /* storage unavailable */
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [c, loaded]);
+  }, [prefill, initialCase, initialKey]);
 
   // Keep "days left" current if the page stays open overnight.
   useEffect(() => {
@@ -123,6 +124,31 @@ export function ManualMode({ prefill, onBack }: { prefill: string; onBack: () =>
   }, []);
 
   const result = useMemo(() => buildManualResult(c, now), [c, now]);
+
+  // Auto-save the case and list it in the history (only once it has content).
+  useEffect(() => {
+    if (!loaded) return;
+    if (!c.publicationNumber.trim() && !c.grantDate.trim()) return;
+    const t = setTimeout(() => {
+      const key = manualCaseKey(c, fallbackId.current);
+      if (keyRef.current && keyRef.current !== key) {
+        // The patent number was changed: move the case to its new key.
+        deleteManualCase(keyRef.current);
+        removeHistory(keyRef.current);
+      }
+      keyRef.current = key;
+      saveManualCase(key, c);
+      recordHistory({
+        key,
+        source: "manual",
+        number: result.patent.publicationNumber !== "Manual entry" ? result.patent.publicationNumber : c.publicationNumber || "Untitled case",
+        title: c.title.trim() || null,
+        statusCode: result.patent.grantDate ? result.status.code : null,
+        statusLabel: result.patent.grantDate ? result.status.label : null,
+      });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [c, loaded, result]);
   const set = <K extends keyof ManualCase>(k: K, v: ManualCase[K]) => setC((p) => ({ ...p, [k]: v }));
   const update = <K extends "oppositions" | "odRounds" | "appeals" | "customLimits">(
     k: K,
@@ -145,7 +171,7 @@ export function ManualMode({ prefill, onBack }: { prefill: string; onBack: () =>
               the dates from the Register or the EPO communications; time limits are calculated automatically.
             </p>
             <p className="mt-0.5 text-[12px] text-slate-500">
-              Entries are stored in this browser only. Results are not verified against the European Patent Register.
+              Cases are saved automatically in this browser only. Results are not verified against the European Patent Register.
             </p>
           </div>
         </div>
@@ -153,12 +179,14 @@ export function ManualMode({ prefill, onBack }: { prefill: string; onBack: () =>
           <button
             type="button"
             onClick={() => {
-              if (window.confirm("Clear all entered data?")) setC(emptyCase(""));
+              keyRef.current = null;
+              fallbackId.current = newId("case");
+              setC(emptyCase(""));
             }}
             className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:text-navy"
           >
-            <RotateCcw className="size-3.5" aria-hidden />
-            Clear
+            <FilePlus2 className="size-3.5" aria-hidden />
+            New case
           </button>
           <button
             type="button"
@@ -170,6 +198,8 @@ export function ManualMode({ prefill, onBack }: { prefill: string; onBack: () =>
           </button>
         </div>
       </div>
+
+      <HistoryList title="Saved manual cases" filter={["manual"]} limit={5} onOpen={onOpenEntry} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         {/* ── Form ── */}
@@ -278,11 +308,25 @@ export function ManualMode({ prefill, onBack }: { prefill: string; onBack: () =>
                     onChange={(v) => update("appeals", a.id, { decisionDate: v })}
                   />
                   {a.outcome && a.outcome !== "withdrawn" && (
-                    <DateInput
-                      label="Actual notification (optional)"
-                      value={a.notificationDate}
-                      onChange={(v) => update("appeals", a.id, { notificationDate: v })}
-                    />
+                    <>
+                      <DateInput
+                        label="Written decision dispatched"
+                        value={a.dispatchDate ?? ""}
+                        onChange={(v) => update("appeals", a.id, { dispatchDate: v })}
+                        hint="Starts the petition-for-review period"
+                      />
+                      <DateInput
+                        label="Actual notification (optional)"
+                        value={a.notificationDate}
+                        onChange={(v) => update("appeals", a.id, { notificationDate: v })}
+                      />
+                      <DateInput
+                        label="Petition for review filed"
+                        value={a.petitionDate ?? ""}
+                        onChange={(v) => update("appeals", a.id, { petitionDate: v })}
+                        hint="Art. 112a EPC, if any"
+                      />
+                    </>
                   )}
                 </Group>
               ))}

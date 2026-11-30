@@ -57,8 +57,14 @@ function AppealCard({ appeal, result }: { appeal: Appeal; result: PatentResult }
           }
         />
         <Field label="Respondent" value={names(appeal.respondents)} hint={appeal.partiesDerived && appeal.respondents.length ? "parties as of right, derived" : undefined} />
-        <Field label="Date of Filing of Appeal" value={appeal.dateOfFiling && formatDate(appeal.dateOfFiling)} />
-        <Field label="Statement of Grounds of Appeal" value={appeal.statementOfGroundsDate && formatDate(appeal.statementOfGroundsDate)} />
+        <Field
+          label={appeal.filings.length > 1 ? `Date of Filing of Appeal (first of ${appeal.filings.length})` : "Date of Filing of Appeal"}
+          value={appeal.dateOfFiling && formatDate(appeal.dateOfFiling)}
+        />
+        <Field
+          label={appeal.filings.length > 1 ? "Statement of Grounds of Appeal (first)" : "Statement of Grounds of Appeal"}
+          value={appeal.statementOfGroundsDate && formatDate(appeal.statementOfGroundsDate)}
+        />
         <Field
           label="Board of Appeal Communications"
           value={appeal.communications.length ? appeal.communications.map((c) => formatDate(c.date)).join("; ") : null}
@@ -77,6 +83,38 @@ function AppealCard({ appeal, result }: { appeal: Appeal; result: PatentResult }
         />
         <Field label="Date of Decision" value={(appeal.decision?.date ?? appeal.withdrawnDate) && formatDate(appeal.decision?.date ?? appeal.withdrawnDate)} />
       </dl>
+      {appeal.filings.length > 1 && (
+        <div className="border-t border-line px-4 py-3">
+          <p className="mb-2 text-[12px] font-medium text-slate-600">
+            {appeal.filings.length} appeals filed under {appeal.caseNumber ?? "this case number"}
+          </p>
+          <div className="overflow-x-auto pit-scroll">
+            <table className="w-full min-w-[480px] border-collapse text-left text-[13px] tabular">
+              <thead>
+                <tr className="border-b border-line text-[11.5px] text-slate-500">
+                  <th className="py-1.5 pr-4 font-medium">#</th>
+                  <th className="py-1.5 pr-4 font-medium">Notice of appeal</th>
+                  <th className="py-1.5 pr-4 font-medium">Appeal fee paid</th>
+                  <th className="py-1.5 font-medium">Statement of grounds</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...appeal.filings]
+                  .sort((a, b) => (a.noticeDate ?? "").localeCompare(b.noticeDate ?? ""))
+                  .map((f, i) => (
+                    <tr key={i} className="border-b border-line/60 last:border-0">
+                      <td className="py-1.5 pr-4 text-slate-400">{i + 1}</td>
+                      <td className="py-1.5 pr-4">{formatDate(f.noticeDate)}</td>
+                      <td className={`py-1.5 pr-4 ${f.feeDate ? "" : "text-slate-400"}`}>{formatDate(f.feeDate)}</td>
+                      <td className={`py-1.5 ${f.groundsDate ? "" : "text-slate-400"}`}>{formatDate(f.groundsDate)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[11.5px] text-slate-400">The Register does not name the appellant of each appeal.</p>
+        </div>
+      )}
       <footer className="flex flex-wrap gap-4 border-t border-line px-4 py-3 text-[13px]">
         {appeal.decisionSearchUrl && (
           <SourceLink href={appeal.decisionSearchUrl} title={`Search for ${appeal.caseNumber} in the Boards of Appeal decisions`}>
@@ -111,6 +149,30 @@ export function AppealPanel({ result }: { result: PatentResult }) {
         )}
         {result.appeals.map((a, i) => (
           <AppealCard key={`${a.rawCaseNumber}-${i}`} appeal={a} result={result} />
+        ))}
+        {result.petitions.map((p, i) => (
+          <article key={`${p.number}-${i}`} className="rounded-md border border-line">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F8FAFC] px-4 py-3">
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <h3 className="text-[15px] font-semibold text-navy tabular">{p.number ?? "Petition for review"}</h3>
+                <span className="text-[12.5px] text-slate-500">
+                  Petition for review (Art. 112a EPC){p.appealCaseNumber ? ` against ${p.appealCaseNumber}` : ""}
+                </span>
+              </div>
+              <span className="text-[12.5px] font-medium" style={{ color: p.status === "pending" ? "#2F5F9E" : "#334155" }}>
+                {p.status === "pending" ? "Pending" : "Decided"}
+              </span>
+            </header>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 px-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Petitioner" value={p.petitioner} />
+              <Field label="Date of Filing" value={p.filingDate && formatDate(p.filingDate)} />
+              <Field label="Date of Decision" value={p.decisionDate && formatDate(p.decisionDate)} />
+              <Field label="Decision of the Enlarged Board" value={p.decisionText} className="sm:col-span-2 lg:col-span-3" />
+            </dl>
+            <p className="border-t border-line px-4 py-2.5 text-[12px] text-slate-500">
+              A petition for review has no suspensive effect (Art. 112a(3) EPC).
+            </p>
+          </article>
         ))}
         <p className="text-[12.5px] text-slate-500">
           Appeals have suspensive effect (Art. 106(1) EPC). Exact decision page links cannot be derived reliably from the

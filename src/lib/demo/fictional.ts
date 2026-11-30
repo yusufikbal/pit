@@ -1,11 +1,11 @@
 /**
- * MOCK DATA — FOR DEVELOPMENT AND TESTING ONLY.
+ * DEMO DATA — FICTIONAL.
  *
  * Fictional patents (numbers EP9000001–EP9000007, far outside the range of
  * published EP numbers) covering the main procedural scenarios. They are only
- * served when PIT_USE_MOCK_DATA=true outside production, and every result
- * built from them carries dataSource="mock" and a visible "Mock data" label.
- * They are never used as a fallback for failed EPO requests.
+ * served in Demo mode (explicitly chosen by the user), every result carries
+ * dataSource="demo" and a visible "Demo data" label, and they are never used
+ * as a fallback for failed EPO requests in Live mode.
  *
  * Dates are relative to "today" so each scenario stays in its intended state.
  */
@@ -20,7 +20,7 @@ function rel(months: number, now = new Date()): string {
 
 function step(phase: string, text: string, dates: [string, string][], result: string | null = null): RawProceduralStep {
   return {
-    id: `MOCK_${phase}_${text}_${dates[0]?.[1] ?? ""}`.replace(/\W+/g, "_"),
+    id: `DEMO_${phase}_${text}_${dates[0]?.[1] ?? ""}`.replace(/\W+/g, "_"),
     code: null,
     phase,
     texts: [{ type: "STEP_DESCRIPTION", text }],
@@ -58,12 +58,12 @@ const opp = (seq: number, name: string, rep: string, filed: string, status = "AD
   representative: { name: rep },
 });
 
-export interface MockScenario {
+export interface DemoScenario {
   label: string;
   raw: RawRegister;
 }
 
-export function getMockScenarios(now = new Date()): Record<string, MockScenario> {
+export function getFictionalDemos(now = new Date()): Record<string, DemoScenario> {
   const R = (m: number) => rel(m, now);
 
   // 1 — No opposition filed
@@ -173,6 +173,6 @@ export function getMockScenarios(now = new Date()): Record<string, MockScenario>
   };
 }
 
-export function getMockRegister(epodoc: string, now = new Date()): MockScenario | null {
-  return getMockScenarios(now)[epodoc] ?? null;
+export function getFictionalDemo(epodoc: string, now = new Date()): DemoScenario | null {
+  return getFictionalDemos(now)[epodoc] ?? null;
 }

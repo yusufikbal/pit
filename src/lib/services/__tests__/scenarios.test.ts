@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { getMockScenarios } from "../../mock/scenarios";
+import { getFictionalDemos } from "../../demo/fictional";
 import { normalizePatentNumber } from "../../patentNumber";
 import { buildPatentResult } from "../buildResult";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
 const run = (n: string) => {
-  const s = getMockScenarios(NOW)[n];
-  return buildPatentResult(s.raw, normalizePatentNumber(n), { query: n, dataSource: "mock", constituents: [], now: NOW });
+  const s = getFictionalDemos(NOW)[n];
+  return buildPatentResult(s.raw, normalizePatentNumber(n), { query: n, dataSource: "demo", constituents: [], now: NOW });
 };
 
-describe("end-to-end scenarios (mock fixtures)", () => {
+describe("end-to-end scenarios (fictional demo data)", () => {
   it.each([
     ["EP9000001", "NO_OPPOSITION_FILED"],
     ["EP9000002", "OPPOSITION_PENDING"],
@@ -21,7 +21,7 @@ describe("end-to-end scenarios (mock fixtures)", () => {
   ])("%s → %s", (n, code) => {
     const r = run(n);
     expect(r.status.code).toBe(code);
-    expect(r.dataSource).toBe("mock");
+    expect(r.dataSource).toBe("demo");
   });
 
   it("scheduled hearing is shown as scheduled, never as held", () => {

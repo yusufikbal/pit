@@ -53,6 +53,15 @@ export interface RawAppeal {
   texts: string[];
 }
 
+export interface RawPetition {
+  number: string | null; // e.g. "R0006/25"
+  appealNumber: string | null;
+  petitioner: string | null; // e.g. "APPR"
+  filingDate: ISODate | null;
+  decisionDate: ISODate | null;
+  decisionText: string | null;
+}
+
 export interface RawStatus {
   code: string | null;
   text: string;
@@ -77,6 +86,8 @@ export interface RawRegister {
   revocationDate: ISODate | null;
   maintainedAmendedDate: ISODate | null;
   appeals: RawAppeal[];
+  /** Petitions for review (not covered by the verified OPS fixtures; populated by demo data only). */
+  petitions: RawPetition[];
   proceduralSteps: RawProceduralStep[];
   events: RawEvent[];
   /** Constituents present in the parsed response(s). */
@@ -101,6 +112,7 @@ export function emptyRawRegister(): RawRegister {
     revocationDate: null,
     maintainedAmendedDate: null,
     appeals: [],
+    petitions: [],
     proceduralSteps: [],
     events: [],
     constituentsPresent: { biblio: false, proceduralSteps: false, events: false },

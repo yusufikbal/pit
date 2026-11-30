@@ -87,6 +87,8 @@ export function classifyRecord(input: RecordInput): RecordClassification | null 
   }
 
   if (phase === "appeal") {
+    // Petitions for review (Art. 112a) are handled separately; never a Board decision.
+    if (has(t, /petition for review/)) return { type: "OTHER", phase, isHearingDate: false };
     if (has(t, /remit/)) return { type: "CASE_REMITTED", phase, isHearingDate: false };
     if (has(t, /withdraw/) && has(t, /appeal/)) return { type: "APPEAL_WITHDRAWN", phase, isHearingDate: false };
     if (has(t, /statement of grounds|grounds of appeal/)) return { type: "STATEMENT_OF_GROUNDS", phase, isHearingDate: false };
@@ -100,6 +102,15 @@ export function classifyRecord(input: RecordInput): RecordClassification | null 
 
   // Opposition phase
   if (has(t, /withdraw/) && has(t, /oppos/)) return { type: "OPPOSITION_WITHDRAWN", phase, isHearingDate: false };
+  // Consequences of a revocation already decided elsewhere (e.g. by a Board) — not a new decision.
+  if (has(t, /legal effect of revocation|communication that the patent (will be|is) revoked/)) {
+    return { type: "OTHER", phase, isHearingDate: false };
+  }
+  // "Interlocutory decision in opposition" = maintenance in amended form (Art. 101(3)(a), 106(2) EPC).
+  if (has(t, /interlocutory decision/)) {
+    return { type: "PATENT_MAINTAINED_AS_AMENDED", phase, isHearingDate: false, outcome: "maintained-amended" };
+  }
+  if (has(t, /invitation to (the )?proprietor|request to file observations/)) return { type: "OTHER", phase, isHearingDate: false };
   if (has(t, /revo(k|cation)/) && !has(t, /request for revocation/)) {
     return { type: "PATENT_REVOKED", phase, isHearingDate: false, outcome: "revoked" };
   }

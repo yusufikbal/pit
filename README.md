@@ -43,23 +43,36 @@ npm run build
 npm start
 ```
 
-### EPO erişim bilgisi olmadan geliştirme (mock mod)
+### Çalışma modları: Live ve Demo
 
-```bash
-PIT_USE_MOCK_DATA=true npm run dev
-```
+Arama çubuğunun altındaki anahtarla seçilir; seçim tarayıcıda hatırlanır (`?demo=1` linki de çalışır).
 
-Mock mod yalnızca `NODE_ENV !== "production"` iken çalışır. Yalnızca aşağıdaki **kurgusal** numaralara yanıt verir; diğer numaralar yine gerçek API'ye gider. Mock veriden üretilen her sonuçta kırmızı bir "Mock data" etiketi görünür ve PNG'ye de "MOCK DATA" ibaresi eklenir. API hatası olduğunda mock veri hiçbir zaman yedek olarak kullanılmaz.
+| Mod | Veri | Etiket |
+|---|---|---|
+| **Live** (varsayılan) | Yalnızca EPO OPS üzerinden gerçek Register verisi. API erişilemezse açık bir hata gösterilir; **demo veri asla yerine konmaz.** | — |
+| **Demo** | Yalnızca demo kataloğundaki patentler. Diğer numaralar "Not in demo data" hatası verir. | Üstte "DEMO MODE" şeridi, sonuçta demo kutusu, PNG'de "DEMO DATA" satırı |
 
-| Numara | Senaryo |
+Demo kataloğu:
+
+| Numara | İçerik |
 |---|---|
-| EP9000001 | No opposition filed |
-| EP9000002 | Opposition pending, gelecekte planlanmış duruşma |
-| EP9000003 | OD hükümsüzlük kararı sonrası temyiz devam ediyor |
-| EP9000004 | Temyiz reddedildi, patent kesin olarak hükümsüz |
-| EP9000005 | Dosya Opposition Division'a geri gönderildi (remittal) |
-| EP9000006 | Opposition period open |
-| EP9000007 | Temyizde değiştirilmiş haliyle sürdürüldü |
+| EP2962690 | **Register extract (snapshot 30.11.2026)**: kullanıcının sağladığı Register çıktılarından elle aktarıldı (15 itiraz, OD ara kararı, T 295/22 altında 12 temyiz, Board'un hükümsüzlük kararı, R 6/25 yeniden inceleme talebi). Statik; canlı veri değildir, güncellenmez. |
+| EP9000001–EP9000007 | **Kurgusal** senaryolar (itiraz yok, itiraz devam ediyor, temyiz devam ediyor, kesin hükümsüz, remittal, itiraz süresi açık, temyizde değiştirilmiş). |
+
+Demo modu sunucuda `PIT_DEMO_MODE=false` ile kapatılabilir.
+
+### API onayı geldiğinde
+
+1. `.env.local` (yerel) veya Vercel → Settings → Environment Variables içine yalnızca `EPO_CONSUMER_KEY` ve `EPO_CONSUMER_SECRET` ekleyin; yerelde sunucuyu yeniden başlatın, Vercel'de yeniden deploy edin.
+2. `/api/health` → `"configured": true` göstermeli.
+3. `/api/health?check=1` → OAuth token alır, EP2962690 için tek bir gerçek Register isteği yapar ve parser özetini döner (tarih türleri, procedural-step fazları, opponent/appeal sayıları). `?number=EP…` ile başka bir patent denenebilir. Anahtar ya da token yanıtta asla yer almaz.
+4. Uygulamada Live modda EP2962690'ı arayıp sonucu Demo moddaki Register extract ile karşılaştırın. Farklar, canlı OPS yanıtının yapısına göre parser'ın ayarlanması gereken yerleri gösterir.
+
+> Live entegrasyon (OAuth, istekler, parser) gerçek OPS'a karşı **henüz test edilmedi**; yalnızca gerçek OPS yanıt örnekleri (fixture) ve mock `fetch` ile test edildi.
+
+### Geçmiş ve kayıtlı dosyalar
+
+Live/Demo'da aranan patentler ve manuel moddaki dosyalar ana sayfada **Recent** listesinde görünür (kaynak etiketi Live / Demo / Manual, durum ve zaman ile). Manuel dosyalar otomatik kaydedilir ve manuel moddaki **Saved manual cases** listesinden açılır. Bir Live/Demo sonucundaki **Edit in manual mode** butonu, sonucu düzenlenebilir bir manuel dosyaya dönüştürür. Tüm bu veriler yalnızca o tarayıcıda (`localStorage`) tutulur; sunucuya gönderilmez.
 
 ---
 
@@ -85,7 +98,7 @@ Kimlik doğrulama tamamen sunucu tarafında yapılır (OAuth 2.0 client credenti
 | `EPO_OPS_BASE_URL` | hayır | `https://ops.epo.org/3.2` | OPS taban URL'i |
 | `EPO_TIMEOUT_MS` | hayır | `15000` | İstek başına zaman aşımı |
 | `PIT_CACHE_TTL_SECONDS` | hayır | `3600` | Register yanıtlarının sunucu cache süresi |
-| `PIT_USE_MOCK_DATA` | hayır | — | `true`: mock senaryolar (yalnızca production dışında) |
+| `PIT_DEMO_MODE` | hayır | `true` | `false`: Demo modunu kapatır |
 
 ---
 
@@ -213,7 +226,7 @@ src/
    │  ├─ recordClassifier.ts       procedural step ve event → timeline olay tipi
    │  ├─ buildResult.ts            normalize edilmiş JSON, tekilleştirme, timeline
    │  ├─ legalStatus.ts            hukuki durum sınıflandırması
-   │  └─ patentService.ts          orkestrasyon (fetch, cache, mock)
+   │  └─ patentService.ts          orkestrasyon (Live: fetch, cache · Demo: katalog)
    ├─ timeline/
    │  ├─ layout.ts                 deterministik yatay yerleşim (çakışmasız, metin kesilmez)
    │  ├─ renderSvg.ts              tek SVG çizim kaynağı (ekran ve export ortak kullanır)
@@ -223,7 +236,11 @@ src/
    │  ├─ epoTime.ts                tebliğ (Rule 126/127), ay hesabı (Rule 131), hafta sonu (Rule 134)
    │  ├─ deadlines.ts              kritik sürelerin hesaplanması
    │  └─ buildManualResult.ts      girilen veriler → PatentResult (timeline, durum, süreler)
-   └─ mock/scenarios.ts            etiketli, kurgusal geliştirme verisi
+   ├─ demo/                        Demo modu (yalnızca kullanıcı seçtiğinde)
+   │  ├─ index.ts                  katalog ve etiketler
+   │  ├─ ep2962690.ts              Register extract snapshot (30.11.2026)
+   │  └─ fictional.ts              kurgusal senaryolar
+   ├─ history.ts                   geçmiş listesi ve kayıtlı manuel dosyalar (localStorage)
 ```
 
 **API yanıtı:** `{ ok: true, data: PatentResult }` ya da `{ ok: false, error: { code, message, retryAfterSeconds? } }`.
@@ -238,6 +255,8 @@ src/
 | `EPO_API_UNAVAILABLE` | 503 | EPO API Unavailable |
 | `TIMEOUT` | 504 | EPO yanıt vermedi |
 
+**Bugün işareti:** Timeline'da bugünün tarihi, geçmiş ve gelecek olaylar arasında kendine ait bir yuvada lacivert "TODAY · DD.MM.YYYY" etiketi ve kesikli dikey çizgiyle gösterilir; etiketlerle çakışmaz. Geniş timeline'lar açılışta bugüne kaydırılır; PNG'de de yer alır.
+
 **PNG export:** Ekran görüntüsü alınmaz. Logo, patent numarası, başlık, sahip, durum, timeline'ın tamamı (kaydırma alanı dışında kalanlar dahil), renk açıklamaları, veri kaynağı ve veri çekme tarihi bağımsız bir SVG olarak oluşturulur. Inter fontu base64 olarak SVG'ye gömülür, ardından canvas'ta 1×, 2× (varsayılan) veya 4× çözünürlükte rasterize edilir. Beyaz ya da şeffaf arka plan seçilebilir. Dosya adı: `PIT_EP3689365B1_Timeline_YYYY-MM-DD.png`. Çok geniş timeline'larda çözünürlük, tarayıcının canvas sınırlarına göre otomatik düşürülür ve kullanıcıya bildirilir.
 
 ---
@@ -245,15 +264,17 @@ src/
 ## Test
 
 ```bash
-npm test            # vitest, 102 test
+npm test            # vitest, 114 test
 npm run typecheck
 npm run lint
 ```
 
 - **Hukuki durum:** 20 senaryo. İtiraz yok (açık kanıtla ve yalnızca veri yokluğundan), itiraz süresi açık, itiraz devam ediyor, temyiz devam ediyor (Art. 106(1)), hükümsüzlük sonrası temyiz süresi açık, kesin hükümsüzlük, reddedilen temyiz, geri çekilen temyiz, remittal, remittal sonrası yeni karar, çoklu temyiz, board tarafından hükümsüzlük, set-aside.
 - **Parser:** gerçek OPS yanıtları ile (EP2771468 itiraz, temyiz ve hükümsüzlük içerir; EP4303979 itiraz edilmemiş; EP4306318 tescil edilmemiş; events ve procedural-steps).
-- **Uçtan uca senaryolar:** 7 mock senaryo, planlanan duruşmanın "held" gösterilmemesi, celbin dispatch tarihiyle gösterilmesi, renk kuralları, kronolojik sıra.
-- **API hataları:** credentials eksik, OAuth (Basic auth, token cache, `invalid_access_token` sonrası yenileme), reddedilen credentials, ağ hatası, fair-use 403 ve `X-Rejection-Reason`, yerel blokaj, route 400 ve 404, production'da mock verinin reddedilmesi.
+- **EP2962690 (Register extract):** genel bilgiler, 15 opponent, ara karar = değiştirilmiş haliyle sürdürme, 12 temyizin tek davada birleşmesi, Board hükümsüzlüğü = kesin, R 6/25; hesaplanan sürelerin gerçek dosyayla örtüşmesi (temyiz 29.03.2022, gerekçe 29.05.2022 pazar → 30.05.2022, yeniden inceleme 20.03.2025); Register kayıt tarihlerinin işlem tarihi gibi gösterilmemesi; manuel moda aktarımda sınıflandırmanın korunması.
+- **Uçtan uca senaryolar:** 7 kurgusal demo senaryo, planlanan duruşmanın "held" gösterilmemesi, celbin dispatch tarihiyle gösterilmesi, renk kuralları, kronolojik sıra.
+- **API hataları:** credentials eksik, OAuth (Basic auth, token cache, `invalid_access_token` sonrası yenileme), reddedilen credentials, ağ hatası, fair-use 403 ve `X-Rejection-Reason`, yerel blokaj, route 400 ve 404; Live modun demo veri döndürmemesi, Demo modun yalnızca katalogdaki numaraları sunması, Demo'nun kapatılabilmesi, `/api/health`'in gizli bilgi sızdırmaması.
+- **Bugün işareti:** geçmiş ve gelecek olaylar arasında kendi yuvasında durması, etiketlerle çakışmaması, PNG'de yer alması.
 - **Manuel mod:** tebliğ kuralları (10 gün kuralı / 01.11.2023 sonrası), hafta sonu uzaması, ay sonu, tüm süre türleri, Met/Late/Expired/Due soon durumları, geç itiraz uyarısı, girilen verilerden durum sınıflandırması (itiraz süresi açık, temyiz süresi açık, temyiz bekliyor, kesin hükümsüzlük, red, remittal ve sonraki tur), geçersiz tarihlerin tahmin edilmemesi, PNG'de manuel etiket.
 - **Timeline ve PNG:** yerleşimde çakışma olmaması ve metinlerin kesilmemesi, export içeriği (tüm olay tarihleri dahil, UI elemanı yok), olay sayısına göre dinamik boyut, şeffaf arka plan, XML kaçışlama, dosya adı, büyük görsellerde ölçek düşürme.
 
@@ -285,7 +306,7 @@ EXPOSE 3000
 CMD ["npm", "start"]
 ```
 
-`PIT_USE_MOCK_DATA` değişkenini production ortamında tanımlamayın; tanımlansa bile yok sayılır.
+Demo modu production'da da kullanılabilir, ama yalnızca kullanıcı açıkça seçtiğinde ve her zaman etiketli olarak. Kapatmak için `PIT_DEMO_MODE=false`.
 
 ---
 

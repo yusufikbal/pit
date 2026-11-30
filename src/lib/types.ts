@@ -85,6 +85,24 @@ export type AppealOutcome =
   | "withdrawn"
   | "unknown";
 
+export interface AppealFiling {
+  noticeDate: ISODate | null;
+  feeDate: ISODate | null;
+  groundsDate: ISODate | null;
+}
+
+/** Petition for review by the Enlarged Board of Appeal (Art. 112a EPC). No suspensive effect (Art. 112a(3)). */
+export interface PetitionForReview {
+  number: string | null; // e.g. "R 6/25"
+  appealCaseNumber: string | null;
+  petitioner: string | null;
+  filingDate: ISODate | null;
+  decisionDate: ISODate | null;
+  decisionText: string | null;
+  status: "pending" | "decided";
+  source: SourceReference | null;
+}
+
 export interface Appeal {
   caseNumber: string | null; // e.g. "T 1234/21"
   /** Raw appeal number as published, e.g. "T0844/18-3308". */
@@ -99,6 +117,8 @@ export interface Appeal {
   partiesDerived: boolean;
   interlocutoryRevisionDate: ISODate | null;
   decisionDispatchDate: ISODate | null;
+  /** Individual appeals filed under this case number (several parties may appeal the same decision). */
+  filings: AppealFiling[];
   dateOfFiling: ISODate | null;
   statementOfGroundsDate: ISODate | null;
   communications: { date: ISODate; text: string; source: SourceReference | null }[];
@@ -232,10 +252,13 @@ export interface PatentResult {
   oppositionDataAvailable: boolean;
   appeals: Appeal[];
   appealDataAvailable: boolean;
+  petitions: PetitionForReview[];
   timeline: TimelineEvent[];
   dataQuality: DataQuality;
   retrievedAt: string; // ISO timestamp
-  dataSource: "epo-ops" | "mock" | "manual";
+  dataSource: "epo-ops" | "demo" | "manual";
+  /** For demo data: what the demo is based on (always shown to the user). */
+  demo?: { kind: "fictional" | "register-extract"; label: string; note: string } | null;
   /** Calculated procedural time limits (manual mode). */
   deadlines?: Deadline[];
 }
@@ -278,6 +301,8 @@ export type ApiErrorCode =
   | "RATE_LIMIT_EXCEEDED"
   | "AUTHENTICATION_ERROR"
   | "CREDENTIALS_MISSING"
+  | "NOT_IN_DEMO"
+  | "DEMO_DISABLED"
   | "TIMEOUT"
   | "INTERNAL_ERROR";
 

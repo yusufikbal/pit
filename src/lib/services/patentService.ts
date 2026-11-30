@@ -1,10 +1,10 @@
 import "server-only";
 import { TtlCache } from "../epo/cache";
 import { opsGet } from "../epo/client";
-import { mockModeEnabled, REGISTER_CACHE_TTL_MS } from "../epo/config";
+import { demoModeEnabled, REGISTER_CACHE_TTL_MS } from "../epo/config";
 import { EpoError } from "../epo/errors";
 import { parseRegisterXml, RegisterParseError } from "../epo/registerParser";
-import { getMockRegister } from "../mock/scenarios";
+import { getDemo } from "../demo";
 import type { NormalizedPatentNumber } from "../patentNumber";
 import type { DataQuality, PatentResult } from "../types";
 import { buildPatentResult } from "./buildResult";
@@ -54,19 +54,31 @@ async function fetchRegisterXml(num: NormalizedPatentNumber) {
   return value;
 }
 
-export async function getPatent(num: NormalizedPatentNumber, query: string): Promise<PatentResult> {
-  if (mockModeEnabled()) {
-    const mock = getMockRegister(num.epodoc);
-    if (mock) {
-      return buildPatentResult(mock.raw, num, {
-        query,
-        dataSource: "mock",
-        constituents: [{ name: "mock", ok: true, message: `Mock scenario: ${mock.label}` }],
-      });
+export type DataMode = "live" | "demo";
+
+export async function getPatent(num: NormalizedPatentNumber, query: string, mode: DataMode = "live"): Promise<PatentResult> {
+  if (mode === "demo") {
+    if (!demoModeEnabled()) {
+      throw new EpoError("DEMO_DISABLED", "Demo mode is disabled on this server.", 403);
     }
-    // Not a mock number: fall through to the real API (never substitute mock data).
+    const demo = getDemo(num.epodoc);
+    if (!demo) {
+      throw new EpoError(
+        "NOT_IN_DEMO",
+        `${num.display} is not part of the demo data set. Switch to Live mode to query the European Patent Register.`,
+        404,
+      );
+    }
+    const result = buildPatentResult(demo.raw(), num, {
+      query,
+      dataSource: "demo",
+      constituents: [{ name: "demo", ok: true, message: demo.meta.label }],
+    });
+    result.demo = demo.meta;
+    return result;
   }
 
+  // Live mode: real EPO data only — demo data is never substituted.
   const { xml, constituents } = await fetchRegisterXml(num);
   let raw;
   try {

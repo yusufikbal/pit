@@ -44,7 +44,11 @@ export interface ManualAppeal {
   hearingHeld: boolean;
   outcome: BoardOutcome;
   decisionDate: string;
+  /** Date the written decision of the Board bears (dispatch) — starts the Art. 112a(4) period. */
+  dispatchDate: string;
   notificationDate: string;
+  /** Petition for review filed (Art. 112a EPC). */
+  petitionDate: string;
 }
 
 export interface ManualCustomLimit {
@@ -100,7 +104,9 @@ export const emptyAppeal = (): ManualAppeal => ({
   hearingHeld: false,
   outcome: "",
   decisionDate: "",
+  dispatchDate: "",
   notificationDate: "",
+  petitionDate: "",
 });
 export const emptyCustomLimit = (): ManualCustomLimit => ({
   id: newId("lim"),

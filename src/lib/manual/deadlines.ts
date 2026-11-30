@@ -158,6 +158,12 @@ export function computeDeadlines(c: ManualCase, today: ISODate): { deadlines: De
       .filter((x): x is ISODate => !!x)
       .sort()[0];
 
+    const noticeLimit = periodEnd(notif.date, 2).date;
+    for (const x of appealsOnThis) {
+      if (compareIso(x.notice, noticeLimit) > 0) {
+        warnings.push(`A notice of appeal (${x.notice}) is dated after the end of the appeal period (${noticeLimit}).`);
+      }
+    }
     out.push(
       make({
         id: `${r.id}-appeal`,
@@ -243,19 +249,22 @@ export function computeDeadlines(c: ManualCase, today: ISODate): { deadlines: De
 
     const decision = d(a.decisionDate);
     if (decision && a.outcome && a.outcome !== "withdrawn") {
-      const n = deemedNotification(decision, d(a.notificationDate));
+      const written = d(a.dispatchDate ?? "") ?? decision;
+      const n = deemedNotification(written, d(a.notificationDate));
+      const petition = d(a.petitionDate ?? "");
       out.push(
         make({
           id: `${a.id}-112a`,
           label: label("Petition for review"),
           legalBasis: "Art. 112a(4) EPC",
           phase: "appeal",
-          triggerLabel: "Notification of the Board of Appeal decision",
-          triggerDate: decision,
+          triggerLabel: d(a.dispatchDate ?? "") ? "Notification of the written Board of Appeal decision" : "Notification of the Board of Appeal decision",
+          triggerDate: written,
           startDate: n.date,
           startBasis: n.basis,
           months: 2,
-          note: "Extraordinary remedy, limited to fundamental procedural defects (Art. 112a(2) EPC). Not a further appeal.",
+          metBy: petition ? { label: "Petition for review filed", date: petition } : null,
+          note: "Extraordinary remedy, limited to fundamental procedural defects (Art. 112a(2) EPC). Not a further appeal; no suspensive effect.",
           group,
           today,
         }),

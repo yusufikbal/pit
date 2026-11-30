@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, Hash, KeyRound, PencilLine, SearchX, ServerCrash } from "lucide-react";
+import { AlertCircle, Clock, FlaskConical, Hash, KeyRound, PencilLine, SearchX, ServerCrash } from "lucide-react";
 import type { ApiErrorBody, ApiErrorCode } from "@/lib/types";
 
 const COPY: Record<ApiErrorCode, { title: string; hint: string; Icon: typeof AlertCircle }> = {
@@ -37,6 +37,16 @@ const COPY: Record<ApiErrorCode, { title: string; hint: string; Icon: typeof Ale
     hint: "Set EPO_CONSUMER_KEY and EPO_CONSUMER_SECRET on the server (see README).",
     Icon: KeyRound,
   },
+  NOT_IN_DEMO: {
+    title: "Not in demo data",
+    hint: "Demo mode only contains the sample patents listed on the start page. Switch to Live mode for real Register data.",
+    Icon: FlaskConical,
+  },
+  DEMO_DISABLED: {
+    title: "Demo mode disabled",
+    hint: "Demo mode has been switched off on this server.",
+    Icon: FlaskConical,
+  },
   INTERNAL_ERROR: {
     title: "Something went wrong",
     hint: "An unexpected error occurred. Please try again.",
@@ -48,10 +58,12 @@ export function ErrorState({
   error,
   onRetry,
   onManual,
+  onDemo,
 }: {
   error: ApiErrorBody;
   onRetry?: () => void;
   onManual?: () => void;
+  onDemo?: () => void;
 }) {
   const copy = COPY[error.code] ?? COPY.INTERNAL_ERROR;
   const retryable = ["EPO_API_UNAVAILABLE", "TIMEOUT", "RATE_LIMIT_EXCEEDED", "INTERNAL_ERROR"].includes(error.code);
@@ -76,6 +88,16 @@ export function ErrorState({
               >
                 <PencilLine className="size-3.5" aria-hidden />
                 Enter dates manually
+              </button>
+            )}
+            {onDemo && ["CREDENTIALS_MISSING", "AUTHENTICATION_ERROR", "EPO_API_UNAVAILABLE"].includes(error.code) && (
+              <button
+                type="button"
+                onClick={onDemo}
+                className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-navy hover:bg-surface"
+              >
+                <FlaskConical className="size-3.5" aria-hidden />
+                Try Demo mode
               </button>
             )}
             {retryable && onRetry && (

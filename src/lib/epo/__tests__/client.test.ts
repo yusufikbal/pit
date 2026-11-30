@@ -129,14 +129,48 @@ describe("GET /api/patent", () => {
     expect(body.data).toBeUndefined();
   });
 
-  it("mock data is never served in production", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("PIT_USE_MOCK_DATA", "true");
+  it("Live mode never returns demo data, even for demo numbers", async () => {
     delete process.env.EPO_CONSUMER_KEY;
     const { GET } = await import("../../../app/api/patent/route");
     const { NextRequest } = await import("next/server");
-    const res = await GET(new NextRequest("http://x/api/patent?number=EP9000004"));
-    expect((await res.json()).error.code).toBe("CREDENTIALS_MISSING");
+    const res = await GET(new NextRequest("http://x/api/patent?number=EP2962690"));
+    const body = await res.json();
+    expect(body.ok).toBe(false);
+    expect(body.error.code).toBe("CREDENTIALS_MISSING");
+  });
+
+  it("Demo mode serves labelled demo data; other numbers are refused", async () => {
+    const { GET } = await import("../../../app/api/patent/route");
+    const { NextRequest } = await import("next/server");
+    const ok = await (await GET(new NextRequest("http://x/api/patent?number=EP2962690B1&mode=demo"))).json();
+    expect(ok.ok).toBe(true);
+    expect(ok.data.dataSource).toBe("demo");
+    expect(ok.data.demo.kind).toBe("register-extract");
+    const res = await GET(new NextRequest("http://x/api/patent?number=EP3689365&mode=demo"));
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe("NOT_IN_DEMO");
+  });
+
+  it("Demo mode can be disabled on the server", async () => {
+    vi.stubEnv("PIT_DEMO_MODE", "false");
+    const { GET } = await import("../../../app/api/patent/route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest("http://x/api/patent?number=EP2962690&mode=demo"));
+    expect((await res.json()).error.code).toBe("DEMO_DISABLED");
     vi.unstubAllEnvs();
+  });
+
+  it("health endpoint reports configuration without secrets", async () => {
+    process.env.EPO_CONSUMER_KEY = "secret-key-value";
+    process.env.EPO_CONSUMER_SECRET = "secret-secret-value";
+    const { GET } = await import("../../../app/api/health/route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest("http://x/api/health"));
+    const text = await res.text();
+    expect(JSON.parse(text).live.configured).toBe(true);
+    expect(text).not.toContain("secret-key-value");
+    expect(text).not.toContain("secret-secret-value");
+    delete process.env.EPO_CONSUMER_KEY;
+    delete process.env.EPO_CONSUMER_SECRET;
   });
 });

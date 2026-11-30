@@ -17,7 +17,7 @@ const base: ClassificationInput = {
 function appeal(p: Partial<Appeal>): Appeal {
   return {
     caseNumber: "T 1/23", rawCaseNumber: "T0001/23", board: null, phase: "opposition", appellantRole: null,
-    appellants: [], respondents: [], partiesDerived: false, interlocutoryRevisionDate: null, decisionDispatchDate: null,
+    appellants: [], respondents: [], partiesDerived: false, interlocutoryRevisionDate: null, decisionDispatchDate: null, filings: [],
     dateOfFiling: "2023-06-01", statementOfGroundsDate: null, communications: [], preliminaryOpinionDate: null,
     oralProceedings: [], decision: null, withdrawnDate: null, status: "pending", decisionSearchUrl: null, sources: [],
     ...p,

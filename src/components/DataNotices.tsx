@@ -1,18 +1,6 @@
-import { FlaskConical, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { formatDateTime } from "@/lib/dates";
 import type { PatentResult } from "@/lib/types";
-
-export function MockBanner() {
-  return (
-    <div role="note" className="flex items-start gap-2.5 rounded-md border border-[#F1CFCF] bg-[#FDF4F4] px-4 py-3 text-[13px] text-[#8A2626]">
-      <FlaskConical className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <p>
-        <strong className="font-semibold">Mock data.</strong> This result is fictional development data and was not
-        retrieved from the EPO. Mock mode is disabled in production.
-      </p>
-    </div>
-  );
-}
 
 export function DataQualityNotice({ result }: { result: PatentResult }) {
   const { missing, warnings } = result.dataQuality;
@@ -45,7 +33,9 @@ export function ResultFooter({ result }: { result: PatentResult }) {
       <p>
         {result.dataSource === "manual"
           ? `Data source: manual entry — not verified against the European Patent Register · Calculated ${formatDateTime(result.retrievedAt)}`
-          : `Data source: ${result.dataSource === "mock" ? "mock data (fictional)" : "European Patent Register (EPO), via EPO Open Patent Services"} · Retrieved ${formatDateTime(result.retrievedAt)}`}
+          : result.dataSource === "demo"
+            ? `Data source: demo data (${result.demo?.label ?? "not live"}) — not retrieved from the EPO · Displayed ${formatDateTime(result.retrievedAt)}`
+            : `Data source: European Patent Register (EPO), via EPO Open Patent Services · Retrieved ${formatDateTime(result.retrievedAt)}`}
       </p>
       <p>
         Procedural status classifications, calculated dates and colour coding are derived by PIT and are not official EPO

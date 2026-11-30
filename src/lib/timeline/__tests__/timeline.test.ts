@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMockScenarios } from "../../mock/scenarios";
+import { getFictionalDemos } from "../../demo/fictional";
 import { normalizePatentNumber } from "../../patentNumber";
 import { buildPatentResult } from "../../services/buildResult";
 import { buildExportSvg, effectiveScale, exportFileName } from "../exportPng";
@@ -7,7 +7,7 @@ import { computeLayout, LAYOUT, measureText } from "../layout";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
 const result = (n: string) =>
-  buildPatentResult(getMockScenarios(NOW)[n].raw, normalizePatentNumber(n), { query: n, dataSource: "mock", constituents: [], now: NOW });
+  buildPatentResult(getFictionalDemos(NOW)[n].raw, normalizePatentNumber(n), { query: n, dataSource: "demo", constituents: [], now: NOW });
 
 describe("timeline layout", () => {
   it("runs left→right in chronological order and labels never overlap", () => {
@@ -40,15 +40,38 @@ describe("PNG export SVG", () => {
     expect(svg).toContain("Wireless charging coil arrangement");
     expect(svg).toContain("Example Proprietor GmbH");
     expect(svg).toContain("Patent Finally Revoked");
-    expect(svg).toContain("European Patent Register");
-    expect(svg).toContain("Data retrieved: 30.11.2026");
+    expect(svg).toContain("Data source: demo data");
+    expect(svg).toContain("Not retrieved from the EPO");
     expect(svg).toContain("Opposition");
     expect(svg).toContain("Appeal");
-    expect(svg).toContain("MOCK DATA");
+    expect(svg).toContain("DEMO DATA");
     for (const e of r.timeline) expect(svg).toContain(e.date.split("-").reverse().join("."));
     expect(svg).not.toMatch(/<input|<button|Download PNG|Enter an EP/);
     expect(width).toBeGreaterThanOrEqual(computeLayout(r.timeline).width);
     expect(height).toBeGreaterThan(300);
+  });
+
+  it("live data footer names the European Patent Register and retrieval date", () => {
+    const r = { ...result("EP9000004"), dataSource: "epo-ops" as const };
+    const { svg } = buildExportSvg(r, r.timeline, { background: "white", mode: "key" });
+    expect(svg).toContain("European Patent Register (EPO), retrieved via EPO Open Patent Services");
+    expect(svg).toContain("Data retrieved: 30.11.2026");
+    expect(svg).not.toContain("DEMO DATA");
+  });
+
+  it("today marker: own slot between past and future events, shown in export", () => {
+    const r = result("EP9000003"); // has a scheduled future hearing
+    const layout = computeLayout(r.timeline, { today: "2026-11-30" });
+    expect(layout.today).not.toBeNull();
+    const past = layout.items.filter((i) => i.event.date <= "2026-11-30");
+    const future = layout.items.filter((i) => i.event.date > "2026-11-30");
+    expect(future.length).toBeGreaterThan(0);
+    for (const p of past) expect(p.x).toBeLessThan(layout.today!.x);
+    for (const f of future) expect(f.x).toBeGreaterThan(layout.today!.x);
+    // labels of neighbours never reach the today line
+    for (const it of layout.items) expect(Math.abs(it.x - layout.today!.x)).toBeGreaterThanOrEqual(LAYOUT.labelWidth / 2);
+    const { svg } = buildExportSvg(r, r.timeline, { background: "white", mode: "all", today: "2026-11-30" });
+    expect(svg).toContain("TODAY · 30.11.2026");
   });
 
   it("grows with the number of events", () => {

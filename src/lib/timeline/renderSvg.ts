@@ -3,7 +3,7 @@
  * the on-screen timeline and the PNG export. All dynamic text is XML-escaped.
  */
 import type { TimelineLayout } from "./layout";
-import { LAYOUT } from "./layout";
+import { LAYOUT, TODAY_PILL } from "./layout";
 import { BRAND, FONT_FAMILY, TONE } from "./theme";
 
 export function escapeXml(s: string): string {
@@ -46,6 +46,19 @@ export function renderTimelineSvgBody(layout: TimelineLayout, opts: RenderOption
         } stroke-opacity="0.85"/>`,
       );
     }
+  }
+
+  // Today marker (own slot, so it never crosses event labels)
+  if (layout.today) {
+    const t = layout.today;
+    const pillW = Math.max(118, t.label.length * 6.9 + 22);
+    const lineTop = t.pillY + TODAY_PILL.height;
+    out.push(
+      `<line x1="${t.x}" y1="${lineTop}" x2="${t.x}" y2="${layout.height - LAYOUT.paddingY / 2}" stroke="${BRAND.navy}" stroke-width="1.5" stroke-dasharray="4 3"/>`,
+      `<rect x="${t.x - pillW / 2}" y="${t.pillY}" width="${pillW}" height="${TODAY_PILL.height}" rx="11" fill="${BRAND.navy}"/>`,
+      `<text x="${t.x}" y="${t.pillY + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF" letter-spacing="0.06em">${escapeXml(t.label)}</text>`,
+      `<rect x="${t.x - 5}" y="${axisY - 5}" width="10" height="10" fill="${BRAND.navy}" transform="rotate(45 ${t.x} ${axisY})"/>`,
+    );
   }
 
   for (const it of items) {
