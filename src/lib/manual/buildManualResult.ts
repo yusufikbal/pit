@@ -104,19 +104,36 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     }));
   const byDate = new Map<ISODate, typeof opponents>();
   for (const o of opponents) if (o.dateOfOpposition) byDate.set(o.dateOfOpposition, [...(byDate.get(o.dateOfOpposition) ?? []), o]);
-  // Timeline: first opposition only; all opponents remain in the lists.
+  // Key Events: one summary node at the first opposition. All Events: every opposition individually.
   const firstOpp = [...byDate.keys()].sort()[0];
   if (firstOpp) {
     const withDate = opponents.filter((o) => o.dateOfOpposition);
+    const many = withDate.length > 1;
     push({
       type: "OPPOSITION_FILED",
       date: firstOpp,
-      dateKind: "Date of filing of the first notice of opposition",
-      title: withDate.length > 1 ? `Oppositions Filed (${withDate.length})` : "Opposition Filed",
-      party: withDate.length > 1 ? `First: ${byDate.get(firstOpp)![0].name}` : withDate[0].name,
+      dateKind: many ? "Date of filing of the first notice of opposition" : "Date of filing of the notice of opposition",
+      title: many ? `Oppositions Filed (${withDate.length})` : "Opposition Filed",
+      party: many ? `First: ${byDate.get(firstOpp)![0].name}` : withDate[0].name,
       description: withDate.map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")} — ${o.name}`).join("\n"),
       phase: "opposition",
+      inAll: !many,
     });
+    if (many) {
+      withDate.forEach((o, i) => {
+        push({
+          type: "OPPOSITION_FILED",
+          date: o.dateOfOpposition!,
+          dateKind: "Date of filing of the notice of opposition",
+          title: `Opposition ${o.sequence ?? i + 1} Filed`,
+          party: o.name,
+          description: o.representative ? `Representative: ${o.representative.name}` : null,
+          phase: "opposition",
+          key: false,
+          normText: `opponent-${o.sequence ?? i}`,
+        });
+      });
+    }
   }
 
   // OD rounds
@@ -181,31 +198,68 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     const respondents: Party[] = role === "proprietor" ? activeOpponents : role === "opponent" ? proprietors : [];
     const n = filings.length;
 
-    notices.slice(0, 1).forEach((date, i) => {
+    // Key Events: summary nodes for the first notice / first statement. All Events: each individually.
+    if (notices.length) {
       push({
         type: "NOTICE_OF_APPEAL",
-        date,
-        dateKind: "Date of filing of the notice of appeal",
-        title: i === 0 && n > 1 ? `Appeals Filed (${n})` : "Notice of Appeal Filed",
-        party: i === 0 ? (n > 1 ? `${n} appeals` : role ? `Appellant: ${role === "proprietor" ? "Proprietor" : "Opponent"}` : null) : null,
-        description: n > 1 && i === 0 ? `Notices filed: ${fmtList(notices)}` : null,
+        date: notices[0],
+        dateKind: n > 1 ? "Date of filing of the first notice of appeal" : "Date of filing of the notice of appeal",
+        title: n > 1 ? `Appeals Filed (${n})` : "Notice of Appeal Filed",
+        party: n > 1 ? `${n} appeals` : role ? `Appellant: ${role === "proprietor" ? "Proprietor" : "Opponent"}` : null,
+        description: n > 1 ? `Notices filed: ${fmtList(notices)}` : null,
         phase: "appeal",
         group: gid,
-        key: i === 0,
+        inAll: n === 1,
       });
-    });
-    grounds.slice(0, 1).forEach((date, i) => {
+    }
+    if (grounds.length) {
       push({
         type: "STATEMENT_OF_GROUNDS",
-        date,
-        dateKind: "Date of filing of the statement of grounds",
+        date: grounds[0],
+        dateKind: grounds.length > 1 ? "Date of filing of the first statement of grounds" : "Date of filing of the statement of grounds",
         title: "Statement of Grounds Filed",
-        description: grounds.length > 1 ? `First of ${grounds.length} statements: ${fmtList(grounds)}` : null,
+        party: grounds.length > 1 ? `First of ${grounds.length}` : null,
+        description: grounds.length > 1 ? `Statements filed: ${fmtList(grounds)}` : null,
         phase: "appeal",
         group: gid,
-        key: i === 0,
+        inAll: grounds.length === 1,
       });
-    });
+    }
+    const sortedFilings = [...filings].sort((x, y) => (x.noticeDate ?? "").localeCompare(y.noticeDate ?? ""));
+    if (n > 1) {
+      sortedFilings.forEach((f, idx) => {
+        if (f.noticeDate) {
+          push({
+            type: "NOTICE_OF_APPEAL",
+            date: f.noticeDate,
+            dateKind: "Date of filing of the notice of appeal",
+            title: `Appeal ${idx + 1} of ${n} Filed`,
+            party: caseNumber,
+            phase: "appeal",
+            group: gid,
+            key: false,
+            normText: `appeal-${idx}`,
+          });
+        }
+      });
+    }
+    if (grounds.length > 1) {
+      sortedFilings.forEach((f, idx) => {
+        if (f.groundsDate) {
+          push({
+            type: "STATEMENT_OF_GROUNDS",
+            date: f.groundsDate,
+            dateKind: "Date of filing of the statement of grounds",
+            title: `Grounds of Appeal ${idx + 1} Filed`,
+            party: caseNumber,
+            phase: "appeal",
+            group: gid,
+            key: false,
+            normText: `grounds-${idx}`,
+          });
+        }
+      });
+    }
     const summons = group.map((a) => d(a.summonsDispatchDate)).find(Boolean) ?? null;
     if (summons) {
       push({ type: "BOARD_COMMUNICATION", date: summons, dateKind: "Date of dispatch", title: "Summons to Appeal Oral Proceedings", phase: "appeal", group: gid });

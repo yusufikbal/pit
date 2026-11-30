@@ -255,7 +255,7 @@ src/
 | `EPO_API_UNAVAILABLE` | 503 | EPO API Unavailable |
 | `TIMEOUT` | 504 | EPO yanıt vermedi |
 
-**Sade timeline:** Birden fazla itiraz, temyiz başvurusu veya temyiz gerekçesi olduğunda timeline'da yalnızca ilk tarih tek düğüm olarak gösterilir (ör. "Oppositions Filed (15)", "Appeals Filed (12)"); tüm tarihler İtiraz ve Temyiz panellerindeki listelerde yer alır. Faz, ayrı bir etiket satırı yerine renkle gösterilir.
+**Key Events / All Events:** Birden fazla itiraz, temyiz başvurusu veya temyiz gerekçesi olduğunda **Key Events** görünümünde yalnızca ilk tarih tek özet düğüm olarak gösterilir (ör. "Oppositions Filed (15)", "Appeals Filed (12)"). **All Events** görünümünde özet düğüm yerine her itiraz, her temyiz başvurusu ve her temyiz gerekçesi ayrı düğüm olarak yer alır. Tüm tarihler ayrıca İtiraz ve Temyiz panellerindeki listelerdedir. Faz, ayrı bir etiket satırı yerine renkle gösterilir.
 
 **Bugün işareti:** Timeline'da bugünün tarihi, geçmiş ve gelecek olaylar arasında kendine ait bir yuvada lacivert "TODAY · DD.MM.YYYY" etiketi ve kesikli dikey çizgiyle gösterilir; etiketlerle çakışmaz. Geniş timeline'lar açılışta bugüne kaydırılır; PNG'de de yer alır.
 
@@ -266,7 +266,7 @@ src/
 ## Test
 
 ```bash
-npm test            # vitest, 115 test
+npm test            # vitest, 118 test
 npm run typecheck
 npm run lint
 ```

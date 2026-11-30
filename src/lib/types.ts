@@ -211,6 +211,8 @@ export interface TimelineEvent {
   tone: TimelineTone;
   /** Key events are shown in the default "Key Events" mode. */
   key: boolean;
+  /** Shown in "All Events". False for summary nodes that All Events replaces with the individual items. */
+  inAll: boolean;
   /** Future / announced events (hollow node, dashed connector). */
   scheduled: boolean;
   /** EPO record vs PIT calculation (e.g. opposition deadline). */

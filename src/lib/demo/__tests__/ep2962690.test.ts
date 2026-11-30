@@ -82,16 +82,37 @@ describe("EP2962690 demo (Register extract, 30.11.2026)", () => {
   });
 });
 
-describe("EP2962690 timeline is not crowded by repeated filings", () => {
-  it("one node each for oppositions, appeals and statements of grounds — in both views", () => {
-    const r = result();
+describe("EP2962690 timeline: Key Events summarised, All Events complete", () => {
+  it("Key Events: one node each for oppositions, appeals and statements of grounds", () => {
+    const key = result().timeline.filter((e) => e.key);
     for (const type of ["OPPOSITION_FILED", "NOTICE_OF_APPEAL", "STATEMENT_OF_GROUNDS"] as const) {
-      expect(r.timeline.filter((e) => e.type === type)).toHaveLength(1);
+      expect(key.filter((e) => e.type === type)).toHaveLength(1);
     }
-    expect(r.timeline.find((e) => e.type === "OPPOSITION_FILED")).toMatchObject({ date: "2019-10-03", title: "Oppositions Filed (15)" });
-    expect(r.timeline.find((e) => e.type === "NOTICE_OF_APPEAL")).toMatchObject({ date: "2022-02-01", title: "Appeals Filed (12)" });
-    // …while the lists keep everything
+    expect(key.find((e) => e.type === "OPPOSITION_FILED")).toMatchObject({ date: "2019-10-03", title: "Oppositions Filed (15)" });
+    expect(key.find((e) => e.type === "NOTICE_OF_APPEAL")).toMatchObject({ date: "2022-02-01", title: "Appeals Filed (12)" });
+  });
+
+  it("All Events: every opposition, every appeal and every statement of grounds — without the summary nodes", () => {
+    const all = result().timeline.filter((e) => e.inAll);
+    expect(all.filter((e) => e.type === "OPPOSITION_FILED")).toHaveLength(15);
+    expect(all.filter((e) => e.type === "NOTICE_OF_APPEAL")).toHaveLength(12); // incl. two on 03.03.2022
+    expect(all.filter((e) => e.type === "STATEMENT_OF_GROUNDS")).toHaveLength(11);
+    expect(all.some((e) => /\(15\)|\(12\)/.test(e.title))).toBe(false);
+    expect(all.filter((e) => e.type === "NOTICE_OF_APPEAL" && e.date === "2022-03-03")).toHaveLength(2);
+    const dates = all.map((e) => e.date);
+    expect([...dates].sort()).toEqual(dates);
+  });
+
+  it("the lists keep everything", () => {
+    const r = result();
     expect(r.oppositions?.opponents).toHaveLength(15);
     expect(r.appeals[0].filings).toHaveLength(12);
+  });
+
+  it("manual mode follows the same rule", () => {
+    const m = buildManualResult(resultToManualCase(result()), NOW);
+    expect(m.timeline.filter((e) => e.key && e.type === "OPPOSITION_FILED")).toHaveLength(1);
+    expect(m.timeline.filter((e) => e.inAll && e.type === "OPPOSITION_FILED")).toHaveLength(15);
+    expect(m.timeline.filter((e) => e.inAll && e.type === "NOTICE_OF_APPEAL")).toHaveLength(12);
   });
 });

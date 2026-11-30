@@ -29,7 +29,8 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
   const nodeRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const keyEvents = useMemo(() => result.timeline.filter((e) => e.key), [result.timeline]);
-  const events = mode === "key" ? keyEvents : result.timeline;
+  const allEvents = useMemo(() => result.timeline.filter((e) => e.inAll !== false), [result.timeline]);
+  const events = mode === "key" ? keyEvents : allEvents;
   const today = todayIso();
   const layout = useMemo(() => computeLayout(events, { today }), [events, today]);
   const layoutRef = useRef(layout);
@@ -107,7 +108,7 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
       title="Legal Proceedings Timeline"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <TimelineFilters mode={mode} onChange={setMode} counts={{ key: keyEvents.length, all: result.timeline.length }} />
+          <TimelineFilters mode={mode} onChange={setMode} counts={{ key: keyEvents.length, all: allEvents.length }} />
           <TimelineExport result={result} events={events} mode={mode} />
         </div>
       }
