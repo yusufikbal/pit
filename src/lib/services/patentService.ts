@@ -1,0 +1,90 @@
+import "server-only";
+import { TtlCache } from "../epo/cache";
+import { opsGet } from "../epo/client";
+import { mockModeEnabled, REGISTER_CACHE_TTL_MS } from "../epo/config";
+import { EpoError } from "../epo/errors";
+import { parseRegisterXml, RegisterParseError } from "../epo/registerParser";
+import { getMockRegister } from "../mock/scenarios";
+import type { NormalizedPatentNumber } from "../patentNumber";
+import type { DataQuality, PatentResult } from "../types";
+import { buildPatentResult } from "./buildResult";
+
+const cache = new TtlCache<{ xml: string; constituents: DataQuality["constituents"] }>(REGISTER_CACHE_TTL_MS);
+
+/**
+ * Retrieves Register data for an EP publication through OPS.
+ *
+ * One combined request (biblio,events,procedural-steps — documented as
+ * combinable in the OPS reference guide). If OPS refuses the combination for
+ * a reason other than not-found/auth/quota, PIT falls back to biblio only and
+ * reports the missing constituents.
+ */
+async function fetchRegisterXml(num: NormalizedPatentNumber) {
+  const cached = cache.get(num.epodoc);
+  if (cached) return cached;
+
+  const base = `/rest-services/register/publication/epodoc/${encodeURIComponent(num.epodoc)}`;
+  const accept = "application/register+xml, application/xml;q=0.9";
+  let constituents: DataQuality["constituents"];
+  let xml: string;
+  try {
+    xml = (await opsGet(`${base}/biblio,events,procedural-steps`, accept)).body;
+    constituents = [
+      { name: "biblio", ok: true },
+      { name: "events", ok: true },
+      { name: "procedural-steps", ok: true },
+    ];
+  } catch (err) {
+    // Retry with biblio only if OPS rejected the request itself (not for
+    // not-found, auth, quota or outage).
+    const rejectedCombination =
+      err instanceof EpoError &&
+      ((err.code === "EPO_API_UNAVAILABLE" && err.httpStatus !== 503) ||
+        (err.code === "PATENT_NOT_FOUND" && /InvalidQuery|AmbiguousRequest/i.test(err.details ?? "")));
+    if (!rejectedCombination) throw err;
+    xml = (await opsGet(`${base}/biblio`, accept)).body;
+    constituents = [
+      { name: "biblio", ok: true },
+      { name: "events", ok: false, message: err.message },
+      { name: "procedural-steps", ok: false, message: err.message },
+    ];
+  }
+  const value = { xml, constituents };
+  cache.set(num.epodoc, value);
+  return value;
+}
+
+export async function getPatent(num: NormalizedPatentNumber, query: string): Promise<PatentResult> {
+  if (mockModeEnabled()) {
+    const mock = getMockRegister(num.epodoc);
+    if (mock) {
+      return buildPatentResult(mock.raw, num, {
+        query,
+        dataSource: "mock",
+        constituents: [{ name: "mock", ok: true, message: `Mock scenario: ${mock.label}` }],
+      });
+    }
+    // Not a mock number: fall through to the real API (never substitute mock data).
+  }
+
+  const { xml, constituents } = await fetchRegisterXml(num);
+  let raw;
+  try {
+    raw = parseRegisterXml(xml);
+  } catch (e) {
+    if (e instanceof RegisterParseError) {
+      throw new EpoError("EPO_API_UNAVAILABLE", "The EPO returned data that could not be interpreted.", 502, undefined, e.message);
+    }
+    throw e;
+  }
+  // Present constituents according to what the response actually contained.
+  const present = raw.constituentsPresent;
+  const finalConstituents = constituents.map((c) =>
+    c.ok && c.name === "events" && !present.events
+      ? { ...c, message: "No events in response" }
+      : c.ok && c.name === "procedural-steps" && !present.proceduralSteps
+        ? { ...c, message: "No procedural steps in response" }
+        : c,
+  );
+  return buildPatentResult(raw, num, { query, dataSource: "epo-ops", constituents: finalConstituents });
+}

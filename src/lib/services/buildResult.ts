@@ -1,0 +1,867 @@
+/**
+ * RawRegister → PatentResult.
+ *
+ * Builds the patent overview, opposition and appeal proceedings, the legal
+ * status classification and the de-duplicated timeline. Structured biblio
+ * data (opposition-data, ep-appeal-data, date-of-revocation, …) takes priority
+ * over text-classified procedural steps and dossier events.
+ */
+import { addMonths, compareIso, todayIso } from "../dates";
+import type { RawProceduralStep, RawRegister } from "../epo/registerModel";
+import { boardsOfAppealSearchUrl, documentListUrl, registerUrl } from "../links";
+import type { NormalizedPatentNumber } from "../patentNumber";
+import type {
+  Appeal,
+  DataQuality,
+  Hearing,
+  ISODate,
+  LegalStatus,
+  Opponent,
+  Opposition,
+  OppositionDecision,
+  Party,
+  Patent,
+  PatentResult,
+  Provenance,
+  SourceReference,
+  TimelineEvent,
+  TimelineEventType,
+  TimelinePhase,
+  TimelineTone,
+} from "../types";
+import { classifyLegalStatus } from "./legalStatus";
+import {
+  appellantRoleFromResult,
+  classifyAppealResult,
+  classifyRecord,
+  formatAppealNumber,
+} from "./recordClassifier";
+
+export const EVENT_TITLES: Record<TimelineEventType, string> = {
+  PATENT_GRANTED: "Patent Granted",
+  OPPOSITION_FILED: "Opposition Filed",
+  OPPOSITION_DEADLINE: "Opposition Deadline",
+  NO_OPPOSITION_FILED: "No Opposition Filed",
+  PROPRIETOR_RESPONSE: "Proprietor's Response",
+  PRELIMINARY_OPINION: "Preliminary Opinion Issued",
+  ORAL_PROCEEDINGS_SCHEDULED: "Oral Proceedings Scheduled",
+  ORAL_PROCEEDINGS_HELD: "Oral Proceedings Held",
+  OPPOSITION_DIVISION_DECISION: "Opposition Division Decision",
+  PATENT_MAINTAINED_AS_GRANTED: "Patent Maintained as Granted",
+  PATENT_MAINTAINED_AS_AMENDED: "Patent Maintained as Amended",
+  PATENT_REVOKED: "Patent Revoked",
+  OPPOSITION_WITHDRAWN: "Opposition Withdrawn",
+  NOTICE_OF_APPEAL: "Notice of Appeal Filed",
+  STATEMENT_OF_GROUNDS: "Statement of Grounds of Appeal Filed",
+  BOARD_COMMUNICATION: "Board of Appeal Communication",
+  APPEAL_ORAL_PROCEEDINGS: "Appeal Oral Proceedings",
+  APPEAL_ORAL_PROCEEDINGS_SCHEDULED: "Appeal Oral Proceedings Scheduled",
+  BOARD_DECISION: "Board of Appeal Decision",
+  APPEAL_WITHDRAWN: "Appeal Withdrawn",
+  CASE_REMITTED: "Case Remitted to Opposition Division",
+  FINAL_DECISION: "Final Decision",
+  OTHER: "Procedural Step",
+};
+
+const NON_KEY: Set<TimelineEventType> = new Set(["OPPOSITION_WITHDRAWN", "OTHER"]);
+/** Facts that occur once; different sources may carry different dates for them. */
+const SINGLETON: Set<TimelineEventType> = new Set(["PATENT_GRANTED", "NO_OPPOSITION_FILED", "OPPOSITION_DEADLINE"]);
+
+interface Candidate {
+  type: TimelineEventType;
+  date: ISODate;
+  dateKind: string;
+  title?: string;
+  description?: string | null;
+  party?: string | null;
+  phase: TimelinePhase;
+  scheduled?: boolean;
+  provenance?: Provenance;
+  source: SourceReference | null;
+  group?: string | null;
+  /** lower = preferred when de-duplicating */
+  priority: number;
+  normText?: string;
+}
+
+const DATE_PREFERENCE = ["DATE_OF_DECISION", "DATE_OF_DISPATCH", "DATE_OF_REQUEST", "DATE_OF_REPLY", "DATE_OF_PAYMENT"];
+
+function humanDateType(t: string | null): string {
+  if (!t) return "Date";
+  const map: Record<string, string> = {
+    DATE_OF_DECISION: "Date of decision",
+    DATE_OF_DISPATCH: "Date of dispatch",
+    DATE_OF_REQUEST: "Date of request",
+    DATE_OF_REPLY: "Date of reply",
+    DATE_OF_PAYMENT: "Date of payment",
+  };
+  return map[t] ?? t.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function primaryStepDate(step: RawProceduralStep, preferHearing: boolean, preferReply: boolean) {
+  if (step.dates.length === 0) return null;
+  if (preferHearing) {
+    const h = step.dates.find((d) => /ORAL|HEARING|PROCEEDINGS/i.test(d.type ?? ""));
+    if (h) return h;
+  }
+  if (preferReply) {
+    const r = step.dates.find((d) => d.type === "DATE_OF_REPLY");
+    if (r) return r;
+  }
+  for (const pref of DATE_PREFERENCE) {
+    const d = step.dates.find((x) => x.type === pref);
+    if (d) return d;
+  }
+  return step.dates[0];
+}
+
+function stepDescription(step: RawProceduralStep): string {
+  return (
+    step.texts.find((t) => t.type === "STEP_DESCRIPTION" || t.type === "STEP_DESCRIPTION_NAME")?.text ??
+    step.texts[0]?.text ??
+    step.code ??
+    "Procedural step"
+  );
+}
+
+function partyNames(parties: Party[], max = 3): string | null {
+  if (parties.length === 0) return null;
+  const names = parties.map((p) => p.name);
+  if (names.length <= max) return names.join("; ");
+  return `${names.slice(0, max).join("; ")} +${names.length - max} more`;
+}
+
+export interface BuildOptions {
+  query: string;
+  now?: Date;
+  dataSource: PatentResult["dataSource"];
+  constituents: DataQuality["constituents"];
+}
+
+export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber, opts: BuildOptions): PatentResult {
+  const now = opts.now ?? new Date();
+  const today = todayIso(now);
+  const missing: string[] = [];
+  const warnings: string[] = [];
+
+  // ── Patent overview ────────────────────────────────────────────────────
+  const appNo = raw.applicationRef?.docNumber
+    ? `EP${raw.applicationRef.docNumber.replace(/^EP/i, "")}`
+    : null;
+  const bPub = raw.publications
+    .filter((p) => p.country === "EP" && p.kind?.startsWith("B"))
+    .sort((a, b) => compareIso(a.date, b.date))[0];
+  const publicationNumber = bPub
+    ? `EP${(bPub.docNumber ?? num.number).padStart(7, "0")}${bPub.kind ?? ""}`
+    : num.display;
+  const title =
+    raw.titles.find((t) => t.lang === "en")?.text ??
+    raw.titles.find((t) => t.lang === "fr")?.text ??
+    raw.titles[0]?.text ??
+    null;
+  const priorityDate =
+    raw.priorities
+      .map((p) => p.date)
+      .filter((d): d is string => !!d)
+      .sort()[0] ?? null;
+  const grantDate = raw.grantDate;
+  const oppositionDeadline = grantDate ? addMonths(grantDate, 9) : null;
+  const regUrl = registerUrl(appNo, num.epodoc);
+  const docListUrl = documentListUrl(appNo);
+
+  const patent: Patent = {
+    publicationNumber,
+    applicationNumber: appNo,
+    title,
+    proprietors: raw.applicants,
+    filingDate: raw.applicationRef?.date ?? null,
+    priorityDate,
+    grantDate,
+    oppositionDeadline,
+    registerUrl: regUrl,
+    documentListUrl: docListUrl,
+  };
+
+  if (!appNo) missing.push("Application Number");
+  if (!title) missing.push("Title of Invention");
+  if (raw.applicants.length === 0) missing.push("Patent Proprietor");
+  if (!patent.filingDate) missing.push("Filing Date");
+  if (!priorityDate) missing.push("Priority Date");
+  if (!grantDate) missing.push("Grant Date");
+
+  const biblioSrc = (label: string, code?: string): SourceReference => ({
+    label: `European Patent Register — ${label}`,
+    url: regUrl,
+    recordId: `biblio:${label}`,
+    code: code ?? null,
+  });
+  const docSrc = (label: string, recordId: string | null, code: string | null): SourceReference => ({
+    label: `European Patent Register — ${label}`,
+    url: docListUrl ?? regUrl,
+    recordId,
+    code,
+  });
+
+  const candidates: Candidate[] = [];
+
+  // ── Structured biblio facts ────────────────────────────────────────────
+  if (grantDate) {
+    candidates.push({
+      type: "PATENT_GRANTED",
+      date: grantDate,
+      dateKind: "Date of publication of the mention of grant (B1)",
+      phase: "grant",
+      description: `${publicationNumber} published.`,
+      source: biblioSrc("publication reference (B1)"),
+      priority: 0,
+    });
+  }
+  if (oppositionDeadline) {
+    candidates.push({
+      type: "OPPOSITION_DEADLINE",
+      date: oppositionDeadline,
+      dateKind: "End of opposition period (calculated)",
+      phase: "opposition",
+      scheduled: compareIso(oppositionDeadline, today) > 0,
+      provenance: "pit-derived",
+      description:
+        "Calculated by PIT: 9 months from the mention of grant (Art. 99(1) EPC). Subject to extension under Rule 134 EPC.",
+      source: biblioSrc("publication reference (B1) — PIT calculation"),
+      priority: 0,
+    });
+  }
+
+  const noOppStatus = raw.statuses.find((s) => /no opposition filed/i.test(s.text));
+  const noOppEvent = raw.events.find((e) => /no opposition filed/i.test(e.text ?? ""));
+  const noOppositionEvidence = raw.oppositionNotFiledPresent || !!noOppStatus || !!noOppEvent;
+  if (raw.oppositionNotFiledDate) {
+    candidates.push({
+      type: "NO_OPPOSITION_FILED",
+      date: raw.oppositionNotFiledDate,
+      dateKind: "Date recorded in Register (opposition not filed)",
+      phase: "opposition",
+      source: biblioSrc("opposition data (opposition-not-filed)"),
+      priority: 0,
+    });
+  } else if (noOppEvent?.date) {
+    candidates.push({
+      type: "NO_OPPOSITION_FILED",
+      date: noOppEvent.date,
+      dateKind: noOppEvent.gazetteNumber ? `Date of event (Bulletin ${noOppEvent.gazetteNumber})` : "Date of event",
+      phase: "opposition",
+      source: docSrc(`event ${noOppEvent.code ?? ""}`.trim(), noOppEvent.id, noOppEvent.code),
+      priority: 1,
+    });
+  } else if (noOppStatus?.date) {
+    candidates.push({
+      type: "NO_OPPOSITION_FILED",
+      date: noOppStatus.date,
+      dateKind: "Date of Register status change",
+      phase: "opposition",
+      source: biblioSrc(`status "${noOppStatus.text}"`, noOppStatus.code ?? undefined),
+      priority: 2,
+    });
+  }
+
+  // Opponents
+  const opponents: Opponent[] = raw.opponents.map((o) => ({
+    name: o.name,
+    address: o.address,
+    country: o.country,
+    sequence: o.sequence,
+    representative: o.representative,
+    dateOfOpposition: o.filingDate,
+    epoStatus: o.status,
+  }));
+  const byFilingDate = new Map<string, Opponent[]>();
+  for (const o of opponents) {
+    if (!o.dateOfOpposition) continue;
+    byFilingDate.set(o.dateOfOpposition, [...(byFilingDate.get(o.dateOfOpposition) ?? []), o]);
+  }
+  for (const [date, list] of byFilingDate) {
+    candidates.push({
+      type: "OPPOSITION_FILED",
+      date,
+      dateKind: "Date of filing of the notice of opposition",
+      title: list.length > 1 ? `Opposition Filed (${list.length} opponents)` : "Opposition Filed",
+      party: partyNames(list),
+      description: list
+        .map((o) => `Opponent ${o.sequence ?? "?"}: ${o.name}${o.representative ? ` (rep.: ${o.representative.name})` : ""}`)
+        .join("\n"),
+      phase: "opposition",
+      source: biblioSrc("opposition data (date-opposition-filed)"),
+      priority: 0,
+    });
+  }
+  // Opponent withdrawals (opponent-status WITHDRAWN with its status date).
+  for (const ro of raw.opponents) {
+    if (ro.status?.toUpperCase() === "WITHDRAWN" && ro.statusDate) {
+      candidates.push({
+        type: "OPPOSITION_WITHDRAWN",
+        date: ro.statusDate,
+        dateKind: "Date of opponent status change",
+        party: ro.name,
+        phase: "opposition",
+        source: biblioSrc("opposition data (opponent-status WITHDRAWN)"),
+        priority: 0,
+      });
+    }
+  }
+
+  // OD decisions from structured data
+  const odDecisions: OppositionDecision[] = [];
+  if (raw.oppositionRejectedDate) {
+    const src = biblioSrc("opposition data (date-rejected)");
+    odDecisions.push({ date: raw.oppositionRejectedDate, outcome: "rejected", sourceText: "Opposition rejected", source: src });
+    candidates.push({
+      type: "PATENT_MAINTAINED_AS_GRANTED",
+      date: raw.oppositionRejectedDate,
+      dateKind: "Date of rejection of the opposition (Register)",
+      title: "Opposition Rejected",
+      description: "Opposition rejected (Art. 101(2) EPC); patent maintained as granted.",
+      phase: "opposition",
+      source: src,
+      priority: 0,
+    });
+  }
+  if (raw.maintainedAmendedDate) {
+    const src = biblioSrc("dates-rights-effective (patent-maintained-as-amended)");
+    // If a Board decision precedes this date, the amended maintenance follows from
+    // the appeal and is not a (new) Opposition Division decision.
+    const followsAppeal = raw.appeals.some(
+      (a) => a.decisionDate && compareIso(a.decisionDate, raw.maintainedAmendedDate) <= 0,
+    );
+    if (!followsAppeal) odDecisions.push({
+      date: raw.maintainedAmendedDate,
+      outcome: "maintained-amended",
+      sourceText: "Patent maintained as amended",
+      source: src,
+    });
+    candidates.push({
+      type: "PATENT_MAINTAINED_AS_AMENDED",
+      date: raw.maintainedAmendedDate,
+      dateKind: "Date recorded in Register (patent maintained as amended)",
+      phase: "opposition",
+      source: src,
+      priority: 0,
+    });
+  }
+
+  // ── Procedural steps & dossier events (text-classified) ────────────────
+  const hearings: { date: ISODate; phase: TimelinePhase; source: SourceReference }[] = [];
+  const minutes: { date: ISODate; phase: TimelinePhase }[] = [];
+  const stepDecisions: { date: ISODate; outcome: OppositionDecision["outcome"]; text: string; source: SourceReference }[] = [];
+  const proprietorResponses: ISODate[] = [];
+  const preliminaryOpinions: { date: ISODate; phase: TimelinePhase }[] = [];
+  const appealStepCandidates: Candidate[] = [];
+
+  for (const step of raw.proceduralSteps) {
+    const text = stepDescription(step);
+    const preClass = classifyRecord({ text, phase: step.phase, dateType: null });
+    if (!preClass) continue;
+    const d = primaryStepDate(
+      step,
+      preClass.type.includes("ORAL_PROCEEDINGS"),
+      preClass.type === "PROPRIETOR_RESPONSE",
+    );
+    if (!d) continue;
+    const cls = classifyRecord({ text, phase: step.phase, dateType: d.type }) ?? preClass;
+    const src = docSrc(`procedural step ${step.code ?? ""}`.trim(), step.id, step.code);
+    const extra = step.texts.filter((t) => t.text !== text).map((t) => `${t.type ?? ""}: ${t.text}`.trim());
+    const description = [text, step.result ? `Result: ${step.result}` : null, ...extra].filter(Boolean).join("\n");
+
+    const c: Candidate = {
+      type: cls.type,
+      date: d.date,
+      dateKind: humanDateType(d.type),
+      phase: cls.phase,
+      description,
+      source: src,
+      priority: 1,
+      normText: text.toLowerCase(),
+      title: cls.type === "OTHER" ? text : undefined,
+    };
+
+    if (cls.type.includes("ORAL_PROCEEDINGS")) {
+      if (cls.isHearingDate) hearings.push({ date: d.date, phase: cls.phase, source: src });
+      else if (/minutes/i.test(text)) minutes.push({ date: d.date, phase: cls.phase });
+      else c.title = cls.phase === "appeal" ? "Summons to Appeal Oral Proceedings" : "Summons to Oral Proceedings";
+      if (cls.isHearingDate) continue; // hearings are added below with scheduled/held state
+      if (/minutes/i.test(text)) {
+        c.title = cls.phase === "appeal" ? "Minutes of Appeal Oral Proceedings" : "Minutes of Oral Proceedings";
+      }
+    }
+    if (cls.outcome && cls.phase === "opposition") {
+      stepDecisions.push({ date: d.date, outcome: cls.outcome, text, source: src });
+    } else if (cls.type === "OPPOSITION_DIVISION_DECISION") {
+      const outcomeText = `${text} ${step.result ?? ""}`;
+      const oc = classifyRecord({ text: outcomeText.replace(/decision/gi, ""), phase: step.phase, dateType: null })?.outcome;
+      stepDecisions.push({ date: d.date, outcome: oc ?? "unknown", text: outcomeText.trim(), source: src });
+    }
+    if (cls.type === "PROPRIETOR_RESPONSE") proprietorResponses.push(d.date);
+    if (cls.type === "PRELIMINARY_OPINION") preliminaryOpinions.push({ date: d.date, phase: cls.phase });
+
+    if (cls.phase === "appeal") appealStepCandidates.push(c);
+    else candidates.push(c);
+  }
+
+  for (const ev of raw.events) {
+    if (!ev.date || !ev.text) continue;
+    if (/^(change|deletion)\b/i.test(ev.text)) continue;
+    const cls = classifyRecord({ text: ev.text, phase: null, dateType: null });
+    if (!cls) continue;
+    const text = ev.text.replace(/^new entry\s*:\s*/i, "");
+    const c: Candidate = {
+      type: cls.type,
+      date: ev.date,
+      dateKind: ev.gazetteNumber ? `Date of event (Bulletin ${ev.gazetteNumber})` : "Date of event",
+      phase: cls.phase,
+      description: text,
+      source: docSrc(`event ${ev.code ?? ""}`.trim(), ev.id, ev.code),
+      priority: 2,
+      normText: text.toLowerCase(),
+      title: cls.type === "OTHER" ? text : undefined,
+    };
+    if (cls.type.includes("ORAL_PROCEEDINGS")) {
+      // Events carry dispatch/entry dates, never hearing dates.
+      c.title = /minutes/i.test(text) ? "Minutes of Oral Proceedings" : "Summons to Oral Proceedings";
+      c.type = cls.phase === "appeal" ? "BOARD_COMMUNICATION" : cls.type;
+    }
+    if (cls.outcome && cls.phase === "opposition") {
+      stepDecisions.push({ date: ev.date, outcome: cls.outcome, text, source: c.source! });
+    }
+    if (cls.phase === "appeal") appealStepCandidates.push(c);
+    else candidates.push(c);
+  }
+
+  // Merge step-derived OD decisions (one per date, specific outcome wins)
+  const decisionByDate = new Map<string, (typeof stepDecisions)[number]>();
+  for (const sd of stepDecisions) {
+    const prev = decisionByDate.get(sd.date);
+    if (!prev || (prev.outcome === "unknown" && sd.outcome !== "unknown")) decisionByDate.set(sd.date, sd);
+  }
+  for (const sd of decisionByDate.values()) {
+    if (odDecisions.some((d) => d.date === sd.date && (d.outcome === sd.outcome || sd.outcome === "unknown"))) continue;
+    odDecisions.push({ date: sd.date, outcome: sd.outcome, sourceText: sd.text, source: sd.source });
+  }
+
+  // Hearings (state: scheduled / held / unknown)
+  const hearingList: (Hearing & { phase: TimelinePhase })[] = [];
+  for (const h of hearings) {
+    if (hearingList.some((x) => x.date === h.date && x.phase === h.phase)) continue;
+    const future = compareIso(h.date, today) > 0;
+    const confirmed = minutes.some(
+      (m) => m.phase === h.phase && compareIso(m.date, h.date) >= 0 && compareIso(m.date, addMonths(h.date, 3)) <= 0,
+    );
+    hearingList.push({ date: h.date, state: future ? "scheduled" : confirmed ? "held" : "unknown", source: h.source, phase: h.phase });
+  }
+  for (const h of hearingList) {
+    const isAppeal = h.phase === "appeal";
+    const c: Candidate = {
+      type: h.state === "scheduled"
+        ? isAppeal ? "APPEAL_ORAL_PROCEEDINGS_SCHEDULED" : "ORAL_PROCEEDINGS_SCHEDULED"
+        : h.state === "held" ? (isAppeal ? "APPEAL_ORAL_PROCEEDINGS" : "ORAL_PROCEEDINGS_HELD")
+        : isAppeal ? "APPEAL_ORAL_PROCEEDINGS" : "ORAL_PROCEEDINGS_SCHEDULED",
+      date: h.date,
+      dateKind: "Date of hearing",
+      title:
+        h.state === "scheduled"
+          ? isAppeal ? "Appeal Oral Proceedings Scheduled" : "Oral Proceedings Scheduled"
+          : h.state === "held"
+            ? isAppeal ? "Appeal Oral Proceedings Held" : "Oral Proceedings Held"
+            : isAppeal ? "Appeal Oral Proceedings" : "Oral Proceedings",
+      description:
+        h.state === "unknown"
+          ? "Date of hearing as recorded. The source data does not confirm whether the hearing took place."
+          : h.state === "scheduled"
+            ? "Scheduled hearing (future date)."
+            : "Hearing date; minutes of the oral proceedings are recorded.",
+      phase: h.phase,
+      scheduled: h.state === "scheduled",
+      source: h.source,
+      priority: 1,
+    };
+    if (isAppeal) appealStepCandidates.push(c);
+    else candidates.push(c);
+  }
+
+  // ── Appeals ────────────────────────────────────────────────────────────
+  const activeOpponents = opponents.filter((o) => o.epoStatus?.toUpperCase() !== "WITHDRAWN");
+  const sortedRawAppeals = [...raw.appeals].sort((a, b) => compareIso(a.filingDate, b.filingDate));
+  const appeals: Appeal[] = sortedRawAppeals.map((ra) => {
+    const { caseNumber, board } = formatAppealNumber(ra.caseNumber);
+    const outcome = classifyAppealResult(ra.result);
+    const role = appellantRoleFromResult(ra.result);
+    let appellants: Party[] = [];
+    let respondents: Party[] = [];
+    let partiesDerived = false;
+    if (role === "proprietor" || role === "applicant") {
+      appellants = raw.applicants;
+      respondents = ra.phase === "opposition" ? activeOpponents : [];
+      partiesDerived = true;
+    } else if (role === "opponent") {
+      appellants = [{ name: "Opponent (not identified by name in Register data)" }];
+      respondents = raw.applicants;
+      partiesDerived = true;
+    }
+    const status: Appeal["status"] =
+      outcome === "withdrawn" ? "withdrawn" : ra.result || ra.decisionDate ? "decided" : "pending";
+    const src = biblioSrc(`appeal data ${ra.caseNumber ?? ""}`.trim());
+    return {
+      caseNumber,
+      rawCaseNumber: ra.caseNumber,
+      board,
+      phase: ra.phase,
+      appellantRole: role,
+      appellants,
+      respondents,
+      partiesDerived,
+      dateOfFiling: ra.filingDate,
+      statementOfGroundsDate: ra.statementOfGroundsDate,
+      interlocutoryRevisionDate: ra.interlocutoryRevisionDate,
+      decisionDispatchDate: ra.decisionDispatchDate,
+      communications: [],
+      preliminaryOpinionDate: null,
+      oralProceedings: [],
+      decision:
+        status === "decided"
+          ? { date: ra.decisionDate, outcome: outcome === "withdrawn" ? "unknown" : outcome, sourceText: ra.result, source: src }
+          : null,
+      withdrawnDate: status === "withdrawn" ? ra.decisionDate : null,
+      status,
+      decisionSearchUrl: caseNumber ? boardsOfAppealSearchUrl() : null,
+      sources: [src],
+    };
+  });
+
+  // Assign appeal-phase steps to the appeal whose filing date most recently precedes them.
+  const appealFor = (date: ISODate): Appeal | null => {
+    let found: Appeal | null = null;
+    for (const a of appeals) if (!a.dateOfFiling || compareIso(a.dateOfFiling, date) <= 0) found = a;
+    return found ?? appeals[0] ?? null;
+  };
+  for (const c of appealStepCandidates) {
+    const a = appealFor(c.date);
+    c.group = a?.caseNumber ?? null;
+    if (a) {
+      if (c.type === "BOARD_COMMUNICATION") a.communications.push({ date: c.date, text: c.description ?? c.title ?? "", source: c.source });
+      if (c.type === "PRELIMINARY_OPINION") a.preliminaryOpinionDate = a.preliminaryOpinionDate ?? c.date;
+      if (c.type === "APPEAL_ORAL_PROCEEDINGS" || c.type === "APPEAL_ORAL_PROCEEDINGS_SCHEDULED") {
+        if (c.dateKind === "Date of hearing") {
+          a.oralProceedings.push({
+            date: c.date,
+            state: c.scheduled ? "scheduled" : c.title?.includes("Held") ? "held" : "unknown",
+            source: c.source,
+          });
+        }
+      }
+    }
+    candidates.push(c);
+  }
+
+  for (const a of appeals) {
+    const group = a.caseNumber;
+    const appellantText = a.appellantRole ? `Appellant: ${a.appellantRole}` : null;
+    if (a.dateOfFiling) {
+      candidates.push({
+        type: "NOTICE_OF_APPEAL",
+        date: a.dateOfFiling,
+        dateKind: "Date of filing of the notice of appeal",
+        party: a.appellantRole ? `Appellant: ${a.appellantRole === "proprietor" ? "Proprietor" : a.appellantRole === "opponent" ? "Opponent" : "Applicant"}` : null,
+        description: [a.caseNumber, a.board ? `Board ${a.board}` : null, appellantText].filter(Boolean).join(" · "),
+        phase: "appeal",
+        source: a.sources[0],
+        group,
+        priority: 0,
+      });
+    }
+    if (a.statementOfGroundsDate) {
+      candidates.push({
+        type: "STATEMENT_OF_GROUNDS",
+        date: a.statementOfGroundsDate,
+        dateKind: "Date of filing of the statement of grounds",
+        phase: "appeal",
+        source: a.sources[0],
+        group,
+        priority: 0,
+      });
+    }
+    if (a.interlocutoryRevisionDate) {
+      candidates.push({
+        type: "OTHER",
+        title: "Interlocutory Revision",
+        date: a.interlocutoryRevisionDate,
+        dateKind: "Date of interlocutory revision",
+        phase: "appeal",
+        source: a.sources[0],
+        group,
+        priority: 0,
+        normText: "interlocutory revision",
+      });
+    }
+    if (a.decisionDispatchDate) {
+      candidates.push({
+        type: "OTHER",
+        title: "Board of Appeal Decision Dispatched",
+        date: a.decisionDispatchDate,
+        dateKind: "Date of dispatch of the decision",
+        phase: "appeal",
+        source: a.sources[0],
+        group,
+        priority: 0,
+        normText: "dispatch of decision boa",
+      });
+    }
+    if (a.status === "withdrawn" && a.withdrawnDate) {
+      candidates.push({
+        type: "APPEAL_WITHDRAWN",
+        date: a.withdrawnDate,
+        dateKind: "Date recorded in Register",
+        description: a.decision?.sourceText ?? null,
+        phase: "appeal",
+        source: a.sources[0],
+        group,
+        priority: 0,
+      });
+    }
+    if (a.decision?.date) {
+      const oc = a.decision.outcome;
+      const ocText: Record<string, string> = {
+        dismissed: "Appeal dismissed",
+        remitted: "Case remitted to the Opposition Division",
+        revoked: "Patent revoked by the Board",
+        "maintained-amended": "Patent maintained as amended",
+        "maintained-granted": "Patent maintained as granted",
+        "set-aside": "Decision under appeal set aside",
+        unknown: "Outcome not available",
+      };
+      candidates.push({
+        type: oc === "remitted" ? "CASE_REMITTED" : "BOARD_DECISION",
+        date: a.decision.date,
+        dateKind: "Date of decision",
+        title: oc === "remitted" ? "Case Remitted to Opposition Division" : `Board of Appeal Decision — ${ocText[oc]}`,
+        description: a.decision.sourceText ? `Register: "${a.decision.sourceText}"` : null,
+        party: a.caseNumber,
+        phase: "appeal",
+        source: a.sources[0],
+        group,
+        priority: 0,
+      });
+    }
+  }
+
+  // Synthesize the OD decision when an opposition appeal implies one but it is not in the data.
+  const oppositionAppeals = appeals.filter((a) => a.phase === "opposition" || (a.phase === null && !!grantDate));
+  if (odDecisions.length === 0 && oppositionAppeals.length > 0) {
+    odDecisions.push({
+      date: null,
+      outcome: "unknown",
+      sourceText:
+        "An appeal against an Opposition Division decision is recorded; the decision itself (date and outcome) is not included in the retrieved Register data.",
+      source: null,
+    });
+    warnings.push("The Opposition Division decision (date and outcome) is not included in the retrieved Register data.");
+  }
+
+  // Revocation recorded in the Register
+  if (raw.revocationDate) {
+    candidates.push({
+      type: "PATENT_REVOKED",
+      date: raw.revocationDate,
+      dateKind: "Date of revocation (Register)",
+      phase: oppositionAppeals.length ? "appeal" : "opposition",
+      description: "Date of revocation as recorded in the European Patent Register.",
+      source: biblioSrc("date-of-revocation"),
+      group: oppositionAppeals.at(-1)?.caseNumber ?? null,
+      priority: 0,
+    });
+  }
+
+  // ── Legal status ───────────────────────────────────────────────────────
+  const oppositionFiled =
+    opponents.length > 0 || candidates.some((c) => c.type === "OPPOSITION_FILED") || oppositionAppeals.length > 0
+      ? true
+      : raw.constituentsPresent.biblio
+        ? false
+        : null;
+
+  const epoStatusText = raw.statuses[0]?.text ?? null;
+  const status = classifyLegalStatus({
+    today,
+    grantDate,
+    oppositionDeadline,
+    oppositionFiled,
+    noOppositionEvidence,
+    odDecisions,
+    appeals: oppositionAppeals,
+    oppositionClosedWithoutDecision: raw.oppositionTerminatedDate
+      ? { date: raw.oppositionTerminatedDate, text: "Opposition procedure terminated" }
+      : null,
+    epoStatusText,
+    revocationDate: raw.revocationDate,
+  });
+
+  // ── Opposition object ──────────────────────────────────────────────────
+  const oppositionDataAvailable = raw.constituentsPresent.biblio;
+  const opposition: Opposition | null = oppositionFiled
+    ? {
+        opponents,
+        grounds: [],
+        proprietorResponseDate: proprietorResponses.sort()[0] ?? null,
+        preliminaryOpinionDate: preliminaryOpinions.filter((p) => p.phase === "opposition").map((p) => p.date).sort()[0] ?? null,
+        oralProceedings: hearingList
+          .filter((h) => h.phase === "opposition")
+          .map((h) => ({ date: h.date, state: h.state, source: h.source })),
+        decisions: odDecisions.sort((a, b) => compareIso(a.date, b.date)),
+        status: status.code,
+        sources: [biblioSrc("opposition data")],
+      }
+    : null;
+  if (opposition) {
+    warnings.push(
+      "Grounds for opposition are not provided as structured data by the OPS Register service; see the notices of opposition in the Register document list.",
+    );
+  }
+  if (!raw.constituentsPresent.proceduralSteps) warnings.push("Procedural steps were not available; the timeline may be incomplete.");
+  if (!raw.constituentsPresent.events) warnings.push("Register events were not available; the timeline may be incomplete.");
+
+  // ── Timeline ───────────────────────────────────────────────────────────
+  const timeline = finalizeTimeline(candidates, status);
+
+  return {
+    query: opts.query,
+    normalizedNumber: num.display,
+    patent,
+    status,
+    oppositions: opposition,
+    oppositionDataAvailable,
+    appeals,
+    appealDataAvailable: raw.constituentsPresent.biblio,
+    timeline,
+    dataQuality: { missing, warnings, constituents: opts.constituents },
+    retrievedAt: now.toISOString(),
+    dataSource: opts.dataSource,
+  };
+}
+
+const TYPE_ORDER: TimelineEventType[] = [
+  "PATENT_GRANTED",
+  "OPPOSITION_FILED",
+  "OPPOSITION_WITHDRAWN",
+  "OPPOSITION_DEADLINE",
+  "NO_OPPOSITION_FILED",
+  "PROPRIETOR_RESPONSE",
+  "PRELIMINARY_OPINION",
+  "ORAL_PROCEEDINGS_SCHEDULED",
+  "ORAL_PROCEEDINGS_HELD",
+  "OPPOSITION_DIVISION_DECISION",
+  "PATENT_MAINTAINED_AS_GRANTED",
+  "PATENT_MAINTAINED_AS_AMENDED",
+  "NOTICE_OF_APPEAL",
+  "STATEMENT_OF_GROUNDS",
+  "BOARD_COMMUNICATION",
+  "APPEAL_ORAL_PROCEEDINGS_SCHEDULED",
+  "APPEAL_ORAL_PROCEEDINGS",
+  "BOARD_DECISION",
+  "CASE_REMITTED",
+  "APPEAL_WITHDRAWN",
+  "PATENT_REVOKED",
+  "FINAL_DECISION",
+  "OTHER",
+];
+
+function baseTone(c: Candidate): TimelineTone {
+  if (c.type === "PATENT_GRANTED") return "grant";
+  if (c.type === "NO_OPPOSITION_FILED") return "positive";
+  if (c.phase === "appeal") return "appeal";
+  if (c.phase === "opposition") return "opposition";
+  return "neutral";
+}
+
+function hashId(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+export function finalizeTimeline(candidates: Candidate[], status: LegalStatus): TimelineEvent[] {
+  const statusCode = status.code;
+  // De-duplicate: same fact from several sources → keep the preferred (structured) one.
+  const sorted = [...candidates].sort((a, b) => a.priority - b.priority);
+  const kept = new Map<string, Candidate>();
+  for (const c of sorted) {
+    let key: string;
+    if (SINGLETON.has(c.type)) key = c.type;
+    else if (c.type === "OTHER") key = `OTHER|${c.date}|${(c.normText ?? c.title ?? "").replace(/\W+/g, " ").trim()}`;
+    else key = `${c.type}|${c.date}|${c.group ?? ""}|${c.title ?? ""}`;
+    // Generic OD decision on the same date as a specific outcome → drop generic.
+    if (c.type === "OPPOSITION_DIVISION_DECISION") {
+      const specific = [...kept.values()].some(
+        (k) => k.date === c.date && ["PATENT_MAINTAINED_AS_GRANTED", "PATENT_MAINTAINED_AS_AMENDED", "PATENT_REVOKED"].includes(k.type),
+      );
+      if (specific) continue;
+    }
+    // Same type+date from a lower-priority source with a different title → also duplicate.
+    const looseKey = `${c.type}|${c.date}|${c.group ?? ""}`;
+    if (c.type !== "OTHER" && !SINGLETON.has(c.type) && [...kept.values()].some((k) => `${k.type}|${k.date}|${k.group ?? ""}` === looseKey && k.priority < c.priority)) {
+      continue;
+    }
+    if (!kept.has(key)) kept.set(key, c);
+  }
+
+  const events: TimelineEvent[] = [...kept.values()].map((c) => {
+    const key = `${c.type}|${c.date}|${c.group ?? ""}|${c.title ?? ""}|${c.normText ?? ""}`;
+    return {
+      id: hashId(key),
+      type: c.type,
+      date: c.date,
+      dateKind: c.dateKind,
+      title: c.title ?? EVENT_TITLES[c.type],
+      description: c.description ?? null,
+      party: c.party ?? null,
+      phase: c.phase,
+      tone: baseTone(c),
+      key: !NON_KEY.has(c.type),
+      scheduled: !!c.scheduled,
+      provenance: c.provenance ?? "epo",
+      source: c.source,
+      group: c.group ?? null,
+    };
+  });
+
+  events.sort((a, b) => {
+    const d = compareIso(a.date, b.date);
+    if (d !== 0) return d;
+    return TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type);
+  });
+
+  // Final outcome colouring (green = favourable final, red = final revocation).
+  const decisionTypes: TimelineEventType[] = [
+    "BOARD_DECISION",
+    "PATENT_REVOKED",
+    "PATENT_MAINTAINED_AS_GRANTED",
+    "PATENT_MAINTAINED_AS_AMENDED",
+    "OPPOSITION_DIVISION_DECISION",
+  ];
+  const lastDecision = [...events].reverse().find((e) => decisionTypes.includes(e.type));
+  if (statusCode === "FINALLY_REVOKED") {
+    // Only the final revocation is red. An OD revocation that was appealed was not
+    // final when issued (Art. 106(1) EPC) and keeps its phase colour.
+    const registerRevocation = events.find((e) => e.source?.recordId === "biblio:date-of-revocation");
+    const finalEvent = registerRevocation ?? lastDecision;
+    if (finalEvent) finalEvent.tone = "negative";
+    if (lastDecision && lastDecision.type === "BOARD_DECISION") {
+      lastDecision.tone = "negative";
+      lastDecision.title = `${lastDecision.title} (final)`;
+    }
+  } else if (
+    (statusCode === "MAINTAINED_AS_GRANTED" || statusCode === "MAINTAINED_AS_AMENDED") &&
+    !/not yet final/i.test(status.detail ?? "")
+  ) {
+    if (lastDecision) lastDecision.tone = "positive";
+  }
+  return events;
+}

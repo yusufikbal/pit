@@ -1,0 +1,297 @@
+/**
+ * Timeline PNG export.
+ *
+ * Builds a standalone report graphic as SVG (not a screenshot of the page):
+ * PIT logo, patent number, title, proprietor, PIT status classification, the
+ * complete horizontal timeline (including events outside the scroll area),
+ * legend, data source and retrieval date. Inter is embedded as base64
+ * @font-face so the rasterised PNG keeps fonts, colours and layout. The SVG is
+ * rasterised on a canvas at 1×/2×/4×.
+ */
+import { fileDateStamp, formatDate, formatDateTime } from "../dates";
+import { logoMarkup, LOGO_VIEWBOX } from "../logo";
+import type { PatentResult, TimelineEvent } from "../types";
+import { computeLayout, wrapText } from "./layout";
+import { escapeXml, renderTimelineSvgBody } from "./renderSvg";
+import { BRAND, FONT_FAMILY, TONE } from "./theme";
+
+export type ExportScale = 1 | 2 | 4;
+export type ExportBackground = "white" | "transparent";
+
+export interface ExportOptions {
+  scale: ExportScale;
+  background: ExportBackground;
+  mode: "key" | "all";
+}
+
+const FONT_FILES: { weight: number; file: string; range: string }[] = [
+  { weight: 400, file: "inter-latin-400-normal.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { weight: 600, file: "inter-latin-600-normal.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { weight: 700, file: "inter-latin-700-normal.woff2", range: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" },
+  { weight: 400, file: "inter-latin-ext-400-normal.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { weight: 600, file: "inter-latin-ext-600-normal.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+  { weight: 700, file: "inter-latin-ext-700-normal.woff2", range: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF" },
+];
+
+let fontCssPromise: Promise<string> | null = null;
+
+async function toBase64(buf: ArrayBuffer): Promise<string> {
+  let binary = "";
+  const bytes = new Uint8Array(buf);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+/** Embedded @font-face rules (fetched once, cached). Falls back to system fonts if unavailable. */
+export function loadEmbeddedFontCss(basePath = "/fonts/"): Promise<string> {
+  if (!fontCssPromise) {
+    fontCssPromise = Promise.all(
+      FONT_FILES.map(async (f) => {
+        const res = await fetch(basePath + f.file);
+        if (!res.ok) throw new Error(`font ${f.file}: HTTP ${res.status}`);
+        const b64 = await toBase64(await res.arrayBuffer());
+        return `@font-face{font-family:'Inter';font-style:normal;font-weight:${f.weight};src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${f.range};}`;
+      }),
+    )
+      .then((rules) => rules.join(""))
+      .catch(() => {
+        fontCssPromise = null;
+        return "";
+      });
+  }
+  return fontCssPromise;
+}
+
+export function exportFileName(result: PatentResult, now = new Date()): string {
+  const num = result.patent.publicationNumber.replace(/[^A-Z0-9]/gi, "");
+  return `PIT_${num}_Timeline_${fileDateStamp(now)}.png`;
+}
+
+/** Builds the standalone report SVG. Pure (no DOM), so it can be unit-tested. */
+export function buildExportSvg(
+  result: PatentResult,
+  events: TimelineEvent[],
+  opts: { background: ExportBackground; mode: "key" | "all"; fontCss?: string },
+): { svg: string; width: number; height: number } {
+  const M = 48; // outer margin
+  const layout = computeLayout(events);
+  const width = Math.max(1200, layout.width + M * 2);
+  const contentW = width - M * 2;
+  const navy = BRAND.navy;
+  const parts: string[] = [];
+  let y = M;
+
+  // Header: logo + document label
+  const logoH = 38;
+  const logoScale = logoH / LOGO_VIEWBOX.height;
+  parts.push(`<g transform="translate(${M} ${y}) scale(${logoScale})">${logoMarkup()}</g>`);
+  parts.push(
+    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 24}" font-size="12" font-weight="600" fill="#64748B" letter-spacing="0.04em">Patent İtiraz Takip</text>`,
+  );
+  parts.push(
+    `<text x="${width - M}" y="${y + 16}" text-anchor="end" font-size="12" font-weight="600" fill="#64748B" letter-spacing="0.12em">LEGAL PROCEEDINGS TIMELINE</text>`,
+    `<text x="${width - M}" y="${y + 34}" text-anchor="end" font-size="12" fill="#64748B">${escapeXml(
+      opts.mode === "key" ? "Key events" : "All events",
+    )}</text>`,
+  );
+  y += logoH + 28;
+  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#E2E8F0"/>`);
+  y += 34;
+
+  // Patent number
+  parts.push(`<text x="${M}" y="${y}" font-size="26" font-weight="700" fill="${navy}">${escapeXml(result.patent.publicationNumber)}</text>`);
+  // Status pill (right)
+  const statusLabel = result.status.label;
+  const pillText = `${statusLabel}`;
+  const pillW = Math.max(160, pillText.length * 7.6 + 32);
+  const statusColor = statusTone(result.status.code);
+  parts.push(
+    `<text x="${width - M}" y="${y - 30}" text-anchor="end" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.1em">PROCEDURAL STATUS (PIT CLASSIFICATION)</text>`,
+    `<rect x="${width - M - pillW}" y="${y - 22}" width="${pillW}" height="30" rx="6" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.5"/>`,
+    `<text x="${width - M - pillW / 2}" y="${y - 2}" text-anchor="middle" font-size="14" font-weight="600" fill="${statusColor}">${escapeXml(pillText)}</text>`,
+  );
+  if (result.status.detail) {
+    parts.push(
+      `<text x="${width - M}" y="${y + 24}" text-anchor="end" font-size="12" fill="#475569">${escapeXml(result.status.detail)}</text>`,
+    );
+  }
+  y += 14;
+
+  const leftW = contentW - pillW - 40;
+  const titleLines = wrapText(result.patent.title ?? "Title not available", leftW, 15, 500);
+  for (const line of titleLines) {
+    y += 21;
+    parts.push(`<text x="${M}" y="${y}" font-size="15" font-weight="500" fill="#0F172A">${escapeXml(line)}</text>`);
+  }
+  const proprietor = result.patent.proprietors.map((p) => p.name).join("; ") || "Not available";
+  const propLines = wrapText(`Proprietor: ${proprietor}`, leftW, 13, 400);
+  y += 6;
+  for (const line of propLines) {
+    y += 19;
+    parts.push(`<text x="${M}" y="${y}" font-size="13" fill="#475569">${escapeXml(line)}</text>`);
+  }
+  const facts = [
+    `Application ${result.patent.applicationNumber ?? "Not available"}`,
+    `Grant ${formatDate(result.patent.grantDate)}`,
+    `Opposition deadline ${formatDate(result.patent.oppositionDeadline)} (calculated)`,
+  ].join("   ·   ");
+  y += 20;
+  parts.push(`<text x="${M}" y="${y}" font-size="12" fill="#64748B">${escapeXml(facts)}</text>`);
+  y += 26;
+
+  // Timeline
+  const tlX = M + Math.max(0, (contentW - layout.width) / 2);
+  parts.push(
+    `<rect x="${M}" y="${y}" width="${contentW}" height="${layout.height + 24}" rx="8" fill="${opts.background === "white" ? "#F8FAFC" : "none"}" stroke="#E2E8F0"/>`,
+  );
+  parts.push(
+    `<g transform="translate(${tlX} ${y + 12})">${renderTimelineSvgBody(layout, {
+      nodeBackground: opts.background === "white" ? "#F8FAFC" : BRAND.white,
+    })}</g>`,
+  );
+  if (events.length === 0) {
+    parts.push(`<text x="${width / 2}" y="${y + 40}" text-anchor="middle" font-size="13" fill="#64748B">No timeline events available.</text>`);
+  }
+  y += layout.height + 24 + 30;
+
+  // Legend
+  const legend: [string, string, "fill" | "hollow" | "ring"][] = [
+    [TONE.grant.fill, "Grant", "fill"],
+    [TONE.opposition.fill, "Opposition", "fill"],
+    [TONE.appeal.fill, "Appeal", "fill"],
+    [TONE.positive.fill, "Favourable final outcome", "fill"],
+    [TONE.negative.fill, "Final revocation", "fill"],
+    ["#64748B", "Scheduled / future", "hollow"],
+    ["#64748B", "Calculated by PIT", "ring"],
+  ];
+  let lx = M;
+  for (const [color, label, kind] of legend) {
+    if (kind === "fill") parts.push(`<circle cx="${lx + 6}" cy="${y - 4}" r="6" fill="${color}"/>`);
+    else if (kind === "hollow")
+      parts.push(`<circle cx="${lx + 6}" cy="${y - 4}" r="5.5" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="3 2"/>`);
+    else parts.push(`<circle cx="${lx + 6}" cy="${y - 4}" r="6" fill="${color}"/><circle cx="${lx + 6}" cy="${y - 4}" r="2.8" fill="#FFFFFF"/>`);
+    parts.push(`<text x="${lx + 18}" y="${y}" font-size="12" fill="#334155">${escapeXml(label)}</text>`);
+    lx += 18 + label.length * 6.7 + 26;
+  }
+  y += 30;
+  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#E2E8F0"/>`);
+  y += 22;
+
+  // Footer: source + retrieval date
+  const footer1 = `Data source: European Patent Register (EPO), retrieved via EPO Open Patent Services (OPS). Data retrieved: ${formatDateTime(result.retrievedAt)}.`;
+  const footer2 =
+    "Procedural status classification, calculated dates and colour coding are derived by PIT and are not official EPO statements. Opposition/appeal status only; national validity is not covered.";
+  for (const line of [...wrapText(footer1, contentW, 11.5), ...wrapText(footer2, contentW, 11.5)]) {
+    parts.push(`<text x="${M}" y="${y}" font-size="11.5" fill="#64748B">${escapeXml(line)}</text>`);
+    y += 17;
+  }
+  if (result.dataSource === "mock") {
+    y += 4;
+    parts.push(
+      `<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#A12F2F">MOCK DATA — fictional development data, not retrieved from the EPO.</text>`,
+    );
+    y += 18;
+  }
+  y += M - 17;
+
+  const height = Math.ceil(y);
+  const bg = opts.background === "white" ? `<rect width="${width}" height="${height}" fill="#FFFFFF"/>` : "";
+  const style = `<style>${opts.fontCss ?? ""} text{font-family:${FONT_FAMILY};}</style>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${style}</defs>${bg}<g font-family="${escapeXml(FONT_FAMILY)}">${parts.join("")}</g></svg>`;
+  return { svg, width, height };
+}
+
+function statusTone(code: string): string {
+  if (code === "FINALLY_REVOKED") return TONE.negative.text;
+  if (["MAINTAINED_AS_GRANTED", "MAINTAINED_AS_AMENDED", "NO_OPPOSITION_FILED", "OPPOSITION_REJECTED"].includes(code)) {
+    return TONE.positive.text;
+  }
+  if (code.startsWith("APPEAL") || code === "REMITTED_TO_OPPOSITION_DIVISION") return TONE.appeal.text;
+  if (code === "UNKNOWN") return "#475569";
+  return TONE.opposition.text;
+}
+
+// Browser canvas limits (conservative across Chrome, Firefox, Safari).
+const MAX_DIMENSION = 16384;
+const MAX_AREA = 120_000_000;
+
+export function effectiveScale(width: number, height: number, requested: ExportScale): number {
+  let s: number = requested;
+  while (s > 1 && (width * s > MAX_DIMENSION || height * s > MAX_DIMENSION || width * height * s * s > MAX_AREA)) {
+    s = s / 2;
+  }
+  return s;
+}
+
+/**
+ * An SVG image may report "decoded" before its embedded @font-face data has
+ * been loaded; text in a still-loading font is painted invisible. Re-paint a
+ * small probe until the result stops changing (fonts settled), max ~2 s.
+ */
+async function waitForEmbeddedFonts(img: HTMLImageElement, width: number, height: number) {
+  const probe = document.createElement("canvas");
+  const k = Math.min(1, 600 / width);
+  probe.width = Math.max(1, Math.round(width * k));
+  probe.height = Math.max(1, Math.round(height * k));
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return;
+  const checksum = () => {
+    ctx.clearRect(0, 0, probe.width, probe.height);
+    ctx.drawImage(img, 0, 0, probe.width, probe.height);
+    const d = ctx.getImageData(0, 0, probe.width, probe.height).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7 + d[i + 3];
+    return sum;
+  };
+  let prev = -1;
+  let stable = 0;
+  for (let i = 0; i < 20 && stable < 2; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const c = checksum();
+    stable = c === prev ? stable + 1 : 0;
+    prev = c;
+  }
+}
+
+/** Rasterises the report SVG and triggers the download. Returns the scale actually used. */
+export async function downloadTimelinePng(
+  result: PatentResult,
+  events: TimelineEvent[],
+  opts: ExportOptions,
+): Promise<{ scaleUsed: number; fileName: string }> {
+  const fontCss = await loadEmbeddedFontCss();
+  const { svg, width, height } = buildExportSvg(result, events, { ...opts, fontCss });
+  const scale = effectiveScale(width, height, opts.scale);
+
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    await img.decode();
+    await waitForEmbeddedFonts(img, width, height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas is not supported in this browser.");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("PNG encoding failed.");
+    const fileName = exportFileName(result);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return { scaleUsed: scale, fileName };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

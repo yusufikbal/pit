@@ -1,0 +1,223 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { computeLayout, LAYOUT } from "@/lib/timeline/layout";
+import { renderTimelineSvgBody } from "@/lib/timeline/renderSvg";
+import { TONE } from "@/lib/timeline/theme";
+import type { PatentResult } from "@/lib/types";
+import { Section } from "./Section";
+import { TimelineEventDetail } from "./TimelineEvent";
+import { TimelineExport } from "./TimelineExport";
+import { TimelineFilters, type TimelineMode } from "./TimelineFilters";
+
+interface PopoverPos {
+  id: string;
+  left: number;
+  top: number;
+  placeAbove: boolean;
+}
+
+const POPOVER_W = 300;
+
+export function HorizontalTimeline({ result }: { result: PatentResult }) {
+  const [mode, setMode] = useState<TimelineMode>("key");
+  const [hover, setHover] = useState<PopoverPos | null>(null);
+  const [pinned, setPinned] = useState<PopoverPos | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  const keyEvents = useMemo(() => result.timeline.filter((e) => e.key), [result.timeline]);
+  const events = mode === "key" ? keyEvents : result.timeline;
+  const layout = useMemo(() => computeLayout(events), [events]);
+  const active = pinned ?? hover;
+  const svgMarkup = useMemo(
+    () => renderTimelineSvgBody(layout, { selectedId: active?.id ?? null }),
+    [layout, active?.id],
+  );
+
+  const positionFor = useCallback((id: string): PopoverPos | null => {
+    const el = nodeRefs.current.get(id);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const left = Math.min(Math.max(12, cx - POPOVER_W / 2), window.innerWidth - POPOVER_W - 12);
+    const placeAbove = r.bottom + 260 > window.innerHeight && r.top > 280;
+    return { id, left, top: placeAbove ? r.top - 10 : r.bottom + 10, placeAbove };
+  }, []);
+
+  // Keep a pinned popover attached while scrolling/resizing; drop hover popovers.
+  useEffect(() => {
+    const update = () => {
+      setHover(null);
+      setPinned((p) => (p ? positionFor(p.id) : null));
+    };
+    const sc = scrollRef.current;
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    sc?.addEventListener("scroll", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+      sc?.removeEventListener("scroll", update);
+    };
+  }, [positionFor]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPinned(null);
+        setHover(null);
+      }
+    };
+    const onDoc = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest("[data-pit-popover]") && !t.closest("[data-pit-node]")) setPinned(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDoc);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDoc);
+    };
+  }, []);
+
+  // Reset interaction state when the data or mode changes.
+  useEffect(() => {
+    setPinned(null);
+    setHover(null);
+    scrollRef.current?.scrollTo({ left: 0 });
+  }, [result, mode]);
+
+  const activeEvent = active ? events.find((e) => e.id === active.id) : null;
+
+  return (
+    <Section
+      id="timeline"
+      eyebrow="Timeline"
+      title="Legal Proceedings Timeline"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <TimelineFilters mode={mode} onChange={setMode} counts={{ key: keyEvents.length, all: result.timeline.length }} />
+          <TimelineExport result={result} events={events} mode={mode} />
+        </div>
+      }
+    >
+      {events.length === 0 ? (
+        <p className="py-10 text-center text-[14px] text-slate-500">
+          {result.timeline.length === 0
+            ? "No timeline events could be derived from the available Register data."
+            : "No key events. Switch to “All Events” to see all records."}
+        </p>
+      ) : (
+        <>
+          <div
+            ref={scrollRef}
+            className="pit-scroll -mx-5 overflow-x-auto overflow-y-hidden px-0 sm:-mx-6"
+            tabIndex={0}
+            aria-label="Timeline, scroll horizontally"
+          >
+            <div className="relative mx-auto" style={{ width: layout.width, height: layout.height }}>
+              <svg
+                width={layout.width}
+                height={layout.height}
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                role="img"
+                aria-label={`Timeline with ${events.length} events from ${events[0].date} to ${events[events.length - 1].date}`}
+                dangerouslySetInnerHTML={{ __html: svgMarkup }}
+              />
+              {layout.items.map((it) => {
+                const above = it.side === "above";
+                const top = above ? it.labelY : layout.axisY + LAYOUT.nodeRadius + 2;
+                const bottom = above ? layout.axisY - LAYOUT.nodeRadius - 2 : it.labelY + it.labelHeight;
+                const w = LAYOUT.labelWidth;
+                const handlers = {
+                  onMouseEnter: () => !pinned && setHover(positionFor(it.event.id)),
+                  onMouseLeave: () => setHover(null),
+                  onClick: () => {
+                    setHover(null);
+                    setPinned((p) => (p?.id === it.event.id ? null : positionFor(it.event.id)));
+                  },
+                };
+                return (
+                  <div key={it.event.id}>
+                    {/* Label + stem: focusable */}
+                    <button
+                      type="button"
+                      data-pit-node
+                      ref={(el) => {
+                        if (el) nodeRefs.current.set(it.event.id, el);
+                        else nodeRefs.current.delete(it.event.id);
+                      }}
+                      aria-label={`${it.dateText}: ${it.event.title}${it.event.party ? `, ${it.event.party}` : ""}`}
+                      aria-expanded={pinned?.id === it.event.id}
+                      className="absolute cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-brand-blue"
+                      style={{ left: it.x - w / 2, width: w, top, height: bottom - top }}
+                      onFocus={() => !pinned && setHover(positionFor(it.event.id))}
+                      onBlur={() => setHover(null)}
+                      {...handlers}
+                    />
+                    {/* Node hit area */}
+                    <div
+                      data-pit-node
+                      aria-hidden
+                      className="absolute cursor-pointer rounded-full"
+                      style={{ left: it.x - 14, top: layout.axisY - 14, width: 28, height: 28 }}
+                      {...handlers}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-[12px] text-slate-600" aria-label="Legend">
+            {(
+              [
+                ["grant", "Grant"],
+                ["opposition", "Opposition"],
+                ["appeal", "Appeal"],
+                ["positive", "Favourable final outcome"],
+                ["negative", "Final revocation"],
+              ] as const
+            ).map(([k, label]) => (
+              <li key={k} className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full" style={{ background: TONE[k].fill }} aria-hidden />
+                {label}
+              </li>
+            ))}
+            <li className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full border-[1.5px] border-dashed border-slate-500" aria-hidden />
+              Scheduled / future
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="flex size-2.5 items-center justify-center rounded-full bg-slate-500" aria-hidden>
+                <span className="size-1 rounded-full bg-white" />
+              </span>
+              Calculated by PIT
+            </li>
+            <li className="ml-auto text-slate-400">Evenly spaced — not to time scale</li>
+          </ul>
+        </>
+      )}
+
+      {active &&
+        activeEvent &&
+        createPortal(
+        <div
+          data-pit-popover
+          className="fixed z-40 pit-fade-up"
+          style={{
+            left: active.left,
+            top: active.placeAbove ? undefined : active.top,
+            bottom: active.placeAbove ? window.innerHeight - active.top : undefined,
+          }}
+          onMouseEnter={() => hover && setHover(hover)}
+        >
+          <TimelineEventDetail event={activeEvent} pinned={!!pinned} onClose={() => setPinned(null)} />
+        </div>,
+          document.body,
+        )}
+    </Section>
+  );
+}

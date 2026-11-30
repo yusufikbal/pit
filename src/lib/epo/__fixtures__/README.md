@@ -1,0 +1,16 @@
+# OPS Register test fixtures
+
+Real EPO OPS v3.2 Register responses, used only by unit tests to verify the XML parser
+against the actual response structure (namespace prefixes `ns2:`/`ns3:`, history blocks, etc.).
+
+Source: https://github.com/patent-dev/epo-ops/tree/main/testdata
+(MIT License, Copyright (c) 2025 Funktionslust GmbH, Wolfgang Stark, patent.dev).
+The bibliographic data itself originates from the European Patent Register (EPO).
+
+| File | Patent | Content |
+|---|---|---|
+| register-biblio-ep2771468.xml | EP2771468 | biblio — opposed (multiple opponents), OD revocation, appeal T0844/18 dismissed, revoked |
+| register-biblio-ep4303979.xml | EP4303979 | biblio — no opposition filed within time limit |
+| register-biblio-ep4306318.xml | EP4306318 | biblio — application, not granted |
+| register-events.xml | EP2400812 | biblio + events — no opposition filed |
+| register-procedural-steps.xml | EP2400812 | biblio + procedural steps |
