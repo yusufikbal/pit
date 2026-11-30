@@ -43,8 +43,9 @@ export function ResultFooter({ result }: { result: PatentResult }) {
   return (
     <footer className="space-y-1 border-t border-line pt-5 pb-10 text-[12px] text-slate-500">
       <p>
-        Data source: {result.dataSource === "mock" ? "mock data (fictional)" : "European Patent Register (EPO), via EPO Open Patent Services"} ·
-        Retrieved {formatDateTime(result.retrievedAt)}
+        {result.dataSource === "manual"
+          ? `Data source: manual entry — not verified against the European Patent Register · Calculated ${formatDateTime(result.retrievedAt)}`
+          : `Data source: ${result.dataSource === "mock" ? "mock data (fictional)" : "European Patent Register (EPO), via EPO Open Patent Services"} · Retrieved ${formatDateTime(result.retrievedAt)}`}
       </p>
       <p>
         Procedural status classifications, calculated dates and colour coding are derived by PIT and are not official EPO

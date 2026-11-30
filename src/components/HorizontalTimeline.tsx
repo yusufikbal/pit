@@ -87,7 +87,7 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
     setPinned(null);
     setHover(null);
     scrollRef.current?.scrollTo({ left: 0 });
-  }, [result, mode]);
+  }, [result.normalizedNumber, result.dataSource, mode]);
 
   const activeEvent = active ? events.find((e) => e.id === active.id) : null;
 

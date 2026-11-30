@@ -109,7 +109,7 @@ export function buildExportSvg(
   const pillW = Math.max(160, pillText.length * 7.6 + 32);
   const statusColor = statusTone(result.status.code);
   parts.push(
-    `<text x="${width - M}" y="${y - 30}" text-anchor="end" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.1em">PROCEDURAL STATUS (PIT CLASSIFICATION)</text>`,
+    `<text x="${width - M}" y="${y - 30}" text-anchor="end" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.1em">${result.dataSource === "manual" ? "PROCEDURAL STATUS (FROM MANUAL ENTRY)" : "PROCEDURAL STATUS (PIT CLASSIFICATION)"}</text>`,
     `<rect x="${width - M - pillW}" y="${y - 22}" width="${pillW}" height="30" rx="6" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.5"/>`,
     `<text x="${width - M - pillW / 2}" y="${y - 2}" text-anchor="middle" font-size="14" font-weight="600" fill="${statusColor}">${escapeXml(pillText)}</text>`,
   );
@@ -134,7 +134,7 @@ export function buildExportSvg(
     parts.push(`<text x="${M}" y="${y}" font-size="13" fill="#475569">${escapeXml(line)}</text>`);
   }
   const facts = [
-    `Application ${result.patent.applicationNumber ?? "Not available"}`,
+    result.dataSource === "manual" ? "Manual entry" : `Application ${result.patent.applicationNumber ?? "Not available"}`,
     `Grant ${formatDate(result.patent.grantDate)}`,
     `Opposition deadline ${formatDate(result.patent.oppositionDeadline)} (calculated)`,
   ].join("   ·   ");
@@ -181,7 +181,10 @@ export function buildExportSvg(
   y += 22;
 
   // Footer: source + retrieval date
-  const footer1 = `Data source: European Patent Register (EPO), retrieved via EPO Open Patent Services (OPS). Data retrieved: ${formatDateTime(result.retrievedAt)}.`;
+  const footer1 =
+    result.dataSource === "manual"
+      ? `Data source: manual entry by the user — not retrieved from or verified against the European Patent Register. Time limits calculated by PIT: ${formatDateTime(result.retrievedAt)}. EPO closing days (Rule 134(1) EPC) not included.`
+      : `Data source: European Patent Register (EPO), retrieved via EPO Open Patent Services (OPS). Data retrieved: ${formatDateTime(result.retrievedAt)}.`;
   const footer2 =
     "Procedural status classification, calculated dates and colour coding are derived by PIT and are not official EPO statements. Opposition/appeal status only; national validity is not covered.";
   for (const line of [...wrapText(footer1, contentW, 11.5), ...wrapText(footer2, contentW, 11.5)]) {

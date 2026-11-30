@@ -235,7 +235,40 @@ export interface PatentResult {
   timeline: TimelineEvent[];
   dataQuality: DataQuality;
   retrievedAt: string; // ISO timestamp
-  dataSource: "epo-ops" | "mock";
+  dataSource: "epo-ops" | "mock" | "manual";
+  /** Calculated procedural time limits (manual mode). */
+  deadlines?: Deadline[];
+}
+
+export type DeadlineState =
+  | "upcoming" // period running
+  | "due-soon" // ≤ 14 days left
+  | "ended" // period expired, no corresponding act entered
+  | "met" // corresponding act entered within the period
+  | "late"; // corresponding act entered after the period
+
+export interface Deadline {
+  id: string;
+  label: string;
+  /** Legal basis, e.g. "Art. 108 EPC". */
+  legalBasis: string;
+  phase: TimelinePhase;
+  /** What triggers the period, e.g. "Notification of the Opposition Division decision". */
+  trigger: { label: string; date: ISODate };
+  /** How the start date was determined (deemed notification rule). */
+  startBasis: string | null;
+  /** Period, e.g. "2 months". Null for dates set by the EPO (e.g. Rule 116 date). */
+  period: string | null;
+  /** Expiry before Rule 134(1) EPC weekend extension. */
+  rawDate: ISODate;
+  dueDate: ISODate;
+  extended: boolean;
+  state: DeadlineState;
+  daysRemaining: number;
+  metBy: { label: string; date: ISODate } | null;
+  /** Who may/must act, and other notes. */
+  note: string | null;
+  group: string | null;
 }
 
 export type ApiErrorCode =

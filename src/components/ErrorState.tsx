@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, KeyRound, SearchX, ServerCrash, Hash } from "lucide-react";
+import { AlertCircle, Clock, Hash, KeyRound, PencilLine, SearchX, ServerCrash } from "lucide-react";
 import type { ApiErrorBody, ApiErrorCode } from "@/lib/types";
 
 const COPY: Record<ApiErrorCode, { title: string; hint: string; Icon: typeof AlertCircle }> = {
@@ -44,7 +44,15 @@ const COPY: Record<ApiErrorCode, { title: string; hint: string; Icon: typeof Ale
   },
 };
 
-export function ErrorState({ error, onRetry }: { error: ApiErrorBody; onRetry?: () => void }) {
+export function ErrorState({
+  error,
+  onRetry,
+  onManual,
+}: {
+  error: ApiErrorBody;
+  onRetry?: () => void;
+  onManual?: () => void;
+}) {
   const copy = COPY[error.code] ?? COPY.INTERNAL_ERROR;
   const retryable = ["EPO_API_UNAVAILABLE", "TIMEOUT", "RATE_LIMIT_EXCEEDED", "INTERNAL_ERROR"].includes(error.code);
   return (
@@ -59,14 +67,31 @@ export function ErrorState({ error, onRetry }: { error: ApiErrorBody; onRetry?: 
             <p className="mt-2 text-[13px] text-slate-500">Retry after approx. {error.retryAfterSeconds} s.</p>
           ) : null}
           <p className="mt-3 text-[12px] text-slate-400">No data is shown because none could be verified from the EPO.</p>
-          {retryable && onRetry && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="mt-4 rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-navy hover:bg-surface"
-            >
-              Try again
-            </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {onManual && error.code !== "INVALID_PATENT_NUMBER" && (
+              <button
+                type="button"
+                onClick={onManual}
+                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1a3352]"
+              >
+                <PencilLine className="size-3.5" aria-hidden />
+                Enter dates manually
+              </button>
+            )}
+            {retryable && onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-md border border-line px-3 py-1.5 text-[13px] font-medium text-navy hover:bg-surface"
+              >
+                Try again
+              </button>
+            )}
+          </div>
+          {onManual && error.code !== "INVALID_PATENT_NUMBER" && (
+            <p className="mt-3 text-[12px] text-slate-500">
+              In manual mode you enter the procedural dates yourself; opposition and appeal time limits are calculated automatically.
+            </p>
           )}
         </div>
       </div>

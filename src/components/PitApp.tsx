@@ -9,6 +9,7 @@ import { ErrorState } from "./ErrorState";
 import { HorizontalTimeline } from "./HorizontalTimeline";
 import { LoadingState } from "./LoadingState";
 import { Logo } from "./Logo";
+import { ManualMode } from "./ManualMode";
 import { OppositionPanel } from "./OppositionPanel";
 import { PatentOverview } from "./PatentOverview";
 import { PatentSearch } from "./PatentSearch";
@@ -17,7 +18,8 @@ type State =
   | { phase: "idle" }
   | { phase: "loading"; query: string; display: string }
   | { phase: "success"; query: string; data: PatentResult }
-  | { phase: "error"; query: string; error: ApiErrorBody };
+  | { phase: "error"; query: string; error: ApiErrorBody }
+  | { phase: "manual"; query: string };
 
 export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
@@ -47,6 +49,7 @@ export function PitApp() {
 
     if (opts.push !== false) {
       const url = new URL(window.location.href);
+      url.searchParams.delete("mode");
       url.searchParams.set("q", display);
       window.history.replaceState(null, "", url);
     }
@@ -72,9 +75,24 @@ export function PitApp() {
     }
   }, []);
 
-  // Support shareable links: /?q=EP3689365B1
+  const openManual = useCallback((query: string) => {
+    controllerRef.current?.abort();
+    requestId.current++;
+    setState({ phase: "manual", query });
+    const url = new URL(window.location.href);
+    url.searchParams.delete("q");
+    url.searchParams.set("mode", "manual");
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  // Support shareable links: /?q=EP3689365B1 and /?mode=manual
   useEffect(() => {
-    const q = new URL(window.location.href).searchParams.get("q");
+    const params = new URL(window.location.href).searchParams;
+    if (params.get("mode") === "manual") {
+      setState({ phase: "manual", query: "" });
+      return;
+    }
+    const q = params.get("q");
     if (q) {
       setSearchKey((k) => k + 1);
       void search(q, { push: false });
@@ -82,7 +100,7 @@ export function PitApp() {
   }, [search]);
 
   const searched = state.phase !== "idle";
-  const initial = state.phase === "idle" ? "" : state.query;
+  const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
 
   return (
     <div className="min-h-screen">
@@ -110,13 +128,36 @@ export function PitApp() {
           <div className={`w-full transition-[margin] duration-500 ${searched ? "-mt-3" : "mt-9"}`}>
             <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v)} compact={searched} />
           </div>
+          {state.phase !== "manual" && (
+            <button
+              type="button"
+              onClick={() => openManual(state.phase === "idle" ? "" : state.query)}
+              className={`text-[12.5px] text-slate-400 underline decoration-line underline-offset-4 transition-colors hover:text-navy ${
+                searched ? "mt-2" : "mt-5"
+              }`}
+            >
+              Enter dates manually
+            </button>
+          )}
         </div>
       </div>
 
       {searched && (
         <main className="mx-auto mt-8 max-w-6xl px-4 sm:px-6" aria-live="polite">
           {state.phase === "loading" && <LoadingState number={state.display} />}
-          {state.phase === "error" && <ErrorState error={state.error} onRetry={() => void search(state.query)} />}
+          {state.phase === "error" && (
+            <ErrorState error={state.error} onRetry={() => void search(state.query)} onManual={() => openManual(state.query)} />
+          )}
+          {state.phase === "manual" && (
+            <ManualMode
+              prefill={state.query}
+              onBack={() => {
+                setState({ phase: "idle" });
+                setSearchKey((k) => k + 1);
+                window.history.replaceState(null, "", window.location.pathname);
+              }}
+            />
+          )}
           {state.phase === "success" && (
             <div key={state.data.retrievedAt + state.data.normalizedNumber} className="space-y-5 pit-fade-up">
               {state.data.dataSource === "mock" && <MockBanner />}

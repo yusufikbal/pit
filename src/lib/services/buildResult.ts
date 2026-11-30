@@ -67,7 +67,7 @@ const NON_KEY: Set<TimelineEventType> = new Set(["OPPOSITION_WITHDRAWN", "OTHER"
 /** Facts that occur once; different sources may carry different dates for them. */
 const SINGLETON: Set<TimelineEventType> = new Set(["PATENT_GRANTED", "NO_OPPOSITION_FILED", "OPPOSITION_DEADLINE"]);
 
-interface Candidate {
+export interface Candidate {
   type: TimelineEventType;
   date: ISODate;
   dateKind: string;

@@ -66,6 +66,15 @@ export interface ClassificationInput {
   epoStatusText: string | null;
   /** date-of-revocation recorded in the Register biblio, if any. */
   revocationDate?: ISODate | null;
+  /**
+   * "manual": data entered by the user. The entered decision outcomes are taken
+   * as given (the decision under appeal is known), and the exact appeal period
+   * end (appealPeriodEnd) replaces the conservative window. Results are never
+   * marked as EPO-verified by the caller.
+   */
+  mode?: "register" | "manual";
+  /** Exact end of the Art. 108 EPC period for the latest OD decision, if known. */
+  appealPeriodEnd?: ISODate | null;
 }
 
 const OUTCOME_TEXT: Record<OppositionOutcome, string> = {
@@ -295,7 +304,7 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
 
       // A dismissed/withdrawn appeal against a revocation leads to final revocation
       // only when the Register state corroborates it.
-      if (latestDecision.outcome === "revoked" && epoSaysRevoked(epoStatusText)) {
+      if (latestDecision.outcome === "revoked" && (epoSaysRevoked(epoStatusText) || input.mode === "manual")) {
         return make(
           "FINALLY_REVOKED",
           true,
@@ -303,7 +312,9 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
             ...reasoning,
             `All appeals${caseList ? ` (${caseList})` : ""} ${anyDismissed ? "dismissed" : "withdrawn"}.`,
             effect,
-            `Register status corroborates: "${epoStatusText}".`,
+            input.mode === "manual"
+              ? "Based on the entered decision outcome and appeal results."
+              : `Register status corroborates: "${epoStatusText}".`,
           ],
           epoStatusText,
           `Appeal ${anyDismissed ? "dismissed" : "withdrawn"}; revocation by the Opposition Division became final`,
@@ -338,7 +349,8 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
   }
 
   // ── No appeal against the latest OD decision ────────────────────────────
-  const windowEnd = latestDecision.date ? addMonths(latestDecision.date, APPEAL_WINDOW_MONTHS) : null;
+  const windowEnd =
+    input.appealPeriodEnd ?? (latestDecision.date ? addMonths(latestDecision.date, APPEAL_WINDOW_MONTHS) : null);
   const periodPossiblyOpen = windowEnd ? compareIso(today, windowEnd) <= 0 : false;
 
   switch (latestDecision.outcome) {
@@ -349,7 +361,9 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
           true,
           [
             ...reasoning,
-            "No appeal recorded yet. Art. 108 EPC: notice of appeal within 2 months of notification of the written decision. The exact notification date is not taken into account; the appeal period may still be open.",
+            input.appealPeriodEnd
+              ? `No appeal recorded yet. Art. 108 EPC: the period for filing the notice of appeal ends on ${input.appealPeriodEnd} (PIT calculation).`
+              : "No appeal recorded yet. Art. 108 EPC: notice of appeal within 2 months of notification of the written decision. The exact notification date is not taken into account; the appeal period may still be open.",
             "Art. 106(1) EPC: an appeal would have suspensive effect. The revocation is not yet final.",
           ],
           epoStatusText,
@@ -360,6 +374,17 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
           "FINALLY_REVOKED",
           true,
           [...reasoning, "No appeal recorded and the appeal period has expired.", `Register status: "${epoStatusText}".`],
+          epoStatusText,
+        );
+      }
+      if (input.mode === "manual") {
+        return make(
+          "FINALLY_REVOKED",
+          true,
+          [
+            ...reasoning,
+            `No appeal entered, and the appeal period (Art. 108 EPC) ended${input.appealPeriodEnd ? ` on ${input.appealPeriodEnd}` : ""}.`,
+          ],
           epoStatusText,
         );
       }

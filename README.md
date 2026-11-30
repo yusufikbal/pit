@@ -4,6 +4,8 @@
 
 Temel akış: **Search Patent → Explore Proceedings → Download Timeline**
 
+EPO verisine ulaşılamadığında (API anahtarı yok, patent bulunamadı, servis kapalı) **manuel mod** kullanılır: tarihler elle girilir, itiraz ve temyiz için kritik süreler EPC kurallarına göre otomatik hesaplanır.
+
 > PIT genel bir patent arama motoru değildir. Yalnızca EPO itiraz ve temyiz süreçlerini kapsar; ulusal geçerlilik, ulusal mahkemeler ve UPC kapsam dışıdır.
 
 ---
@@ -14,12 +16,13 @@ Temel akış: **Search Patent → Explore Proceedings → Download Timeline**
 2. [EPO OPS API erişim bilgileri](#epo-ops-api-erişim-bilgileri)
 3. [Environment variables](#environment-variables)
 4. [Veri kaynakları ve kapsam](#veri-kaynakları-ve-kapsam)
-5. [Veri kapsamı sınırlamaları](#veri-kapsamı-sınırlamaları)
-6. [Hukuki doğruluk kuralları](#hukuki-doğruluk-kuralları)
-7. [Mimari](#mimari)
-8. [Test](#test)
-9. [Deployment](#deployment)
-10. [Doğrulama durumu](#doğrulama-durumu)
+5. [Manuel mod](#manuel-mod)
+6. [Veri kapsamı sınırlamaları](#veri-kapsamı-sınırlamaları)
+7. [Hukuki doğruluk kuralları](#hukuki-doğruluk-kuralları)
+8. [Mimari](#mimari)
+9. [Test](#test)
+10. [Deployment](#deployment)
+11. [Doğrulama durumu](#doğrulama-durumu)
 
 ---
 
@@ -115,6 +118,41 @@ GET https://ops.epo.org/3.2/rest-services/register/publication/epodoc/{EPnnnnnnn
 
 ---
 
+## Manuel mod
+
+EPO API'si olmadan çalışır; hiçbir dış servise istek gönderilmez. Erişim yolları:
+
+- Ana sayfada arama çubuğunun altındaki **Enter dates manually** bağlantısı,
+- Arama başarısız olduğunda hata kartındaki **Enter dates manually** butonu (aranan numara forma aktarılır),
+- Doğrudan link: `/?mode=manual`.
+
+Girilen veriler yalnızca o tarayıcıda (`localStorage`) saklanır. Sonuçlar her yerde "manual entry — not verified against the European Patent Register" olarak etiketlenir; durum sınıflandırması asla "verified" sayılmaz. Timeline, durum sınıflandırması ve PNG export, API modundakilerle aynı bileşenleri kullanır.
+
+**Girilebilen bilgiler:** mention of grant (zorunlu), opponent'lar ve itiraz tarihleri, Opposition Division turları (celp, Rule 116(1) tarihi, duruşma, karar türü, yazılı kararın tarihi, isteğe bağlı gerçek tebliğ tarihi, Rule 82(2) bildirimi), birden fazla temyiz (T numarası, temyiz eden, başvuru, gerekçe, gerekçenin karşı tarafa tebliği, Board celbi ve duruşması, sonuç), EPO'nun belirlediği diğer süreler (ör. Rule 79(1)). Remittal sonrası ikinci bir OD turu eklenebilir.
+
+**Hesaplanan süreler** (`src/lib/manual/deadlines.ts`):
+
+| Süre | Hukuki dayanak | Başlangıç | Süre |
+|---|---|---|---|
+| İtiraz süresi | Art. 99(1) EPC | Tescilin yayımı (mention of grant) | 9 ay |
+| Yazılı beyanlar için son tarih | Rule 116(1) EPC | Celpte belirlenir (girilir, hesaplanmaz) | — |
+| Temyiz başvurusu + temyiz ücreti | Art. 108 c.1–2 EPC | OD kararının tebliği | 2 ay |
+| Temyiz gerekçesi | Art. 108 c.3 EPC | OD kararının tebliği | 4 ay |
+| Gerekçeye cevap | Art. 12(1)(c) RPBA 2020 | Gerekçenin tebliği | 4 ay |
+| Yeniden inceleme talebi | Art. 112a(4) EPC | Board kararının tebliği | 2 ay |
+| Basım ücreti ve çeviriler | Rule 82(2) EPC | Rule 82(2) bildiriminin tebliği | 3 ay |
+| EPO'nun belirlediği diğer süreler | Rule 132 EPC | Bildirimin tebliği | girilen ay |
+
+- **Tebliğ:** Üzerinde 01.11.2023 ve sonrası tarih bulunan belgeler, üzerindeki tarihte tebliğ edilmiş sayılır (Rule 126(2)/127(2) EPC). Daha önceki tarihli belgelerde eski 10 gün kuralı uygulanır. Gerçek tebliğ tarihi girilirse o kullanılır.
+- **Ay hesabı:** Rule 131(4) EPC; karşılık gelen gün yoksa ayın son günü.
+- **Rule 134(1) EPC:** Cumartesi/pazar'a denk gelen süre sonu ilk iş gününe kayar. **EPO kapalı günleri (resmî tatiller) dahil değildir**; Official Journal'dan kontrol edilmelidir.
+- **Durum takibi:** Her süre için ilgili işlem girildiyse "Met" ya da "After time limit", girilmediyse kalan gün, 14 gün ve altı için "Due soon", süre geçtiyse "Expired" gösterilir. İtiraz süresinden sonra girilen itirazlar için uyarı verilir.
+- **Sınıflandırma:** Manuel modda girilen karar sonuçları esas alınır ve 4 aylık muhafazakâr pencere yerine hesaplanan kesin Art. 108 süresi kullanılır. Örneğin OD hükümsüzlük kararı + süresinde temyiz girilmemesi = "Patent Finally Revoked (based on entered data)".
+
+PIT'in hesapları hukuki danışmanlık değildir. Her süre, resmî EPO bildirimiyle karşılaştırılmalıdır.
+
+---
+
 ## Veri kapsamı sınırlamaları
 
 - **Opposition Division karar tarihi ve sonucu** `biblio` içinde yapılandırılmış olarak yer almaz. PIT bu bilgiyi `procedural-steps` ve `events` kayıtlarından, faz özniteliğine (`procedure-step-phase="opposition"`) ve resmî açıklama metnine bakarak muhafazakâr biçimde çıkarır. Bulamazsa "Not available" gösterir ve bir veri uyarısı ekler; sonucu tahmin etmez. EP2771468 gerçek verisinde bu bilgi yoktur. PIT burada durumu yalnızca temyiz sonucu, `date-of-revocation` ve Register durumu birlikte doğruladığı için "Finally Revoked" olarak sınıflandırır.
@@ -180,6 +218,11 @@ src/
    │  ├─ layout.ts                 deterministik yatay yerleşim (çakışmasız, metin kesilmez)
    │  ├─ renderSvg.ts              tek SVG çizim kaynağı (ekran ve export ortak kullanır)
    │  └─ exportPng.ts              bağımsız rapor SVG'si → canvas → PNG (gömülü Inter fontu)
+   ├─ manual/                      manuel mod (API gerektirmez)
+   │  ├─ model.ts                  form veri modeli
+   │  ├─ epoTime.ts                tebliğ (Rule 126/127), ay hesabı (Rule 131), hafta sonu (Rule 134)
+   │  ├─ deadlines.ts              kritik sürelerin hesaplanması
+   │  └─ buildManualResult.ts      girilen veriler → PatentResult (timeline, durum, süreler)
    └─ mock/scenarios.ts            etiketli, kurgusal geliştirme verisi
 ```
 
@@ -202,7 +245,7 @@ src/
 ## Test
 
 ```bash
-npm test            # vitest, 80 test
+npm test            # vitest, 102 test
 npm run typecheck
 npm run lint
 ```
@@ -211,6 +254,7 @@ npm run lint
 - **Parser:** gerçek OPS yanıtları ile (EP2771468 itiraz, temyiz ve hükümsüzlük içerir; EP4303979 itiraz edilmemiş; EP4306318 tescil edilmemiş; events ve procedural-steps).
 - **Uçtan uca senaryolar:** 7 mock senaryo, planlanan duruşmanın "held" gösterilmemesi, celbin dispatch tarihiyle gösterilmesi, renk kuralları, kronolojik sıra.
 - **API hataları:** credentials eksik, OAuth (Basic auth, token cache, `invalid_access_token` sonrası yenileme), reddedilen credentials, ağ hatası, fair-use 403 ve `X-Rejection-Reason`, yerel blokaj, route 400 ve 404, production'da mock verinin reddedilmesi.
+- **Manuel mod:** tebliğ kuralları (10 gün kuralı / 01.11.2023 sonrası), hafta sonu uzaması, ay sonu, tüm süre türleri, Met/Late/Expired/Due soon durumları, geç itiraz uyarısı, girilen verilerden durum sınıflandırması (itiraz süresi açık, temyiz süresi açık, temyiz bekliyor, kesin hükümsüzlük, red, remittal ve sonraki tur), geçersiz tarihlerin tahmin edilmemesi, PNG'de manuel etiket.
 - **Timeline ve PNG:** yerleşimde çakışma olmaması ve metinlerin kesilmemesi, export içeriği (tüm olay tarihleri dahil, UI elemanı yok), olay sayısına göre dinamik boyut, şeffaf arka plan, XML kaçışlama, dosya adı, büyük görsellerde ölçek düşürme.
 
 ---

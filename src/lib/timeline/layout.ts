@@ -157,7 +157,7 @@ export function computeLayout(events: TimelineEvent[]): TimelineLayout {
       dateText:
         formatDate(p.event.date) +
         (p.event.scheduled
-          ? p.event.type === "OPPOSITION_DEADLINE"
+          ? p.event.type === "OPPOSITION_DEADLINE" || p.event.provenance === "pit-derived"
             ? " · upcoming"
             : " · scheduled"
           : p.event.provenance === "pit-derived"
