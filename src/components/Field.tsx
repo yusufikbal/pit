@@ -12,10 +12,10 @@ export function Field({ label, value, hint, className = "" }: FieldProps) {
   const empty = value === null || value === undefined || value === "" || value === NOT_AVAILABLE;
   return (
     <div className={`min-w-0 ${className}`}>
-      <dt className="text-[11.5px] font-medium tracking-wide text-slate-500">{label}</dt>
-      <dd className={`mt-1 text-[14px] leading-snug break-words ${empty ? "text-slate-400" : "text-slate-900"}`}>
+      <dt className="text-[11.5px] font-medium tracking-wide text-stone-500">{label}</dt>
+      <dd className={`mt-1 text-[14px] leading-snug break-words ${empty ? "text-stone-400" : "text-stone-900"}`}>
         {empty ? NOT_AVAILABLE : value}
-        {hint && !empty && <span className="ml-1.5 text-[11.5px] text-slate-400">{hint}</span>}
+        {hint && !empty && <span className="ml-1.5 text-[11.5px] text-stone-400">{hint}</span>}
       </dd>
     </div>
   );

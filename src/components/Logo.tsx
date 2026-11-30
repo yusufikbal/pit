@@ -20,7 +20,7 @@ export function Logo({ height = 48, showTagline = false, className = "" }: LogoP
         dangerouslySetInnerHTML={{ __html: logoMarkup() }}
       />
       {showTagline && (
-        <span className="mt-3 text-[13px] font-medium tracking-[0.06em] text-slate-500">
+        <span className="mt-3 text-[13px] font-medium tracking-[0.06em] text-stone-500">
           Patent İtiraz Takip
         </span>
       )}

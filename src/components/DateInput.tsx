@@ -21,13 +21,13 @@ export function DateInput({ label, value, onChange, hint, required }: DateInputP
 
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-[12px] font-medium text-slate-600">
+      <label htmlFor={id} className="block text-[12px] font-medium text-stone-600">
         {label}
         {required && <span className="text-amber-text" aria-hidden> *</span>}
       </label>
       <div
-        className={`relative mt-1 flex h-9 items-center rounded-md border bg-white transition-colors focus-within:border-brand-blue ${
-          invalid ? "border-[#D97777]" : "border-line hover:border-slate-300"
+        className={`relative mt-1 flex h-9 items-center rounded-md border bg-white transition-colors focus-within:border-orange ${
+          invalid ? "border-[#D97777]" : "border-line hover:border-stone-300"
         }`}
       >
         <input
@@ -47,7 +47,7 @@ export function DateInput({ label, value, onChange, hint, required }: DateInputP
           }}
           aria-invalid={invalid}
           aria-describedby={invalid || hint ? `${id}-hint` : undefined}
-          className="h-full w-full min-w-0 rounded-md bg-transparent px-2.5 text-[13.5px] text-slate-900 outline-none placeholder:text-slate-300 tabular"
+          className="h-full w-full min-w-0 rounded-md bg-transparent px-2.5 text-[13.5px] text-stone-900 outline-none placeholder:text-stone-300 tabular"
         />
         <button
           type="button"
@@ -63,7 +63,7 @@ export function DateInput({ label, value, onChange, hint, required }: DateInputP
               el.click();
             }
           }}
-          className="mr-1 flex size-7 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-surface hover:text-navy"
+          className="mr-1 flex size-7 shrink-0 items-center justify-center rounded text-stone-400 hover:bg-surface hover:text-navy"
         >
           <CalendarDays className="size-4" aria-hidden />
         </button>
@@ -83,7 +83,7 @@ export function DateInput({ label, value, onChange, hint, required }: DateInputP
         />
       </div>
       {(invalid || hint) && (
-        <p id={`${id}-hint`} className={`mt-1 text-[11.5px] ${invalid ? "text-[#A12F2F]" : "text-slate-400"}`}>
+        <p id={`${id}-hint`} className={`mt-1 text-[11.5px] ${invalid ? "text-[#A12F2F]" : "text-stone-400"}`}>
           {invalid ? "Use DD.MM.YYYY" : hint}
         </p>
       )}
@@ -107,7 +107,7 @@ export function TextInput({
   const id = useId();
   return (
     <div className={`min-w-0 ${className}`}>
-      <label htmlFor={id} className="block text-[12px] font-medium text-slate-600">
+      <label htmlFor={id} className="block text-[12px] font-medium text-stone-600">
         {label}
       </label>
       <input
@@ -116,7 +116,7 @@ export function TextInput({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2.5 text-[13.5px] text-slate-900 outline-none transition-colors placeholder:text-slate-300 hover:border-slate-300 focus:border-brand-blue"
+        className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2.5 text-[13.5px] text-stone-900 outline-none transition-colors placeholder:text-stone-300 hover:border-stone-300 focus:border-orange"
       />
     </div>
   );
@@ -136,14 +136,14 @@ export function SelectInput<T extends string>({
   const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-[12px] font-medium text-slate-600">
+      <label htmlFor={id} className="block text-[12px] font-medium text-stone-600">
         {label}
       </label>
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-[13.5px] text-slate-900 outline-none hover:border-slate-300 focus:border-brand-blue"
+        className="mt-1 h-9 w-full rounded-md border border-line bg-white px-2 text-[13.5px] text-stone-900 outline-none hover:border-stone-300 focus:border-orange"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -157,8 +157,8 @@ export function SelectInput<T extends string>({
 
 export function CheckInput({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="mt-6 inline-flex cursor-pointer items-center gap-2 text-[13px] text-slate-700">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[#102238]" />
+    <label className="mt-6 inline-flex cursor-pointer items-center gap-2 text-[13px] text-stone-700">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[#F07F22]" />
       {label}
     </label>
   );

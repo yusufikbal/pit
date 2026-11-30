@@ -60,12 +60,12 @@ export function ErrorState({
   const offerManual = onManual && error.code !== "INVALID_PATENT_NUMBER";
   const offerDemo = onDemo && ["CREDENTIALS_MISSING", "AUTHENTICATION_ERROR", "EPO_API_UNAVAILABLE"].includes(error.code);
   return (
-    <div role="alert" className="mx-auto mt-6 max-w-2xl border-l-[3px] border-slate-400 py-1 pl-5 pit-fade-up">
+    <div role="alert" className="mx-auto mt-6 max-w-2xl border-l-[3px] border-stone-400 py-1 pl-5 pit-fade-up">
       <h2 className="font-serif text-[22px] font-semibold text-navy">{copy.title}</h2>
-      {error.code !== "CREDENTIALS_MISSING" && <p className="mt-2 text-[15px] text-slate-700">{error.message}</p>}
-      <p className="mt-1 text-[14px] text-slate-500">{copy.hint}</p>
+      {error.code !== "CREDENTIALS_MISSING" && <p className="mt-2 text-[15px] text-stone-700">{error.message}</p>}
+      <p className="mt-1 text-[14px] text-stone-500">{copy.hint}</p>
       {error.retryAfterSeconds ? (
-        <p className="mt-1 text-[14px] text-slate-500">You can try again in about {error.retryAfterSeconds} seconds.</p>
+        <p className="mt-1 text-[14px] text-stone-500">You can try again in about {error.retryAfterSeconds} seconds.</p>
       ) : null}
       {(offerManual || offerDemo || (retryable && onRetry)) && (
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -73,7 +73,7 @@ export function ErrorState({
             <button
               type="button"
               onClick={onManual}
-              className="rounded-md bg-navy px-4 py-2 text-[13.5px] font-medium text-white hover:bg-[#1a3352]"
+              className="rounded-sm bg-orange px-5 py-2.5 text-[13.5px] font-semibold text-white hover:bg-orange-strong"
             >
               Enter dates manually
             </button>
@@ -83,7 +83,7 @@ export function ErrorState({
         </div>
       )}
       {offerManual && (
-        <p className="mt-4 text-[13px] text-slate-500">
+        <p className="mt-4 text-[13px] text-stone-500">
           With manual entry you type in the procedural dates and PIT calculates the opposition and appeal time limits.
         </p>
       )}

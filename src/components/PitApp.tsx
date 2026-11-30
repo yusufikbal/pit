@@ -20,6 +20,7 @@ import { OppositionPanel } from "./OppositionPanel";
 import { PatentOverview } from "./PatentOverview";
 import { PatentSearch } from "./PatentSearch";
 import { ResultDeadlines } from "./ResultDeadlines";
+import { SectionNav, type NavItem } from "./SectionNav";
 import { TextButton } from "./Section";
 
 type State =
@@ -30,6 +31,14 @@ type State =
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number };
 
 const MODE_KEY = "pit.mode.v1";
+
+const RESULT_SECTIONS: NavItem[] = [
+  { id: "overview", label: "Overview", number: "01" },
+  { id: "timeline", label: "Timeline", number: "02" },
+  { id: "deadlines", label: "Time limits", number: "03" },
+  { id: "opposition", label: "Opposition", number: "04" },
+  { id: "appeal", label: "Appeal", number: "05" },
+];
 
 export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
@@ -163,7 +172,7 @@ export function PitApp() {
   };
 
   return (
-    <div className={`flex min-h-screen flex-col ${mode === "demo" ? "border-t-[3px] border-[#C58A36]" : ""}`}>
+    <div className={`flex min-h-screen flex-col `}>
       {!searched ? (
         <div className="flex flex-1 flex-col items-center px-4" style={{ paddingTop: "max(48px, calc(38vh - 150px))" }}>
           <Logo height={58} showTagline />
@@ -188,66 +197,84 @@ export function PitApp() {
         </div>
       ) : (
         <>
-          <header className="pit-fade-down border-b border-slate-200 bg-white">
+          <header className="pit-fade-down sticky top-0 z-30 border-b border-line bg-white">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
               <button
                 type="button"
                 onClick={goHome}
                 aria-label="PIT home"
-                className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-navy"
+                className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
               >
                 <Logo height={28} />
-                <span className="hidden text-[12.5px] text-slate-500 md:inline">Patent İtiraz Takip</span>
+                <span className="hidden border-l border-line pl-3 text-[12.5px] text-stone-500 md:inline">Patent İtiraz Takip</span>
               </button>
               <div className="order-3 w-full md:order-none md:w-auto md:max-w-[380px] md:flex-1">
                 <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
               </div>
               <div className="ml-auto flex items-center gap-5">
                 <ModeSwitch mode={mode} onChange={changeMode} showNote={false} />
-                {state.phase !== "manual" && (
-                  <TextButton onClick={() => openManual(state.query)}>Manual entry</TextButton>
-                )}
+                {state.phase !== "manual" && <TextButton onClick={() => openManual(state.query)}>Manual entry</TextButton>}
               </div>
             </div>
+            {state.phase === "success" && (
+              <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                <SectionNav items={RESULT_SECTIONS} />
+              </div>
+            )}
           </header>
 
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 sm:px-6" aria-live="polite">
-            {state.phase === "loading" && <LoadingState number={state.display} demo={state.mode === "demo"} />}
+          <main className="flex-1" aria-live="polite">
+            {state.phase === "loading" && (
+              <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                <LoadingState number={state.display} demo={state.mode === "demo"} />
+              </div>
+            )}
             {state.phase === "error" && (
-              <ErrorState
-                error={state.error}
-                onRetry={() => void search(state.query, state.mode)}
-                onManual={() => openManual(state.query)}
-                onDemo={
-                  state.mode === "live"
-                    ? () => {
-                        setMode("demo");
-                        setState({ phase: "idle" });
-                        setSearchKey((k) => k + 1);
-                        setUrl({ q: null, demo: "1" });
-                      }
-                    : undefined
-                }
-              />
+              <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+                <ErrorState
+                  error={state.error}
+                  onRetry={() => void search(state.query, state.mode)}
+                  onManual={() => openManual(state.query)}
+                  onDemo={
+                    state.mode === "live"
+                      ? () => {
+                          setMode("demo");
+                          setState({ phase: "idle" });
+                          setSearchKey((k) => k + 1);
+                          setUrl({ q: null, demo: "1" });
+                        }
+                      : undefined
+                  }
+                />
+              </div>
             )}
             {state.phase === "manual" && (
-              <ManualMode
-                key={state.nonce}
-                prefill={state.query}
-                initialCase={state.initialCase}
-                caseKey={state.caseKey}
-                onBack={goHome}
-                onOpenEntry={openEntry}
-              />
+              <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
+                <ManualMode
+                  key={state.nonce}
+                  prefill={state.query}
+                  initialCase={state.initialCase}
+                  caseKey={state.caseKey}
+                  onBack={goHome}
+                  onOpenEntry={openEntry}
+                />
+              </div>
             )}
             {state.phase === "success" && (
-              <div key={state.data.retrievedAt + state.data.normalizedNumber} className="space-y-10 pit-fade-up">
-                {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
-                <PatentOverview result={state.data} />
-                <DataQualityNotice result={state.data} />
-                <HorizontalTimeline result={state.data} />
+              <div key={state.data.retrievedAt + state.data.normalizedNumber} className="pit-fade-up">
+                <section id="overview" aria-label="Overview" className="scroll-mt-[210px] md:scroll-mt-[124px] bg-white pt-10 pb-14 sm:pb-16">
+                  <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6">
+                    {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
+                    <p className="font-mono text-[12.5px] tracking-[0.06em] text-orange-text">§ 01 · Overview</p>
+                    <PatentOverview result={state.data} />
+                    <DataQualityNotice result={state.data} />
+                  </div>
+                </section>
+                <HorizontalTimeline result={state.data} number="02" tone="sand" />
                 <ResultDeadlines
                   result={state.data}
+                  number="03"
+                  tone="white"
                   onEdit={() => {
                     const c = resultToManualCase(state.data);
                     const key = historyKey("manual", c.publicationNumber);
@@ -255,9 +282,11 @@ export function PitApp() {
                     openManual("", c, key);
                   }}
                 />
-                <OppositionPanel result={state.data} />
-                <AppealPanel result={state.data} />
-                <ResultFooter result={state.data} />
+                <OppositionPanel result={state.data} number="04" tone="sand" />
+                <AppealPanel result={state.data} number="05" tone="white" />
+                <div className="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
+                  <ResultFooter result={state.data} />
+                </div>
               </div>
             )}
           </main>

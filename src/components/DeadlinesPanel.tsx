@@ -2,12 +2,12 @@ import { formatDate } from "@/lib/dates";
 import type { Deadline, DeadlineState } from "@/lib/types";
 
 const STATE: Record<DeadlineState, { label: (d: Deadline) => string; color: string }> = {
-  upcoming: { label: (d) => `${d.daysRemaining} days remaining`, color: "#2F5F9E" },
+  upcoming: { label: (d) => `${d.daysRemaining} days remaining`, color: "#1C1C1C" },
   "due-soon": {
     label: (d) => (d.daysRemaining === 0 ? "Due today" : `Due in ${d.daysRemaining} day${d.daysRemaining === 1 ? "" : "s"}`),
-    color: "#8A5A16",
+    color: "#B8540B",
   },
-  ended: { label: (d) => (d.period ? "Expired, no act recorded" : "Expired"), color: "#64748B" },
+  ended: { label: (d) => (d.period ? "Expired, no act recorded" : "Expired"), color: "#8A8580" },
   met: { label: (d) => `Complied with on ${formatDate(d.metBy?.date)}`, color: "#256B42" },
   late: { label: (d) => `Act on ${formatDate(d.metBy?.date)}, after the time limit`, color: "#A12F2F" },
 };
@@ -26,14 +26,14 @@ export function DeadlinesPanel({
 }) {
   if (deadlines.length === 0) {
     return (
-      <p className="text-[14px] text-slate-500">
+      <p className="text-[14px] text-stone-500">
         Enter the date of the mention of grant and the procedural dates to calculate the time limits.
       </p>
     );
   }
   return (
     <div>
-      <ol className="divide-y divide-slate-200 border-y border-slate-200">
+      <ol className="divide-y divide-line border-y border-line">
         {deadlines.map((d) => {
           const s = STATE[d.state];
           const urgent = d.state === "due-soon" || d.state === "late";
@@ -43,14 +43,14 @@ export function DeadlinesPanel({
                 {formatDate(d.dueDate)}
               </span>
               <div className="min-w-0">
-                <p className="text-[15px] text-slate-900">{d.label}</p>
-                <p className="mt-0.5 text-[12.5px] text-slate-500">
-                  {d.legalBasis}
+                <p className="text-[15px] text-stone-900">{d.label}</p>
+                <p className="mt-1 text-[12.5px] text-stone-500">
+                  <span className="font-mono text-[12px] text-ink/80">{d.legalBasis}</span>
                   {d.period ? `, ${d.period} from ${d.trigger.label.toLowerCase()} (${formatDate(d.trigger.date)})` : `, ${d.trigger.label.toLowerCase()}`}
                   {d.extended ? `. Extended from ${formatDate(d.rawDate)} (weekend, Rule 134(1) EPC)` : ""}
                 </p>
-                {!compact && d.startBasis && <p className="mt-0.5 text-[12px] text-slate-400">{d.startBasis}</p>}
-                {!compact && d.note && <p className="mt-0.5 text-[12px] text-slate-400">{d.note}</p>}
+                {!compact && d.startBasis && <p className="mt-0.5 text-[12px] text-stone-400">{d.startBasis}</p>}
+                {!compact && d.note && <p className="mt-0.5 text-[12px] text-stone-400">{d.note}</p>}
               </div>
               <span className={`text-[13px] font-medium ${narrow ? "" : "sm:text-right"}`} style={{ color: s.color }}>
                 {s.label(d)}
@@ -60,7 +60,7 @@ export function DeadlinesPanel({
         })}
       </ol>
       {!hideFootnote && !narrow && (
-        <p className="mt-4 text-[12.5px] leading-relaxed text-slate-500">
+        <p className="mt-4 text-[12.5px] leading-relaxed text-stone-500">
           Calculated by PIT from the dates entered. Weekends are taken into account (Rule 134(1) EPC); EPO closing days are
           not. Please check each time limit against the official communication.
         </p>

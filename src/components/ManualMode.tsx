@@ -55,15 +55,15 @@ const ROLES: { value: AppellantRole; label: string }[] = [
 
 function Group({ title, children, onRemove }: { title: string; children: React.ReactNode; onRemove?: () => void }) {
   return (
-    <div className="border-l-2 border-slate-200 pl-4">
+    <div className="border-l-2 border-stone-200 pl-4">
       <div className="mb-3 flex items-baseline justify-between">
-        <p className="text-[13.5px] font-semibold text-slate-800">{title}</p>
+        <p className="text-[13.5px] font-semibold text-stone-800">{title}</p>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
             aria-label={`Remove ${title}`}
-            className="text-[12.5px] text-slate-400 hover:text-[#A12F2F]"
+            className="text-[12.5px] text-stone-400 hover:text-[#A12F2F]"
           >
             Remove
           </button>
@@ -79,7 +79,7 @@ function AddButton({ onClick, children }: { onClick: () => void; children: React
     <button
       type="button"
       onClick={onClick}
-      className="text-[13.5px] font-medium text-brand-blue underline decoration-slate-300 underline-offset-4 hover:text-navy"
+      className="text-[13.5px] font-medium text-brand-blue underline decoration-stone-300 underline-offset-4 hover:text-navy"
     >
       + {children}
     </button>
@@ -163,7 +163,7 @@ export function ManualMode({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h1 className="font-serif text-[28px] leading-tight font-semibold text-navy">Manual entry</h1>
-          <p className="mt-2 text-[14.5px] text-slate-600">
+          <p className="mt-2 text-[14.5px] text-stone-600">
             Enter the dates from the Register or from the EPO communications. PIT calculates the opposition and appeal
             time limits as you type. Nothing is retrieved from the EPO, and cases are stored in this browser only.
           </p>
@@ -221,7 +221,7 @@ export function ManualMode({
             </div>
 
             <div className="mt-6 space-y-3">
-              <p className="text-[12.5px] font-semibold text-slate-700">Opposition Division proceedings</p>
+              <p className="text-[12.5px] font-semibold text-stone-700">Opposition Division proceedings</p>
               {c.odRounds.map((r, i) => (
                 <Group
                   key={r.id}
@@ -318,7 +318,7 @@ export function ManualMode({
           </Section>
 
           <Section id="manual-limits" title="Other time limits (optional)">
-            <p className="mb-3 text-[12.5px] text-slate-500">
+            <p className="mb-3 text-[12.5px] text-stone-500">
               E.g. the proprietor&apos;s reply to the notices of opposition (Rule 79(1) EPC, usually 4 months) or a
               communication under Rule 81(2) EPC. The period is set in the communication.
             </p>
@@ -343,11 +343,11 @@ export function ManualMode({
 
         {/* ── Live results ── */}
         <aside className="space-y-5 lg:sticky lg:top-4">
-          <section className="border-t border-slate-300 pt-6" aria-label="Procedural status">
+          <section className="border-t border-stone-300 pt-6" aria-label="Procedural status">
             {hasGrant ? (
               <LegalStatus status={result.status} large />
             ) : (
-              <p className="text-[14px] text-slate-500">Enter the date of the mention of grant to start.</p>
+              <p className="text-[14px] text-stone-500">Enter the date of the mention of grant to start.</p>
             )}
           </section>
           <section aria-labelledby="deadlines-title">

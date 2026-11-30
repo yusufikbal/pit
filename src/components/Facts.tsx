@@ -21,17 +21,17 @@ export function Facts({ items, columns = 3, missingNote }: { items: Fact[]; colu
         <dl className={`grid grid-cols-1 gap-x-10 gap-y-5 ${cols}`}>
           {present.map((f) => (
             <div key={f.label} className={`min-w-0 ${f.wide ? "sm:col-span-2" : ""}`}>
-              <dt className="text-[12.5px] text-slate-500">{f.label}</dt>
-              <dd className="mt-1 text-[15.5px] leading-snug break-words text-slate-900">
+              <dt className="text-[12.5px] text-stone-500">{f.label}</dt>
+              <dd className="mt-1 text-[15.5px] leading-snug break-words text-stone-900">
                 {f.value}
-                {f.hint && <span className="ml-2 text-[12.5px] text-slate-400">{f.hint}</span>}
+                {f.hint && <span className="ml-2 text-[12.5px] text-stone-400">{f.hint}</span>}
               </dd>
             </div>
           ))}
         </dl>
       )}
       {missing.length > 0 && (
-        <p className={`text-[13px] text-slate-500 ${present.length ? "mt-5" : ""}`}>
+        <p className={`text-[13px] text-stone-500 ${present.length ? "mt-5" : ""}`}>
           Not recorded: {missing.map((f) => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(", ")}.{missingNote ? ` ${missingNote}` : ""}
         </p>
       )}

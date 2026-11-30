@@ -27,7 +27,7 @@ export function PatentOverview({ result }: { result: PatentResult }) {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 id="overview-title" className="text-[30px] leading-tight font-semibold tracking-tight text-navy tabular">
+            <h1 id="overview-title" className="text-[38px] leading-tight font-semibold tracking-tight text-ink tabular">
               {spacedNumber(p.publicationNumber)}
             </h1>
             {p.registerUrl && (
@@ -37,25 +37,25 @@ export function PatentOverview({ result }: { result: PatentResult }) {
             )}
           </div>
           <p
-            className={`mt-3 font-serif leading-snug ${p.title ? "text-slate-800" : "text-slate-400"} ${
+            className={`mt-3 font-serif leading-snug ${p.title ? "text-stone-800" : "text-stone-400"} ${
               p.title && p.title === p.title.toUpperCase() ? "text-[17px] tracking-[0.01em]" : "text-[20px]"
             }`}
           >
             {p.title ?? "Title not available"}
           </p>
-          {secondary.length > 0 && <p className="mt-3 text-[13px] text-slate-500 tabular">{secondary.join(" · ")}</p>}
+          {secondary.length > 0 && <p className="mt-3 text-[13px] text-stone-500 tabular">{secondary.join(" · ")}</p>}
         </div>
         <div className="lg:pt-1">
           <LegalStatus status={result.status} large />
         </div>
       </div>
-      <dl className="mt-7 grid grid-cols-1 gap-x-10 gap-y-4 border-t border-slate-200 pt-5 sm:grid-cols-3">
+      <dl className="mt-9 grid grid-cols-1 gap-x-10 gap-y-5 border-t border-line pt-6 sm:grid-cols-3">
         {facts.map(([label, value, hint]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-[12.5px] text-slate-500">{label}</dt>
-            <dd className={`mt-1 text-[17px] leading-snug font-medium tabular ${value ? "text-navy" : "text-slate-400"}`}>
+            <dt className="text-[12.5px] text-stone-500">{label}</dt>
+            <dd className={`mt-1 text-[19px] leading-snug font-medium tabular ${value ? "text-ink" : "text-stone-400"}`}>
               {value ?? "Not available"}
-              {value && hint && <span className="ml-2 text-[12px] font-normal text-slate-400">{hint}</span>}
+              {value && hint && <span className="ml-2 text-[12px] font-normal text-stone-400">{hint}</span>}
             </dd>
           </div>
         ))}

@@ -2,7 +2,7 @@ import { formatDate } from "@/lib/dates";
 import type { Hearing, OppositionDecision, PatentResult } from "@/lib/types";
 import { Facts } from "./Facts";
 import { OpponentTable } from "./OpponentTable";
-import { EmptyNote, Section } from "./Section";
+import { EmptyNote, Section, type SectionTone } from "./Section";
 import { SourceLink } from "./SourceLink";
 
 const OUTCOME_LABEL: Record<OppositionDecision["outcome"], string> = {
@@ -17,7 +17,7 @@ export function hearingText(h: Hearing) {
   return `${formatDate(h.date)} (${state})`;
 }
 
-export function OppositionPanel({ result }: { result: PatentResult }) {
+export function OppositionPanel({ result, number, tone }: { result: PatentResult; number?: string; tone?: SectionTone }) {
   const opp = result.oppositions;
   const p = result.patent;
 
@@ -74,6 +74,8 @@ export function OppositionPanel({ result }: { result: PatentResult }) {
   return (
     <Section
       id="opposition"
+      number={number}
+      tone={tone}
       title="Opposition"
       actions={<SourceLink href={p.documentListUrl}>EPO documents</SourceLink>}
     >

@@ -2,7 +2,7 @@ import { formatDate } from "@/lib/dates";
 import type { Appeal, PatentResult } from "@/lib/types";
 import { Facts } from "./Facts";
 import { hearingText } from "./OppositionPanel";
-import { EmptyNote, Section } from "./Section";
+import { EmptyNote, Section, type SectionTone } from "./Section";
 import { SourceLink } from "./SourceLink";
 
 const OUTCOME: Record<string, string> = {
@@ -17,10 +17,10 @@ const OUTCOME: Record<string, string> = {
 };
 
 const STATUS: Record<Appeal["status"], { label: string; color: string }> = {
-  pending: { label: "Pending", color: "#2F5F9E" },
-  decided: { label: "Decided", color: "#334155" },
-  withdrawn: { label: "Withdrawn", color: "#475569" },
-  unknown: { label: "Status could not be verified", color: "#64748B" },
+  pending: { label: "Pending", color: "#B8540B" },
+  decided: { label: "Decided", color: "#44403C" },
+  withdrawn: { label: "Withdrawn", color: "#57534E" },
+  unknown: { label: "Status could not be verified", color: "#78716C" },
 };
 
 function names(list: { name: string }[]) {
@@ -33,12 +33,12 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
   const decision =
     appeal.status === "withdrawn" ? OUTCOME.withdrawn : appeal.decision ? OUTCOME[appeal.decision.outcome] : null;
   return (
-    <article className="border-t border-slate-200 first:border-t-0">
+    <article className="border-t border-stone-200 first:border-t-0">
       <header className="flex flex-wrap items-baseline justify-between gap-3 pt-4 pb-3 first:pt-0">
         <div className="flex flex-wrap items-baseline gap-x-3">
-          <h3 className="text-[18px] font-semibold text-navy tabular">{appeal.caseNumber ?? "Appeal"}</h3>
-          {appeal.board && <span className="text-[12.5px] text-slate-500">Board {appeal.board}</span>}
-          {many && <span className="text-[12.5px] text-slate-500">{appeal.filings.length} appeals</span>}
+          <h3 className="font-mono text-[19px] font-medium text-ink">{appeal.caseNumber ?? "Appeal"}</h3>
+          {appeal.board && <span className="text-[12.5px] text-stone-500">Board {appeal.board}</span>}
+          {many && <span className="text-[12.5px] text-stone-500">{appeal.filings.length} appeals</span>}
         </div>
         <span className="text-[13px] font-semibold" style={{ color: s.color }}>
           {s.label}
@@ -74,7 +74,7 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
             <div className="mt-2 overflow-x-auto pit-scroll">
               <table className="w-full min-w-[440px] border-collapse text-left text-[13px] tabular">
                 <thead>
-                  <tr className="border-b border-line text-[12px] text-slate-500">
+                  <tr className="border-b border-line text-[12px] text-stone-500">
                     <th className="py-1.5 pr-4 font-medium">#</th>
                     <th className="py-1.5 pr-4 font-medium">Notice of appeal</th>
                     <th className="py-1.5 pr-4 font-medium">Fee paid</th>
@@ -86,15 +86,15 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
                     .sort((a, b) => (a.noticeDate ?? "").localeCompare(b.noticeDate ?? ""))
                     .map((f, i) => (
                       <tr key={i} className="border-b border-line/60 last:border-0">
-                        <td className="py-1.5 pr-4 text-slate-400">{i + 1}</td>
+                        <td className="py-1.5 pr-4 text-stone-400">{i + 1}</td>
                         <td className="py-1.5 pr-4">{formatDate(f.noticeDate)}</td>
-                        <td className={`py-1.5 pr-4 ${f.feeDate ? "" : "text-slate-300"}`}>{f.feeDate ? formatDate(f.feeDate) : "—"}</td>
-                        <td className={`py-1.5 ${f.groundsDate ? "" : "text-slate-300"}`}>{f.groundsDate ? formatDate(f.groundsDate) : "—"}</td>
+                        <td className={`py-1.5 pr-4 ${f.feeDate ? "" : "text-stone-300"}`}>{f.feeDate ? formatDate(f.feeDate) : "—"}</td>
+                        <td className={`py-1.5 ${f.groundsDate ? "" : "text-stone-300"}`}>{f.groundsDate ? formatDate(f.groundsDate) : "—"}</td>
                       </tr>
                     ))}
                 </tbody>
               </table>
-              <p className="mt-1.5 text-[11.5px] text-slate-400">The Register does not name the appellant of each appeal.</p>
+              <p className="mt-1.5 text-[11.5px] text-stone-400">The Register does not name the appellant of each appeal.</p>
             </div>
           </details>
         )}
@@ -110,7 +110,7 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
   );
 }
 
-export function AppealPanel({ result }: { result: PatentResult }) {
+export function AppealPanel({ result, number, tone }: { result: PatentResult; number?: string; tone?: SectionTone }) {
   let body: React.ReactNode;
   if (!result.appealDataAvailable) {
     body = (
@@ -127,13 +127,13 @@ export function AppealPanel({ result }: { result: PatentResult }) {
           <AppealCard key={`${a.rawCaseNumber}-${i}`} appeal={a} />
         ))}
         {result.petitions.map((p, i) => (
-          <article key={`${p.number}-${i}`} className="border-t border-slate-200">
+          <article key={`${p.number}-${i}`} className="border-t border-stone-200">
             <header className="flex flex-wrap items-baseline justify-between gap-3 pt-4 pb-3 first:pt-0">
               <div className="flex flex-wrap items-baseline gap-x-3">
-                <h3 className="text-[18px] font-semibold text-navy tabular">{p.number ?? "Petition for review"}</h3>
-                <span className="text-[12.5px] text-slate-500">Petition for review (Art. 112a EPC)</span>
+                <h3 className="font-mono text-[19px] font-medium text-ink">{p.number ?? "Petition for review"}</h3>
+                <span className="text-[12.5px] text-stone-500">Petition for review (Art. 112a EPC)</span>
               </div>
-              <span className="text-[13px] font-semibold" style={{ color: p.status === "pending" ? "#2F5F9E" : "#334155" }}>
+              <span className="text-[13px] font-semibold" style={{ color: p.status === "pending" ? "#B8540B" : "#3D3D3D" }}>
                 {p.status === "pending" ? "Pending" : "Decided"}
               </span>
             </header>
@@ -153,7 +153,7 @@ export function AppealPanel({ result }: { result: PatentResult }) {
     );
   }
   return (
-    <Section id="appeal" title="Appeal">
+    <Section id="appeal" title="Appeal" number={number} tone={tone}>
       {body}
     </Section>
   );

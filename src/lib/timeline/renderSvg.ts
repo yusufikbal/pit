@@ -35,7 +35,7 @@ export function renderTimelineSvgBody(layout: TimelineLayout, opts: RenderOption
     const first = items[0].x;
     const last = items[items.length - 1].x;
     out.push(
-      `<line x1="${first - 40}" y1="${axisY}" x2="${last + 40}" y2="${axisY}" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round"/>`,
+      `<line x1="${first - 40}" y1="${axisY}" x2="${last + 40}" y2="${axisY}" stroke="#E6E2DD" stroke-width="2" stroke-linecap="round"/>`,
     );
     for (let i = 1; i < items.length; i++) {
       const a = items[i - 1];
@@ -103,10 +103,10 @@ export function renderTimelineSvgBody(layout: TimelineLayout, opts: RenderOption
     };
     text(it.dateText, L.dateSize, 700, tone.text);
     y += L.blockGap / 2;
-    for (const line of it.titleLines) text(line, L.titleSize, 600, "#0F172A");
+    for (const line of it.titleLines) text(line, L.titleSize, 600, "#1C1C1C");
     if (it.partyLines.length) {
       y += L.blockGap / 2;
-      for (const line of it.partyLines) text(line, L.partySize, 400, "#475569");
+      for (const line of it.partyLines) text(line, L.partySize, 400, "#5E5A55");
     }
   }
 

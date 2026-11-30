@@ -95,15 +95,15 @@ export function buildExportSvg(
   const logoScale = logoH / LOGO_VIEWBOX.height;
   parts.push(`<g transform="translate(${M} ${y}) scale(${logoScale})">${logoMarkup()}</g>`);
   parts.push(
-    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 22}" font-size="12.5" fill="#64748B">Patent İtiraz Takip</text>`,
+    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 22}" font-size="12.5" fill="#78716C">Patent İtiraz Takip</text>`,
   );
   parts.push(
-    `<text x="${width - M}" y="${y + 22}" text-anchor="end" font-size="13" fill="#475569">Procedural timeline · ${escapeXml(
+    `<text x="${width - M}" y="${y + 22}" text-anchor="end" font-size="13" fill="#57534E">Procedural timeline · ${escapeXml(
       opts.mode === "key" ? "key events" : "all events",
     )}</text>`,
   );
   y += logoH + 22;
-  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#CBD5E1"/>`);
+  parts.push(`<rect x="${M}" y="${y - 1}" width="${contentW}" height="2" fill="${BRAND.orange}"/>`);
   y += 40;
 
   // Patent number (left) and status (right, with coloured rule)
@@ -117,12 +117,12 @@ export function buildExportSvg(
     result.dataSource === "manual" ? "Procedural status (from manual entry)" : result.dataSource === "demo" ? "Procedural status (demo data)" : "Procedural status";
   parts.push(
     `<rect x="${sx}" y="${y - 26}" width="3" height="${result.status.detail ? 62 : 44}" fill="${statusColor}"/>`,
-    `<text x="${sx + 16}" y="${y - 12}" font-size="12" fill="#64748B">${escapeXml(statusCaption)}</text>`,
+    `<text x="${sx + 16}" y="${y - 12}" font-size="12" fill="#78716C">${escapeXml(statusCaption)}</text>`,
     `<text x="${sx + 16}" y="${y + 10}" font-size="19" font-weight="600" fill="${statusColor}">${escapeXml(result.status.label)}</text>`,
   );
   if (result.status.detail) {
     for (const [k, line] of wrapText(result.status.detail, statusW - 20, 12.5).slice(0, 2).entries()) {
-      parts.push(`<text x="${sx + 16}" y="${y + 30 + k * 17}" font-size="12.5" fill="#475569">${escapeXml(line)}</text>`);
+      parts.push(`<text x="${sx + 16}" y="${y + 30 + k * 17}" font-size="12.5" fill="#57534E">${escapeXml(line)}</text>`);
     }
   }
 
@@ -131,7 +131,7 @@ export function buildExportSvg(
   y += 10;
   for (const line of titleLines) {
     y += 23;
-    parts.push(`<text x="${M}" y="${y}" font-family="${escapeXml(SERIF_FAMILY)}" font-size="16" fill="#1E293B">${escapeXml(line)}</text>`);
+    parts.push(`<text x="${M}" y="${y}" font-family="${escapeXml(SERIF_FAMILY)}" font-size="16" fill="#292524">${escapeXml(line)}</text>`);
   }
   const proprietor = result.patent.proprietors.map((p) => p.name).join("; ") || "Not available";
   const facts = [
@@ -145,22 +145,22 @@ export function buildExportSvg(
   y += 12;
   for (const line of wrapText(facts, leftW, 13, 400)) {
     y += 19;
-    parts.push(`<text x="${M}" y="${y}" font-size="13" fill="#475569">${escapeXml(line)}</text>`);
+    parts.push(`<text x="${M}" y="${y}" font-size="13" fill="#57534E">${escapeXml(line)}</text>`);
   }
   y = Math.max(y, M + logoH + 22 + 40 + 70) + 28;
 
   // Timeline
   const tlX = M + Math.max(0, (contentW - layout.width) / 2);
   parts.push(
-    `<rect x="${M}" y="${y}" width="${contentW}" height="${layout.height + 24}" rx="6" fill="${opts.background === "white" ? "#FBFCFD" : "none"}" stroke="#E2E8F0"/>`,
+    `<rect x="${M}" y="${y}" width="${contentW}" height="${layout.height + 24}" rx="6" fill="${opts.background === "white" ? "#FFFFFF" : "none"}" stroke="#E6E2DD"/>`,
   );
   parts.push(
     `<g transform="translate(${tlX} ${y + 12})">${renderTimelineSvgBody(layout, {
-      nodeBackground: opts.background === "white" ? "#FBFCFD" : BRAND.white,
+      nodeBackground: opts.background === "white" ? "#FFFFFF" : BRAND.white,
     })}</g>`,
   );
   if (events.length === 0) {
-    parts.push(`<text x="${width / 2}" y="${y + 40}" text-anchor="middle" font-size="13" fill="#64748B">No timeline events available.</text>`);
+    parts.push(`<text x="${width / 2}" y="${y + 40}" text-anchor="middle" font-size="13" fill="#78716C">No timeline events available.</text>`);
   }
   y += layout.height + 24 + 30;
 
@@ -171,8 +171,8 @@ export function buildExportSvg(
     [TONE.appeal.fill, "Appeal", "fill"],
     [TONE.positive.fill, "Final, favourable", "fill"],
     [TONE.negative.fill, "Final revocation", "fill"],
-    ["#64748B", "Scheduled", "hollow"],
-    ["#64748B", "Calculated by PIT", "ring"],
+    ["#78716C", "Scheduled", "hollow"],
+    ["#78716C", "Calculated by PIT", "ring"],
   ];
   let lx = M;
   for (const [color, label, kind] of legend) {
@@ -180,11 +180,11 @@ export function buildExportSvg(
     else if (kind === "hollow")
       parts.push(`<circle cx="${lx + 6}" cy="${y - 4}" r="5.5" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="3 2"/>`);
     else parts.push(`<circle cx="${lx + 6}" cy="${y - 4}" r="6" fill="${color}"/><circle cx="${lx + 6}" cy="${y - 4}" r="2.8" fill="#FFFFFF"/>`);
-    parts.push(`<text x="${lx + 18}" y="${y}" font-size="12" fill="#334155">${escapeXml(label)}</text>`);
+    parts.push(`<text x="${lx + 18}" y="${y}" font-size="12" fill="#44403C">${escapeXml(label)}</text>`);
     lx += 18 + label.length * 6.7 + 26;
   }
   y += 30;
-  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#E2E8F0"/>`);
+  parts.push(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="#E6E2DD"/>`);
   y += 22;
 
   // Footer: source + retrieval date
@@ -197,7 +197,7 @@ export function buildExportSvg(
   const footer2 =
     "Procedural status classification, calculated dates and colour coding are derived by PIT and are not official EPO statements. Opposition/appeal status only; national validity is not covered.";
   for (const line of [...wrapText(footer1, contentW, 11.5), ...wrapText(footer2, contentW, 11.5)]) {
-    parts.push(`<text x="${M}" y="${y}" font-size="11.5" fill="#64748B">${escapeXml(line)}</text>`);
+    parts.push(`<text x="${M}" y="${y}" font-size="11.5" fill="#78716C">${escapeXml(line)}</text>`);
     y += 17;
   }
   if (result.dataSource === "demo") {
@@ -207,7 +207,7 @@ export function buildExportSvg(
         ? `Demo data. ${result.demo.label}, transcribed from Register printouts; not retrieved live from the EPO.`
         : "Demo data. Fictional case for demonstration; not retrieved from the EPO.";
     for (const line of wrapText(demoLine, contentW, 13, 700)) {
-      parts.push(`<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#8A5A16">${escapeXml(line)}</text>`);
+      parts.push(`<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#B8540B">${escapeXml(line)}</text>`);
       y += 18;
     }
   }
@@ -231,7 +231,7 @@ function statusTone(code: string): string {
     return TONE.positive.text;
   }
   if (code.startsWith("APPEAL") || code === "REMITTED_TO_OPPOSITION_DIVISION") return TONE.appeal.text;
-  if (code === "UNKNOWN") return "#475569";
+  if (code === "UNKNOWN") return "#5E5A55";
   return TONE.opposition.text;
 }
 

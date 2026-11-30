@@ -7,7 +7,7 @@ import { computeLayout, LAYOUT } from "@/lib/timeline/layout";
 import { renderTimelineSvgBody } from "@/lib/timeline/renderSvg";
 import { TONE } from "@/lib/timeline/theme";
 import type { PatentResult } from "@/lib/types";
-import { Section } from "./Section";
+import { Section, type SectionTone } from "./Section";
 import { TimelineEventDetail } from "./TimelineEvent";
 import { TimelineExport } from "./TimelineExport";
 import { TimelineFilters, type TimelineMode } from "./TimelineFilters";
@@ -21,7 +21,7 @@ interface PopoverPos {
 
 const POPOVER_W = 300;
 
-export function HorizontalTimeline({ result }: { result: PatentResult }) {
+export function HorizontalTimeline({ result, number, tone }: { result: PatentResult; number?: string; tone?: SectionTone }) {
   const [mode, setMode] = useState<TimelineMode>("key");
   const [hover, setHover] = useState<PopoverPos | null>(null);
   const [pinned, setPinned] = useState<PopoverPos | null>(null);
@@ -104,6 +104,8 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
   return (
     <Section
       id="timeline"
+      number={number}
+      tone={tone}
       title="Procedural timeline"
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -113,7 +115,7 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
       }
     >
       {events.length === 0 ? (
-        <p className="py-10 text-center text-[14px] text-slate-500">
+        <p className="py-10 text-center text-[14px] text-stone-500">
           {result.timeline.length === 0
             ? "No timeline events could be derived from the available Register data."
             : "No key events. Switch to “All events” to see all records."}
@@ -122,7 +124,7 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
         <>
           <div
             ref={scrollRef}
-            className="pit-scroll overflow-x-auto overflow-y-hidden rounded-md border border-slate-200 bg-[#FBFCFD]"
+            className="pit-scroll overflow-x-auto overflow-y-hidden rounded-sm border border-line bg-white"
             tabIndex={0}
             aria-label="Timeline, scroll horizontally"
           >
@@ -180,7 +182,7 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
             </div>
           </div>
 
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-slate-500" aria-label="Legend">
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-stone-500" aria-label="Legend">
             {(
               [
                 ["grant", "Grant"],
@@ -196,16 +198,16 @@ export function HorizontalTimeline({ result }: { result: PatentResult }) {
               </li>
             ))}
             <li className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full border border-dashed border-slate-500" aria-hidden />
+              <span className="size-2 rounded-full border border-dashed border-stone-500" aria-hidden />
               Scheduled
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="flex size-2 items-center justify-center rounded-full bg-slate-500" aria-hidden>
+              <span className="flex size-2 items-center justify-center rounded-full bg-stone-500" aria-hidden>
                 <span className="size-[3px] rounded-full bg-white" />
               </span>
               Calculated
             </li>
-            <li className="ml-auto text-slate-400">Not to time scale</li>
+            <li className="ml-auto text-stone-400">Not to time scale</li>
           </ul>
         </>
       )}

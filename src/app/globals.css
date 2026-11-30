@@ -14,17 +14,34 @@
 @font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/source-serif-latin-ext-600.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/plex-mono-latin-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/plex-mono-latin-ext-400.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/plex-mono-latin-500.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/plex-mono-latin-ext-500.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --color-navy: #102238;
-  --color-brand-blue: #487dc2;
-  --color-brand-light: #6ca5e8;
-  --color-amber: #c58a36;
-  --color-amber-text: #8a5a16;
-  --color-appeal-text: #2f5f9e;
-  --color-surface: #f1f5f9;
-  --color-line: #e2e8f0;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Palette: orange and white, charcoal ink. Change the brand here only. */
+  --color-orange: #f07f22;        /* brand orange (fills, rules, accents) */
+  --color-orange-strong: #d9650c; /* hover / pressed */
+  --color-orange-text: #b8540b;   /* orange text on white (WCAG AA) */
+  --color-orange-50: #fff6ee;
+  --color-orange-100: #fde7d4;
+  --color-ink: #1c1c1c;           /* headings, primary text */
+  --color-sand: #f6f4f1;          /* alternate section background */
+
+  /* Legacy token names, mapped onto the new palette */
+  --color-navy: #1c1c1c;
+  --color-brand-blue: #b8540b;
+  --color-brand-light: #f9b27a;
+  --color-amber: #f07f22;
+  --color-amber-text: #b8540b;
+  --color-appeal-text: #2b2b2b;
+  --color-surface: #f6f4f1;
+  --color-line: #e6e2dd;
 }
 
 html {
@@ -34,7 +51,7 @@ html {
 
 body {
   background: #ffffff;
-  color: #0f172a;
+  color: #1c1c1c;
   font-family: var(--font-sans);
   font-feature-settings: "kern";
 }
