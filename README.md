@@ -255,6 +255,8 @@ src/
 | `EPO_API_UNAVAILABLE` | 503 | EPO API Unavailable |
 | `TIMEOUT` | 504 | EPO yanıt vermedi |
 
+**Sade timeline:** Birden fazla itiraz, temyiz başvurusu veya temyiz gerekçesi olduğunda timeline'da yalnızca ilk tarih tek düğüm olarak gösterilir (ör. "Oppositions Filed (15)", "Appeals Filed (12)"); tüm tarihler İtiraz ve Temyiz panellerindeki listelerde yer alır. Faz, ayrı bir etiket satırı yerine renkle gösterilir.
+
 **Bugün işareti:** Timeline'da bugünün tarihi, geçmiş ve gelecek olaylar arasında kendine ait bir yuvada lacivert "TODAY · DD.MM.YYYY" etiketi ve kesikli dikey çizgiyle gösterilir; etiketlerle çakışmaz. Geniş timeline'lar açılışta bugüne kaydırılır; PNG'de de yer alır.
 
 **PNG export:** Ekran görüntüsü alınmaz. Logo, patent numarası, başlık, sahip, durum, timeline'ın tamamı (kaydırma alanı dışında kalanlar dahil), renk açıklamaları, veri kaynağı ve veri çekme tarihi bağımsız bir SVG olarak oluşturulur. Inter fontu base64 olarak SVG'ye gömülür, ardından canvas'ta 1×, 2× (varsayılan) veya 4× çözünürlükte rasterize edilir. Beyaz ya da şeffaf arka plan seçilebilir. Dosya adı: `PIT_EP3689365B1_Timeline_YYYY-MM-DD.png`. Çok geniş timeline'larda çözünürlük, tarayıcının canvas sınırlarına göre otomatik düşürülür ve kullanıcıya bildirilir.
@@ -264,7 +266,7 @@ src/
 ## Test
 
 ```bash
-npm test            # vitest, 114 test
+npm test            # vitest, 115 test
 npm run typecheck
 npm run lint
 ```

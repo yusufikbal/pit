@@ -81,3 +81,17 @@ describe("EP2962690 demo (Register extract, 30.11.2026)", () => {
     expect(m.timeline.filter((e) => e.type === "NOTICE_OF_APPEAL" && e.key)).toHaveLength(1);
   });
 });
+
+describe("EP2962690 timeline is not crowded by repeated filings", () => {
+  it("one node each for oppositions, appeals and statements of grounds — in both views", () => {
+    const r = result();
+    for (const type of ["OPPOSITION_FILED", "NOTICE_OF_APPEAL", "STATEMENT_OF_GROUNDS"] as const) {
+      expect(r.timeline.filter((e) => e.type === type)).toHaveLength(1);
+    }
+    expect(r.timeline.find((e) => e.type === "OPPOSITION_FILED")).toMatchObject({ date: "2019-10-03", title: "Oppositions Filed (15)" });
+    expect(r.timeline.find((e) => e.type === "NOTICE_OF_APPEAL")).toMatchObject({ date: "2022-02-01", title: "Appeals Filed (12)" });
+    // …while the lists keep everything
+    expect(r.oppositions?.opponents).toHaveLength(15);
+    expect(r.appeals[0].filings).toHaveLength(12);
+  });
+});

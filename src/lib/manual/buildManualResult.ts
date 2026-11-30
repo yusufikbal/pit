@@ -104,13 +104,17 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     }));
   const byDate = new Map<ISODate, typeof opponents>();
   for (const o of opponents) if (o.dateOfOpposition) byDate.set(o.dateOfOpposition, [...(byDate.get(o.dateOfOpposition) ?? []), o]);
-  for (const [date, list] of byDate) {
+  // Timeline: first opposition only; all opponents remain in the lists.
+  const firstOpp = [...byDate.keys()].sort()[0];
+  if (firstOpp) {
+    const withDate = opponents.filter((o) => o.dateOfOpposition);
     push({
       type: "OPPOSITION_FILED",
-      date,
-      dateKind: "Date of filing of the notice of opposition",
-      title: list.length > 1 ? `Opposition Filed (${list.length} opponents)` : "Opposition Filed",
-      party: list.map((o) => o.name).join("; "),
+      date: firstOpp,
+      dateKind: "Date of filing of the first notice of opposition",
+      title: withDate.length > 1 ? `Oppositions Filed (${withDate.length})` : "Opposition Filed",
+      party: withDate.length > 1 ? `First: ${byDate.get(firstOpp)![0].name}` : withDate[0].name,
+      description: withDate.map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")} — ${o.name}`).join("\n"),
       phase: "opposition",
     });
   }
@@ -177,12 +181,12 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
     const respondents: Party[] = role === "proprietor" ? activeOpponents : role === "opponent" ? proprietors : [];
     const n = filings.length;
 
-    notices.forEach((date, i) => {
+    notices.slice(0, 1).forEach((date, i) => {
       push({
         type: "NOTICE_OF_APPEAL",
         date,
         dateKind: "Date of filing of the notice of appeal",
-        title: i === 0 && n > 1 ? `Notices of Appeal Filed (${n} appeals)` : "Notice of Appeal Filed",
+        title: i === 0 && n > 1 ? `Appeals Filed (${n})` : "Notice of Appeal Filed",
         party: i === 0 ? (n > 1 ? `${n} appeals` : role ? `Appellant: ${role === "proprietor" ? "Proprietor" : "Opponent"}` : null) : null,
         description: n > 1 && i === 0 ? `Notices filed: ${fmtList(notices)}` : null,
         phase: "appeal",
@@ -190,13 +194,13 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
         key: i === 0,
       });
     });
-    grounds.forEach((date, i) => {
+    grounds.slice(0, 1).forEach((date, i) => {
       push({
         type: "STATEMENT_OF_GROUNDS",
         date,
         dateKind: "Date of filing of the statement of grounds",
-        title: i === 0 && grounds.length > 1 ? `Statements of Grounds Filed (${grounds.length})` : "Statement of Grounds of Appeal Filed",
-        description: grounds.length > 1 && i === 0 ? `Statements filed: ${fmtList(grounds)}` : null,
+        title: "Statement of Grounds Filed",
+        description: grounds.length > 1 ? `First of ${grounds.length} statements: ${fmtList(grounds)}` : null,
         phase: "appeal",
         group: gid,
         key: i === 0,

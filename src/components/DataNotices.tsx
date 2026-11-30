@@ -28,19 +28,15 @@ export function DataQualityNotice({ result }: { result: PatentResult }) {
 }
 
 export function ResultFooter({ result }: { result: PatentResult }) {
+  const source =
+    result.dataSource === "manual"
+      ? "Manual entry — not verified against the European Patent Register"
+      : result.dataSource === "demo"
+        ? "Demo data — not retrieved from the EPO"
+        : `European Patent Register (EPO) via OPS · retrieved ${formatDateTime(result.retrievedAt)}`;
   return (
-    <footer className="space-y-1 border-t border-line pt-5 pb-10 text-[12px] text-slate-500">
-      <p>
-        {result.dataSource === "manual"
-          ? `Data source: manual entry — not verified against the European Patent Register · Calculated ${formatDateTime(result.retrievedAt)}`
-          : result.dataSource === "demo"
-            ? `Data source: demo data (${result.demo?.label ?? "not live"}) — not retrieved from the EPO · Displayed ${formatDateTime(result.retrievedAt)}`
-            : `Data source: European Patent Register (EPO), via EPO Open Patent Services · Retrieved ${formatDateTime(result.retrievedAt)}`}
-      </p>
-      <p>
-        Procedural status classifications, calculated dates and colour coding are derived by PIT and are not official EPO
-        statements. PIT covers EPO opposition and appeal proceedings only — not national validity, national courts or the UPC.
-      </p>
+    <footer className="border-t border-line pt-4 pb-10 text-[12px] text-slate-400">
+      Source: {source}. Status, calculated dates and colours are PIT classifications, not official EPO statements.
     </footer>
   );
 }

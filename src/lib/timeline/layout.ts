@@ -18,10 +18,10 @@ export const LAYOUT = {
   paddingY: 20,
   stem: 26,
   nodeRadius: 7,
-  dateSize: 12,
+  dateSize: 12.5,
   phaseSize: 9.5,
-  titleSize: 13.5,
-  partySize: 11.5,
+  titleSize: 14,
+  partySize: 12,
   lineGap: 1.32,
   blockGap: 4,
 } as const;
@@ -129,9 +129,8 @@ export function computeLayout(events: TimelineEvent[], opts: { today?: ISODate |
   const prelim = events.map((event, index) => {
     const titleLines = wrapText(event.title, textWidth, L.titleSize, 600);
     const partyLines = event.party ? wrapText(event.party, textWidth, L.partySize, 400) : [];
+    // Label: date (phase colour) · title · party. The phase is shown by colour, not by an extra line.
     const labelHeight =
-      lh(L.phaseSize) +
-      L.blockGap / 2 +
       lh(L.dateSize) +
       L.blockGap / 2 +
       titleLines.length * lh(L.titleSize) +

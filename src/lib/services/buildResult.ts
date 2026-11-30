@@ -127,13 +127,6 @@ function stepDescription(step: RawProceduralStep): string {
   );
 }
 
-function partyNames(parties: Party[], max = 3): string | null {
-  if (parties.length === 0) return null;
-  const names = parties.map((p) => p.name);
-  if (names.length <= max) return names.join("; ");
-  return `${names.slice(0, max).join("; ")} +${names.length - max} more`;
-}
-
 export interface BuildOptions {
   query: string;
   now?: Date;
@@ -281,15 +274,19 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     if (!o.dateOfOpposition) continue;
     byFilingDate.set(o.dateOfOpposition, [...(byFilingDate.get(o.dateOfOpposition) ?? []), o]);
   }
-  for (const [date, list] of byFilingDate) {
+  // Timeline: one node for the first opposition only; all opponents and dates stay in the Opposition panel.
+  const filingDates = [...byFilingDate.keys()].sort();
+  if (filingDates.length > 0) {
+    const first = filingDates[0];
+    const all = opponents.filter((o) => o.dateOfOpposition);
     candidates.push({
       type: "OPPOSITION_FILED",
-      date,
-      dateKind: "Date of filing of the notice of opposition",
-      title: list.length > 1 ? `Opposition Filed (${list.length} opponents)` : "Opposition Filed",
-      party: partyNames(list),
-      description: list
-        .map((o) => `Opponent ${o.sequence ?? "?"}: ${o.name}${o.representative ? ` (rep.: ${o.representative.name})` : ""}`)
+      date: first,
+      dateKind: "Date of filing of the first notice of opposition",
+      title: all.length > 1 ? `Oppositions Filed (${all.length})` : "Opposition Filed",
+      party: all.length > 1 ? `First: ${byFilingDate.get(first)![0].name}` : all[0].name,
+      description: all
+        .map((o) => `${o.dateOfOpposition!.split("-").reverse().join(".")} — ${o.name}`)
         .join("\n"),
       phase: "opposition",
       source: biblioSrc("opposition data (date-opposition-filed)"),
@@ -608,13 +605,14 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     const listDates = (ds: ISODate[]) => ds.map((x) => x.split("-").reverse().join(".")).join(", ");
 
     // Notices of appeal: one key event (first notice, with the count) + further dates in "All Events".
-    noticeDates.forEach((date, i) => {
+    // Timeline: only the first notice of appeal / statement of grounds; all dates stay in the Appeal panel.
+    noticeDates.slice(0, 1).forEach((date, i) => {
       candidates.push({
         type: "NOTICE_OF_APPEAL",
         date,
         dateKind: "Date of receipt of the notice of appeal",
-        title: i === 0 && n > 1 ? `Notices of Appeal Filed (${n} appeals)` : "Notice of Appeal Filed",
-        party: i === 0 ? (n > 1 ? `${n} appeals · ${noticeDates[0].split("-").reverse().join(".")}–${noticeDates.at(-1)!.split("-").reverse().join(".")}` : roleLabel ? `Appellant: ${roleLabel}` : null) : null,
+        title: i === 0 && n > 1 ? `Appeals Filed (${n})` : "Notice of Appeal Filed",
+        party: n > 1 ? a.caseNumber : roleLabel ? `Appellant: ${roleLabel}` : a.caseNumber,
         description: [a.caseNumber, a.board ? `Board ${a.board}` : null, n > 1 && i === 0 ? `Notices received: ${listDates(noticeDates)}` : null]
           .filter(Boolean)
           .join(" · "),
@@ -625,13 +623,13 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
         key: i === 0,
       });
     });
-    groundsDates.forEach((date, i) => {
+    groundsDates.slice(0, 1).forEach((date, i) => {
       candidates.push({
         type: "STATEMENT_OF_GROUNDS",
         date,
         dateKind: "Date of filing of the statement of grounds",
-        title: i === 0 && groundsDates.length > 1 ? `Statements of Grounds Filed (${groundsDates.length})` : "Statement of Grounds of Appeal Filed",
-        description: groundsDates.length > 1 && i === 0 ? `Statements received: ${listDates(groundsDates)}` : null,
+        title: "Statement of Grounds Filed",
+        description: groundsDates.length > 1 ? `First of ${groundsDates.length} statements: ${listDates(groundsDates)}` : null,
         phase: "appeal",
         source: a.sources[0],
         group,
@@ -836,11 +834,6 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
         sources: [biblioSrc("opposition data")],
       }
     : null;
-  if (opposition) {
-    warnings.push(
-      "Grounds for opposition are not provided as structured data by the OPS Register service; see the notices of opposition in the Register document list.",
-    );
-  }
   if (!raw.constituentsPresent.proceduralSteps) warnings.push("Procedural steps were not available; the timeline may be incomplete.");
   if (!raw.constituentsPresent.events) warnings.push("Register events were not available; the timeline may be incomplete.");
 

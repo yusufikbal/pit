@@ -101,9 +101,7 @@ export function renderTimelineSvgBody(layout: TimelineLayout, opts: RenderOption
         `<text x="${it.x}" y="${(y - size * 0.32).toFixed(2)}" text-anchor="middle" font-size="${size}" font-weight="${weight}" fill="${color}"${extra}>${escapeXml(content)}</text>`,
       );
     };
-    text(it.phaseLabel, L.phaseSize, 600, tone.text, ' letter-spacing="0.08em"');
-    y += L.blockGap / 2;
-    text(it.dateText, L.dateSize, 600, BRAND.navy);
+    text(it.dateText, L.dateSize, 700, tone.text);
     y += L.blockGap / 2;
     for (const line of it.titleLines) text(line, L.titleSize, 600, "#0F172A");
     if (it.partyLines.length) {

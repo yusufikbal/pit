@@ -13,7 +13,7 @@ export function Section({ id, eyebrow, title, actions, children, className = "" 
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div>
           <p className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">{eyebrow}</p>
-          <h2 id={id ? `${id}-title` : undefined} className="mt-0.5 text-[16px] font-semibold text-navy">
+          <h2 id={id ? `${id}-title` : undefined} className="mt-0.5 text-[18px] font-semibold text-navy">
             {title}
           </h2>
         </div>
