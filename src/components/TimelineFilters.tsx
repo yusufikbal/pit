@@ -16,7 +16,7 @@ export function TimelineFilters({
     { value: "all", label: "All events", count: counts.all },
   ];
   return (
-    <div role="radiogroup" aria-label="Timeline view" className="inline-flex overflow-hidden rounded-md border border-stone-300">
+    <div role="radiogroup" aria-label="Timeline view" className="inline-flex rounded-[6px] bg-white p-[3px] shadow-[inset_0_0_0_1px_#e5e5e5]">
       {opts.map((o) => (
         <button
           key={o.value}
@@ -24,12 +24,12 @@ export function TimelineFilters({
           role="radio"
           aria-checked={mode === o.value}
           onClick={() => onChange(o.value)}
-          className={`px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${
-            o.value === "all" ? "border-l border-stone-300 " : ""}${mode === o.value ? "bg-navy text-white" : "bg-white text-stone-600 hover:text-navy"
+          className={`rounded-[4px] px-3.5 py-1.5 text-[13px] font-medium transition-all focus-visible:outline-2 focus-visible:outline-orange ${
+            mode === o.value ? "bg-ink text-white" : "text-mute hover:text-ink"
           }`}
         >
           {o.label}
-          <span className={`ml-1.5 tabular text-[12px] ${mode === o.value ? "text-white/70" : "text-stone-400"}`}>{o.count}</span>
+          <span className={`ml-1.5 tabular ${mode === o.value ? "text-white/60" : "text-black/30"}`}>{o.count}</span>
         </button>
       ))}
     </div>

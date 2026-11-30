@@ -59,26 +59,30 @@ export function StatusBadge({ code, label }: { code: LegalStatusCode; label: str
 export function LegalStatus({ status, large = false }: { status: LegalStatusT; large?: boolean }) {
   const c = statusColor(status.code);
   return (
-    <div className={large ? "border-l-[3px] pl-4" : ""} style={large ? { borderColor: c.dot } : undefined}>
-      {large && <p className="text-[12.5px] text-stone-500">Procedural status</p>}
+    <div className={large ? "rounded-[6px] bg-sand px-6 py-5" : ""}>
+      {large && (
+        <p className="flex items-center gap-2 text-[13px] text-mute">
+          <span className="size-2 rounded-full" style={{ background: c.dot }} aria-hidden />
+          Procedural status
+        </p>
+      )}
       {large ? (
-        <p className="mt-1 text-[24px] leading-snug font-semibold" style={{ color: c.text }}>
+        <p className="mt-2 text-[24px] leading-tight font-medium tracking-[-0.01em]" style={{ color: c.text }}>
           {status.label}
         </p>
       ) : (
         <StatusBadge code={status.code} label={status.label} />
       )}
-      {status.detail && <p className={`mt-1 text-stone-600 ${large ? "text-[14px]" : "text-[13px]"}`}>{status.detail}</p>}
-      <details className="mt-2">
-        <summary className="cursor-pointer list-none text-[12.5px] text-stone-500 hover:text-navy">
-          <span className="underline decoration-stone-300 underline-offset-4">Basis of classification</span>
-          {!status.verified && <span className="ml-1.5 text-stone-400">(not fully verified)</span>}
+      {status.detail && <p className={`mt-2 text-mute ${large ? "text-[14px]" : "text-[13px]"}`}>{status.detail}</p>}
+      <details className="mt-3">
+        <summary className="cursor-pointer list-none text-[13px] font-medium text-ink/70 hover:text-ink">
+          Basis of classification{!status.verified && <span className="ml-1.5 font-normal text-mute">(not fully verified)</span>}
         </summary>
-        <ul className="mt-2 space-y-1.5 text-left text-[13px] leading-relaxed text-stone-600">
+        <ul className="mt-2 space-y-1.5 text-left text-[13px] leading-relaxed text-mute">
           {status.reasoning.map((r, i) => (
             <li key={i}>{r}</li>
           ))}
-          <li className="text-stone-500">
+          <li>
             Register status: {status.epoStatusText ? `“${status.epoStatusText}”` : "not available"}. This classification is
             made by PIT and is not an official EPO statement.
           </li>

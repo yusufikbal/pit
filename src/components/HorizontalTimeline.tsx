@@ -124,7 +124,7 @@ export function HorizontalTimeline({ result, number, tone }: { result: PatentRes
         <>
           <div
             ref={scrollRef}
-            className="pit-scroll overflow-x-auto overflow-y-hidden rounded-sm border border-line bg-white"
+            className="pit-scroll overflow-x-auto overflow-y-hidden rounded-[6px] bg-white"
             tabIndex={0}
             aria-label="Timeline, scroll horizontally"
           >
@@ -182,7 +182,7 @@ export function HorizontalTimeline({ result, number, tone }: { result: PatentRes
             </div>
           </div>
 
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-stone-500" aria-label="Legend">
+          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-[12.5px] text-mute" aria-label="Legend">
             {(
               [
                 ["grant", "Grant"],

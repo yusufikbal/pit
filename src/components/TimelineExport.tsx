@@ -67,12 +67,12 @@ export function TimelineExport({
 
   return (
     <div ref={ref} className="relative">
-      <div className="inline-flex rounded-md border border-stone-300 bg-white">
+      <div className="inline-flex overflow-hidden rounded-[4px] bg-orange text-white">
         <button
           type="button"
           onClick={run}
           disabled={busy || events.length === 0}
-          className="inline-flex items-center gap-2 rounded-l-md px-3 py-1.5 text-[13px] font-medium text-navy hover:bg-surface disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-brand-blue"
+          className="inline-flex h-9 items-center gap-2 px-4 text-[13.5px] font-medium hover:bg-orange-strong disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ink"
         >
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" strokeWidth={1.75} aria-hidden />}
           Download PNG
@@ -82,13 +82,13 @@ export function TimelineExport({
           aria-label="PNG export options"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className="border-l border-stone-300 px-2 text-stone-500 hover:bg-surface hover:text-navy focus-visible:outline-2 focus-visible:outline-brand-blue"
+          className="border-l border-white/30 px-2.5 hover:bg-orange-strong focus-visible:outline-2 focus-visible:outline-ink"
         >
           <ChevronDown className="size-4" aria-hidden />
         </button>
       </div>
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-64 rounded-md border border-line bg-white p-2 shadow-[0_8px_24px_rgba(16,34,56,0.08)]">
+        <div className="absolute right-0 z-30 mt-2 w-64 rounded-[6px] bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
           <fieldset>
             <legend className="px-2 pb-1 text-[11px] font-semibold tracking-[0.1em] text-stone-400 uppercase">Resolution</legend>
             {radio("scale", 1 as ExportScale, scale, setScale, "Standard Resolution", "1×")}

@@ -9,7 +9,7 @@ interface Health {
   demo: { enabled: boolean };
 }
 
-/** Live / Demo data source switch. */
+/** Live / Demo data source switch (segmented control). */
 export function ModeSwitch({ mode, onChange, showNote = true }: { mode: DataMode; onChange: (m: DataMode) => void; showNote?: boolean }) {
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
@@ -21,14 +21,14 @@ export function ModeSwitch({ mode, onChange, showNote = true }: { mode: DataMode
 
   const demoDisabled = health?.demo.enabled === false;
   const opts: { value: DataMode; label: string }[] = [
-    { value: "live", label: "Live data" },
-    { value: "demo", label: "Demo data" },
+    { value: "live", label: "Live" },
+    { value: "demo", label: "Demo" },
   ];
 
   return (
-    <div className="flex flex-col items-start gap-1.5">
-      <div role="radiogroup" aria-label="Data source" className="inline-flex overflow-hidden rounded-md border border-stone-300 text-[12.5px]">
-        {opts.map((o, i) => {
+    <div className="flex flex-col items-center gap-2">
+      <div role="radiogroup" aria-label="Data source" className="inline-flex rounded-[6px] bg-sand p-[3px] text-[13px]">
+        {opts.map((o) => {
           const active = mode === o.value;
           return (
             <button
@@ -38,9 +38,9 @@ export function ModeSwitch({ mode, onChange, showNote = true }: { mode: DataMode
               aria-checked={active}
               disabled={o.value === "demo" && demoDisabled}
               onClick={() => onChange(o.value)}
-              className={`px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy disabled:opacity-40 ${
-                i > 0 ? "border-l border-stone-300" : ""
-              } ${active ? "bg-ink text-white" : "bg-white text-stone-600 hover:text-ink"}`}
+              className={`min-w-[64px] rounded-[4px] px-3 py-1 font-medium transition-all focus-visible:outline-2 focus-visible:outline-orange disabled:opacity-40 ${
+                active ? "bg-white text-ink shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-mute hover:text-ink"
+              }`}
             >
               {o.label}
             </button>
@@ -48,7 +48,7 @@ export function ModeSwitch({ mode, onChange, showNote = true }: { mode: DataMode
         })}
       </div>
       {showNote && mode === "live" && health && !health.live.configured && (
-        <p className="text-[12px] text-stone-500">EPO API access is pending. Live searches are not available yet.</p>
+        <p className="text-[12.5px] text-mute">EPO API access is pending. Live searches are not available yet.</p>
       )}
     </div>
   );

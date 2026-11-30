@@ -20,15 +20,15 @@ export function SectionNav({ items }: { items: NavItem[] }) {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]) setActive(visible[0].target.id);
       },
-      { rootMargin: "-130px 0px -55% 0px", threshold: 0 },
+      { rootMargin: "-80px 0px -55% 0px", threshold: 0 },
     );
     els.forEach((e) => obs.observe(e));
     return () => obs.disconnect();
   }, [items]);
 
   return (
-    <nav aria-label="Sections" className="pit-scroll -mb-px overflow-x-auto">
-      <ol className="flex min-w-max gap-7">
+    <nav aria-label="Sections" className="pit-scroll overflow-x-auto">
+      <ol className="flex min-w-max items-center gap-1">
         {items.map((i) => {
           const on = active === i.id;
           return (
@@ -37,11 +37,10 @@ export function SectionNav({ items }: { items: NavItem[] }) {
                 href={`#${i.id}`}
                 aria-current={on ? "true" : undefined}
                 onClick={() => setActive(i.id)}
-                className={`flex items-baseline gap-2 border-b-2 py-3 text-[13.5px] font-medium transition-colors ${
-                  on ? "border-orange text-ink" : "border-transparent text-stone-500 hover:text-ink"
+                className={`block rounded-[4px] px-3 py-1.5 text-[14px] font-medium transition-colors ${
+                  on ? "bg-black/[0.06] text-ink" : "text-ink/80 hover:bg-black/[0.05] hover:text-ink"
                 }`}
               >
-                <span className={`font-mono text-[11px] ${on ? "text-orange-text" : "text-stone-400"}`}>{i.number}</span>
                 {i.label}
               </a>
             </li>

@@ -172,18 +172,26 @@ export function PitApp() {
   };
 
   return (
-    <div className={`flex min-h-screen flex-col `}>
+    <div className="flex min-h-screen flex-col bg-white">
       {!searched ? (
-        <div className="flex flex-1 flex-col items-center px-4" style={{ paddingTop: "max(48px, calc(38vh - 150px))" }}>
-          <Logo height={58} showTagline />
-          <div className="mt-10 w-full max-w-[620px]">
-            <PatentSearch key={searchKey} initialValue="" onSearch={(v) => void search(v, mode)} />
+        <div className="flex flex-1 flex-col items-center px-5">
+          <div className="flex w-full max-w-[640px] flex-col items-center" style={{ paddingTop: "max(56px, calc(34vh - 140px))" }}>
+            <Logo height={64} showTagline />
+            <div className="mt-12 w-full">
+              <PatentSearch key={searchKey} initialValue="" onSearch={(v) => void search(v, mode)} />
+            </div>
+            <div className="mt-6 flex flex-col items-center gap-5">
+              <ModeSwitch mode={mode} onChange={changeMode} />
+              <button
+                type="button"
+                onClick={() => openManual("")}
+                className="rounded-[4px] px-3 py-1.5 text-[14px] font-medium text-mute transition-colors hover:bg-black/[0.05] hover:text-ink"
+              >
+                Enter dates manually
+              </button>
+            </div>
           </div>
-          <div className="mt-4 flex w-full max-w-[620px] flex-wrap items-start justify-between gap-3">
-            <ModeSwitch mode={mode} onChange={changeMode} />
-            <TextButton onClick={() => openManual("")}>Enter dates manually</TextButton>
-          </div>
-          <div className="mt-12 flex w-full max-w-[620px] flex-col gap-10 pb-16">
+          <div className="mt-16 flex w-full max-w-[720px] flex-col gap-12 pb-20">
             {mode === "demo" && (
               <DemoCatalog
                 onPick={(n) => {
@@ -197,40 +205,44 @@ export function PitApp() {
         </div>
       ) : (
         <>
-          <header className="pit-fade-down sticky top-0 z-30 border-b border-line bg-white">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+          <header className="pit-fade-down sticky top-0 z-30 bg-white/95 backdrop-blur-sm">
+            <div className="mx-auto flex h-auto max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 sm:px-8 md:h-14 md:flex-nowrap md:py-0">
               <button
                 type="button"
                 onClick={goHome}
                 aria-label="PIT home"
-                className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
+                className="shrink-0 rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
               >
-                <Logo height={28} />
-                <span className="hidden border-l border-line pl-3 text-[12.5px] text-stone-500 md:inline">Patent İtiraz Takip</span>
+                <Logo height={24} />
               </button>
-              <div className="order-3 w-full md:order-none md:w-auto md:max-w-[380px] md:flex-1">
-                <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
+              <div className="order-3 w-full md:order-none md:flex md:flex-1 md:justify-center">
+                {state.phase === "success" ? (
+                  <SectionNav items={RESULT_SECTIONS} />
+                ) : (
+                  <p className="hidden text-[14px] font-medium text-ink/80 md:block">Patent İtiraz Takip</p>
+                )}
               </div>
-              <div className="ml-auto flex items-center gap-5">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <div className="hidden w-[220px] lg:block">
+                  <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
+                </div>
                 <ModeSwitch mode={mode} onChange={changeMode} showNote={false} />
-                {state.phase !== "manual" && <TextButton onClick={() => openManual(state.query)}>Manual entry</TextButton>}
+                {state.phase !== "manual" && <TextButton onClick={() => openManual(state.query)}>Manual</TextButton>}
               </div>
             </div>
-            {state.phase === "success" && (
-              <div className="mx-auto max-w-6xl px-4 sm:px-6">
-                <SectionNav items={RESULT_SECTIONS} />
-              </div>
-            )}
+            <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
+              <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
+            </div>
           </header>
 
           <main className="flex-1" aria-live="polite">
             {state.phase === "loading" && (
-              <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="mx-auto max-w-6xl px-5 sm:px-8">
                 <LoadingState number={state.display} demo={state.mode === "demo"} />
               </div>
             )}
             {state.phase === "error" && (
-              <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+              <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
                 <ErrorState
                   error={state.error}
                   onRetry={() => void search(state.query, state.mode)}
@@ -249,7 +261,7 @@ export function PitApp() {
               </div>
             )}
             {state.phase === "manual" && (
-              <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
+              <div className="mx-auto max-w-6xl px-5 pt-12 sm:px-8">
                 <ManualMode
                   key={state.nonce}
                   prefill={state.query}
@@ -262,10 +274,9 @@ export function PitApp() {
             )}
             {state.phase === "success" && (
               <div key={state.data.retrievedAt + state.data.normalizedNumber} className="pit-fade-up">
-                <section id="overview" aria-label="Overview" className="scroll-mt-[210px] md:scroll-mt-[124px] bg-white pt-10 pb-14 sm:pb-16">
-                  <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6">
-                    {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
-                    <p className="font-mono text-[12.5px] tracking-[0.06em] text-orange-text">§ 01 · Overview</p>
+                {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
+                <section id="overview" aria-label="Overview" className="scroll-mt-[150px] bg-white pt-14 pb-16 sm:pb-20 md:scroll-mt-[72px]">
+                  <div className="mx-auto max-w-6xl space-y-10 px-5 sm:px-8">
                     <PatentOverview result={state.data} />
                     <DataQualityNotice result={state.data} />
                   </div>
@@ -284,7 +295,7 @@ export function PitApp() {
                 />
                 <OppositionPanel result={state.data} number="04" tone="sand" />
                 <AppealPanel result={state.data} number="05" tone="white" />
-                <div className="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
+                <div className="mx-auto max-w-6xl px-5 pb-6 sm:px-8">
                   <ResultFooter result={state.data} />
                 </div>
               </div>

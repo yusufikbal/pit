@@ -54,15 +54,15 @@ export function HistoryList({
 
   return (
     <section aria-label={title} className="w-full">
-      <div className="mb-2 flex items-baseline justify-between border-b border-stone-300 pb-2">
-        <h2 className="font-serif text-[17px] font-semibold text-navy">{title}</h2>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-[13px] font-medium tracking-[0.02em] text-mute">{title}</h2>
         {items.length > limit && (
           <button type="button" onClick={() => setExpanded((x) => !x)} className="text-[12.5px] text-stone-500 hover:text-navy">
             {expanded ? "Show fewer" : `Show all ${items.length}`}
           </button>
         )}
       </div>
-      <ul className="divide-y divide-stone-200">
+      <ul className="divide-y divide-line border-y border-line">
         {shown.map((e) => {
           const s = SOURCE[e.source];
           const c = e.statusCode ? statusColor(e.statusCode) : null;
@@ -73,7 +73,7 @@ export function HistoryList({
                 onClick={() => onOpen(e)}
                 className="flex min-w-0 flex-1 items-baseline gap-4 py-2.5 text-left hover:bg-[#FAF9F7] focus-visible:outline-2 focus-visible:outline-navy"
               >
-                <span className="w-[118px] shrink-0 text-[14px] font-semibold text-navy tabular">{e.number}</span>
+                <span className="w-[118px] shrink-0 text-[14.5px] font-medium text-ink tabular">{e.number}</span>
                 <span className="hidden min-w-0 flex-1 truncate text-[13px] text-stone-600 sm:block">{e.title ?? ""}</span>
                 {e.statusLabel && c && (
                   <span className="hidden shrink-0 text-[12.5px] md:inline" style={{ color: c.text }}>

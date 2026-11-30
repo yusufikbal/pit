@@ -24,20 +24,17 @@ export function Section({ id, title, number, tone = "white", actions, children, 
     <section
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
-      className={`scroll-mt-[210px] md:scroll-mt-[124px] ${band ? `${tone === "sand" ? "bg-sand" : "bg-white"} py-14 sm:py-16` : "border-t border-line pt-8"} ${className}`}
+      className={`scroll-mt-[150px] md:scroll-mt-[72px] ${band ? `${tone === "sand" ? "bg-sand" : "bg-white"} py-16 sm:py-20` : "pt-10"} ${className}`}
     >
-      <div className={band ? "mx-auto max-w-6xl px-4 sm:px-6" : ""}>
-        <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-3 ${band ? "mb-9" : "mb-6"}`}>
-          <div>
-            {number && <p className="font-mono text-[12.5px] tracking-[0.06em] text-orange-text">§ {number}</p>}
-            <h2
-              id={id ? `${id}-title` : undefined}
-              className={`font-semibold tracking-tight text-ink ${band ? "mt-1.5 text-[30px] leading-tight" : "text-[22px]"}`}
-            >
-              {title}
-            </h2>
-          </div>
-          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+      <div className={band ? "mx-auto max-w-6xl px-5 sm:px-8" : ""}>
+        <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${band ? "mb-10" : "mb-6"}`}>
+          <h2
+            id={id ? `${id}-title` : undefined}
+            className={`font-medium tracking-[-0.01em] text-ink ${band ? "text-[32px] leading-tight" : "text-[22px]"}`}
+          >
+            {title}
+          </h2>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
         {children}
       </div>
@@ -47,20 +44,47 @@ export function Section({ id, title, number, tone = "white", actions, children, 
 
 export function EmptyNote({ title, children, tone = "neutral" }: { title: string; children?: React.ReactNode; tone?: "neutral" | "warn" }) {
   return (
-    <div className={`border-l-2 py-1 pl-4 ${tone === "warn" ? "border-orange" : "border-line"}`}>
-      <p className="text-[15px] font-medium text-stone-800">{title}</p>
-      {children && <p className="mt-0.5 text-[14px] text-stone-600">{children}</p>}
+    <div className={`rounded-[4px] px-5 py-4 ${tone === "warn" ? "bg-orange-50" : "bg-sand"}`}>
+      <p className="text-[15px] font-medium text-ink">{title}</p>
+      {children && <p className="mt-1 text-[14px] text-mute">{children}</p>}
     </div>
   );
 }
 
-/** Plain text button used for secondary actions. */
+/** Quiet text button with a soft hover background. */
 export function TextButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="text-[13.5px] font-medium text-ink underline decoration-orange decoration-2 underline-offset-[5px] hover:text-orange-text"
+      className="rounded-[4px] px-3 py-1.5 text-[14px] font-medium text-ink transition-colors hover:bg-black/[0.05] focus-visible:outline-2 focus-visible:outline-orange"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Solid button: primary (brand orange) or secondary (light grey). */
+export function Button({
+  onClick,
+  children,
+  variant = "primary",
+  type = "button",
+  className = "",
+}: {
+  onClick?: () => void;
+  children: React.ReactNode;
+  variant?: "primary" | "secondary";
+  type?: "button" | "submit";
+  className?: string;
+}) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      className={`inline-flex h-10 min-w-[160px] items-center justify-center rounded-[4px] px-6 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange ${
+        variant === "primary" ? "bg-orange text-white hover:bg-orange-strong" : "bg-sand text-ink hover:bg-[#e8e8e8]"
+      } ${className}`}
     >
       {children}
     </button>

@@ -4,63 +4,59 @@ import { LegalStatus } from "./LegalStatus";
 import { SourceLink } from "./SourceLink";
 
 function spacedNumber(n: string) {
-  // EP2962690B1 → EP 2962690 B1 (as commonly written in reports)
   const m = /^EP(\d{7})([AB]\d)?$/.exec(n);
   return m ? `EP ${m[1]}${m[2] ? ` ${m[2]}` : ""}` : n;
+}
+
+/** Large value above a small label, as in a specification sheet. */
+function Spec({ value, label, hint }: { value: string | null; label: string; hint?: string }) {
+  return (
+    <div className="min-w-0">
+      <p className={`text-[26px] leading-tight font-medium tracking-[-0.01em] tabular ${value ? "text-ink" : "text-black/25"}`}>
+        {value ?? "Not available"}
+      </p>
+      <p className="mt-1.5 text-[13px] text-mute">
+        {label}
+        {hint && value ? <span className="text-black/35"> · {hint}</span> : null}
+      </p>
+    </div>
+  );
 }
 
 export function PatentOverview({ result }: { result: PatentResult }) {
   const p = result.patent;
   const secondary = [
     p.applicationNumber && `Application ${p.applicationNumber}`,
-    p.filingDate && `filed ${formatDate(p.filingDate)}`,
-    p.priorityDate && `priority ${formatDate(p.priorityDate)}`,
+    p.filingDate && `Filed ${formatDate(p.filingDate)}`,
+    p.priorityDate && `Priority ${formatDate(p.priorityDate)}`,
   ].filter(Boolean);
-  const facts: [string, string | null, string?][] = [
-    ["Proprietor", p.proprietors.length ? p.proprietors.map((x) => x.name).join("; ") : null],
-    ["Grant", p.grantDate ? formatDate(p.grantDate) : null, "mention of grant"],
-    ["Opposition deadline", p.oppositionDeadline ? formatDate(p.oppositionDeadline) : null, "calculated"],
-  ];
 
   return (
-    <section aria-labelledby="overview-title" className="pb-2">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <section aria-labelledby="overview-title">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 id="overview-title" className="text-[38px] leading-tight font-semibold tracking-tight text-ink tabular">
-              {spacedNumber(p.publicationNumber)}
-            </h1>
+          <h1 id="overview-title" className="text-[44px] leading-[1.05] font-medium tracking-[-0.02em] text-ink tabular">
+            {spacedNumber(p.publicationNumber)}
+          </h1>
+          <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-mute">{p.title ?? "Title not available"}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-mute tabular">
+            {secondary.map((x) => (
+              <span key={x as string}>{x}</span>
+            ))}
             {p.registerUrl && (
-              <SourceLink href={p.registerUrl} className="text-[13px]">
+              <SourceLink href={p.registerUrl} className="font-medium">
                 European Patent Register
               </SourceLink>
             )}
           </div>
-          <p
-            className={`mt-3 font-serif leading-snug ${p.title ? "text-stone-800" : "text-stone-400"} ${
-              p.title && p.title === p.title.toUpperCase() ? "text-[17px] tracking-[0.01em]" : "text-[20px]"
-            }`}
-          >
-            {p.title ?? "Title not available"}
-          </p>
-          {secondary.length > 0 && <p className="mt-3 text-[13px] text-stone-500 tabular">{secondary.join(" · ")}</p>}
         </div>
-        <div className="lg:pt-1">
-          <LegalStatus status={result.status} large />
-        </div>
+        <LegalStatus status={result.status} large />
       </div>
-      <dl className="mt-9 grid grid-cols-1 gap-x-10 gap-y-5 border-t border-line pt-6 sm:grid-cols-3">
-        {facts.map(([label, value, hint]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-[12.5px] text-stone-500">{label}</dt>
-            <dd className={`mt-1 text-[19px] leading-snug font-medium tabular ${value ? "text-ink" : "text-stone-400"}`}>
-              {value ?? "Not available"}
-              {value && hint && <span className="ml-2 text-[12px] font-normal text-stone-400">{hint}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-14 grid grid-cols-1 gap-x-12 gap-y-8 sm:grid-cols-3">
+        <Spec value={p.proprietors.length ? p.proprietors.map((x) => x.name).join("; ") : null} label="Proprietor" />
+        <Spec value={p.grantDate ? formatDate(p.grantDate) : null} label="Grant" hint="mention of grant" />
+        <Spec value={p.oppositionDeadline ? formatDate(p.oppositionDeadline) : null} label="Opposition deadline" hint="calculated" />
+      </div>
     </section>
   );
 }
-

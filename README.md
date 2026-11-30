@@ -255,7 +255,7 @@ src/
 | `EPO_API_UNAVAILABLE` | 503 | EPO API Unavailable |
 | `TIMEOUT` | 504 | EPO yanıt vermedi |
 
-**Tasarım ve renkler:** Turuncu-beyaz palet ve kömür siyahı metin. Renkler `src/app/globals.css` (`@theme`) ve `src/lib/timeline/theme.ts` (timeline ve PNG) dosyalarında tek yerden tanımlıdır; kurum renginin tam hex kodu bu iki yerde değiştirilir. Arayüz IBM Plex Sans, patent başlıkları Source Serif 4, hukuki atıflar (dava numaraları, EPC maddeleri) IBM Plex Mono ile yazılır. Sonuç sayfasında bölümler numaralıdır (§ 01–05), dönüşümlü beyaz / kum bantlarla ayrılır ve üstteki sabit menüden gezilebilir.
+**Tasarım ve renkler:** Sade, keskin, modern bir dil: tek yazı tipi (Hanken Grotesk, Türkçe karakter destekli), kenarlıksız yüzeyler, büyük değer / küçük etiket düzeni, dolu turuncu birincil butonlar. Palet turuncu-beyaz, metin koyu antrasit; renkler `src/app/globals.css` (`@theme`) ve `src/lib/timeline/theme.ts` (timeline ve PNG) dosyalarında tek yerden tanımlıdır. Sonuç sayfası, üst menüden gezilebilen beş bölümden oluşur (Overview, Timeline, Time limits, Opposition, Appeal) ve bölümler dönüşümlü beyaz / açık gri bantlarla ayrılır.
 
 **Key Events / All Events:** Birden fazla itiraz, temyiz başvurusu veya temyiz gerekçesi olduğunda **Key Events** görünümünde yalnızca ilk tarih tek özet düğüm olarak gösterilir (ör. "Oppositions Filed (15)", "Appeals Filed (12)"). **All Events** görünümünde özet düğüm yerine her itiraz, her temyiz başvurusu ve her temyiz gerekçesi ayrı düğüm olarak yer alır. Tüm tarihler ayrıca İtiraz ve Temyiz panellerindeki listelerdedir. Faz, ayrı bir etiket satırı yerine renkle gösterilir.
 
