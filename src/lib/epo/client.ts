@@ -2,6 +2,7 @@ import "server-only";
 import { getAccessToken, invalidateToken } from "./auth";
 import { OPS_BASE_URL, OPS_TIMEOUT_MS } from "./config";
 import { EpoError, mapOpsHttpError } from "./errors";
+import { observeQuotaHeaders } from "./quota";
 import { RateLimiter } from "./rateLimiter";
 
 // ~2 requests/second sustained, short bursts of 6. Well below OPS fair-use limits.
@@ -13,11 +14,33 @@ export interface OpsResponse {
   throttling: string | null;
 }
 
+export interface OpsBinaryResponse {
+  status: number;
+  body: Buffer;
+  contentType: string | null;
+  throttling: string | null;
+}
+
 /**
  * GET an OPS resource (path relative to the OPS base URL) with OAuth,
  * timeout, local rate limiting, one retry on expired token, and mapped errors.
  */
 export async function opsGet(path: string, accept = "application/xml"): Promise<OpsResponse> {
+  const r = await opsRequest(path, accept, false);
+  return { status: r.status, body: r.text, throttling: r.throttling };
+}
+
+/** GET a binary OPS resource (page images). */
+export async function opsGetBinary(path: string, accept: string): Promise<OpsBinaryResponse> {
+  const r = await opsRequest(path, accept, true);
+  return { status: r.status, body: r.bytes, contentType: r.contentType, throttling: r.throttling };
+}
+
+async function opsRequest(
+  path: string,
+  accept: string,
+  binary: boolean,
+): Promise<{ status: number; text: string; bytes: Buffer; contentType: string | null; throttling: string | null }> {
   const wait = limiter.tryAcquire();
   if (wait > 0) {
     throw new EpoError(
@@ -50,9 +73,16 @@ export async function opsGet(path: string, accept = "application/xml"): Promise<
 
     const throttling = res.headers.get("x-throttling-control");
     limiter.observeThrottlingHeader(throttling);
-    const body = await res.text();
+    observeQuotaHeaders(res.headers);
 
-    if (res.ok) return { status: res.status, body, throttling };
+    if (res.ok) {
+      if (binary) {
+        const bytes = Buffer.from(await res.arrayBuffer());
+        return { status: res.status, text: "", bytes, contentType: res.headers.get("content-type"), throttling };
+      }
+      return { status: res.status, text: await res.text(), bytes: Buffer.alloc(0), contentType: res.headers.get("content-type"), throttling };
+    }
+    const body = await res.text();
 
     const error = mapOpsHttpError(
       res.status,

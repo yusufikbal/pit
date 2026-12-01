@@ -12,9 +12,10 @@
  * as a continuation of the previous claim.
  */
 import { XMLParser } from "fast-xml-parser";
-import type { Claim, ClaimSet } from "../types";
+import type { Claim, ClaimImage, ClaimSet } from "../types";
 
-type Node = Record<string, unknown>;
+/** Ordered node as produced by fast-xml-parser with preserveOrder: { tag: children[], ":@": attrs } or { "#text": … }. */
+type ONode = Record<string, unknown>;
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -23,44 +24,88 @@ const parser = new XMLParser({
   removeNSPrefix: true,
   parseTagValue: false,
   parseAttributeValue: false,
-  trimValues: true,
+  trimValues: false,
   processEntities: true,
+  preserveOrder: true, // keeps text and inline images (<img>) in reading order
 });
 
 export class ClaimsParseError extends Error {}
 
-function arr<T = Node>(v: unknown): T[] {
-  if (v === undefined || v === null) return [];
-  return (Array.isArray(v) ? v : [v]) as T[];
+function tagOf(n: ONode): string | null {
+  return Object.keys(n).find((k) => k !== ":@") ?? null;
 }
 
-function child(v: unknown, name: string): unknown {
-  if (!v || typeof v !== "object") return undefined;
-  if (Array.isArray(v)) return child(v[0], name);
-  return (v as Node)[name];
+function kids(n: ONode | null | undefined): ONode[] {
+  if (!n) return [];
+  const t = tagOf(n);
+  const v = t ? n[t] : null;
+  return Array.isArray(v) ? (v as ONode[]) : [];
 }
 
-/** All text of a node, including nested elements (own text first). */
-function flatText(v: unknown): string {
-  if (v === undefined || v === null) return "";
-  if (typeof v === "string" || typeof v === "number") return String(v);
-  if (Array.isArray(v)) return v.map(flatText).filter(Boolean).join("\n");
-  if (typeof v === "object") {
-    const parts: string[] = [];
-    for (const [k, val] of Object.entries(v as Node)) {
-      if (k.startsWith("@_")) continue;
-      const t = flatText(val);
-      if (t) parts.push(t);
+function attrsOf(n: ONode): Record<string, string> {
+  const a = (n[":@"] ?? {}) as Record<string, unknown>;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(a)) out[k.replace(/^@_/, "")] = String(v);
+  return out;
+}
+
+function find(nodes: ONode[], name: string): ONode | null {
+  return nodes.find((n) => tagOf(n) === name) ?? null;
+}
+
+function findAll(nodes: ONode[], name: string): ONode[] {
+  return nodes.filter((n) => tagOf(n) === name);
+}
+
+/** Inline image of a claim (chemical formula, mathematical expression, table) as listed in the full text. */
+function imageFrom(attrs: Record<string, string>): ClaimImage {
+  return {
+    id: attrs.id ?? null,
+    file: attrs.file ?? attrs.href ?? attrs.src ?? null,
+    content: attrs["img-content"] ?? null,
+    width: attrs.wi ?? null,
+    height: attrs.he ?? null,
+  };
+}
+
+const IMG_TAG_TEXT = /<img\b([^>]*?)\/?>/gi;
+const ATTR_TEXT = /([\w:-]+)\s*=\s*"([^"]*)"/g;
+
+/**
+ * Text of a node in reading order. Inline <img> elements (and <img …> markup
+ * delivered as escaped text) become markers [[IMG:n]] pointing into `images`.
+ */
+function textWithImages(nodes: ONode[], images: ClaimImage[]): string {
+  let out = "";
+  for (const n of nodes) {
+    if ("#text" in n) {
+      out += String(n["#text"]).replace(IMG_TAG_TEXT, (_m, attrText: string) => {
+        const attrs: Record<string, string> = {};
+        for (const a of attrText.matchAll(ATTR_TEXT)) attrs[a[1]] = a[2];
+        images.push(imageFrom(attrs));
+        return `[[IMG:${images.length - 1}]]`;
+      });
+      continue;
     }
-    return parts.join("\n");
+    const tag = tagOf(n);
+    if (tag === "img") {
+      images.push(imageFrom(attrsOf(n)));
+      out += `[[IMG:${images.length - 1}]]`;
+    } else if (tag === "br") {
+      out += "\n";
+    } else if (tag === "claim-text" || tag === "p") {
+      out += `\n${textWithImages(kids(n), images)}\n`;
+    } else {
+      out += textWithImages(kids(n), images);
+    }
   }
-  return "";
+  return out;
 }
 
 function tidy(s: string): string {
   return s
     .replace(/\r\n?/g, "\n")
-    .replace(/[ \t ]+/g, " ")
+    .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -127,42 +172,50 @@ function toClaims(parts: { number: number; text: string }[]): Claim[] {
   });
 }
 
-const LANG_ORDER = ["EN", "DE", "FR"];
-
 export interface ParsedClaims {
   country: string | null;
   docNumber: string | null;
   kind: string | null;
+  /** All languages delivered, English first. */
   sets: ClaimSet[];
 }
 
+const LANG_ORDER = ["EN", "DE", "FR"];
+
 export function parseClaimsXml(xml: string): ParsedClaims {
-  let doc: unknown;
+  let doc: ONode[];
   try {
-    doc = parser.parse(xml);
+    doc = parser.parse(xml) as ONode[];
   } catch (e) {
     throw new ClaimsParseError(`Invalid XML: ${(e as Error).message}`);
   }
-  const root = child(doc, "world-patent-data");
+  const root = find(doc, "world-patent-data");
   if (!root) throw new ClaimsParseError("Missing world-patent-data element");
-  const ftDoc = child(child(root, "fulltext-documents"), "fulltext-document");
+  const ftDoc = find(kids(find(kids(root), "fulltext-documents")), "fulltext-document");
   if (!ftDoc) throw new ClaimsParseError("Missing fulltext-document element");
 
-  const docId = child(child(child(ftDoc, "bibliographic-data"), "publication-reference"), "document-id");
-  const val = (name: string) => flatText(child(docId, name)).trim() || null;
+  const docId = find(kids(find(kids(find(kids(ftDoc), "bibliographic-data")), "publication-reference")), "document-id");
+  const val = (name: string) => tidy(textWithImages(kids(find(kids(docId), name)), [])) || null;
 
   const byLang = new Map<string, ClaimSet>();
-  for (const c of arr<Node>(child(ftDoc, "claims"))) {
-    const lang = String(c["@_lang"] ?? "").trim().toUpperCase() || "—";
-    const texts = arr(c.claim).flatMap((cl) => arr(child(cl, "claim-text")).map(flatText));
+  for (const c of findAll(kids(ftDoc), "claims")) {
+    const lang = (attrsOf(c).lang ?? "").trim().toUpperCase() || "—";
+    const set = byLang.get(lang) ?? { lang, claims: [], images: [] };
+    const texts = findAll(kids(c), "claim").flatMap((cl) =>
+      findAll(kids(cl), "claim-text").map((ct) => textWithImages(kids(ct), set.images)),
+    );
     const claims = toClaims(splitClaims(texts));
     if (!claims.length) continue;
-    const existing = byLang.get(lang);
-    if (existing) existing.claims.push(...claims);
-    else byLang.set(lang, { lang, claims });
+    set.claims.push(...claims);
+    byLang.set(lang, set);
   }
   const rank = (l: string) => (LANG_ORDER.includes(l) ? LANG_ORDER.indexOf(l) : LANG_ORDER.length);
   const sets = [...byLang.values()].sort((a, b) => rank(a.lang) - rank(b.lang));
 
   return { country: val("country"), docNumber: val("doc-number"), kind: val("kind"), sets };
+}
+
+/** PIT shows the English claims; without an English text, the language of the publication. */
+export function englishOrFirst(sets: ClaimSet[]): ClaimSet | null {
+  return sets.find((s) => s.lang === "EN") ?? sets[0] ?? null;
 }

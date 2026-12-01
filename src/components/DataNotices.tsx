@@ -1,3 +1,4 @@
+import { UsageMeter } from "./UsageMeter";
 import { formatDateTime } from "@/lib/dates";
 import type { PatentResult } from "@/lib/types";
 
@@ -39,6 +40,7 @@ export function SiteFooter() {
         <p className="mx-auto mt-2 max-w-2xl text-black/40">
           Status classifications and calculated time limits are prepared by PIT and are not official EPO statements.
         </p>
+        <UsageMeter />
       </div>
     </footer>
   );

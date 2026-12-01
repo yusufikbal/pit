@@ -344,10 +344,23 @@ export interface Claim {
   independent: boolean;
 }
 
+/** Image embedded in the claims (formula, table), referenced in the text as [[IMG:n]]. */
+export interface ClaimImage {
+  id: string | null;
+  /** File name in the EPO publication, e.g. "imgb0001.tif". */
+  file: string | null;
+  /** img-content attribute, e.g. "chem", "math", "table". */
+  content: string | null;
+  width: string | null;
+  height: string | null;
+}
+
 export interface ClaimSet {
   /** Language of the claims as delivered by the EPO, e.g. "EN", "DE", "FR". */
   lang: string;
   claims: Claim[];
+  /** Inline images, indexed by the [[IMG:n]] markers in the claim texts. */
+  images: ClaimImage[];
 }
 
 /** Claims of one EP publication, retrieved from OPS published-data (full text). */
@@ -355,7 +368,10 @@ export interface ClaimsDocument {
   /** e.g. "EP2962690B1" */
   publicationNumber: string;
   kind: string;
-  sets: ClaimSet[];
+  /** English claims (or, if the EPO has no English text, the language of the publication). */
+  set: ClaimSet;
+  /** Languages the EPO delivered (only `set` is passed on). */
+  availableLanguages: string[];
   retrievedAt: string;
   dataSource: "epo-ops";
 }

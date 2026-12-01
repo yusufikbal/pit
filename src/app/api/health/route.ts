@@ -5,7 +5,9 @@ import { demoModeEnabled, getCredentials, OPS_BASE_URL } from "@/lib/epo/config"
 import { EpoError } from "@/lib/epo/errors";
 import { parseRegisterXml } from "@/lib/epo/registerParser";
 import { normalizePatentNumber } from "@/lib/patentNumber";
-import { getClaims } from "@/lib/services/claimsService";
+import { englishOrFirst, parseClaimsXml } from "@/lib/epo/claimsParser";
+import { lastQuotaObservation } from "@/lib/epo/quota";
+import { fetchClaimsXml, getDocumentPages } from "@/lib/services/claimsService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,22 +47,39 @@ export async function GET(req: NextRequest) {
     if (claimsKind) {
       const t0 = Date.now();
       try {
-        const doc = await getClaims(normalizePatentNumber(number), claimsKind);
+        const num = normalizePatentNumber(number);
+        const xml = await fetchClaimsXml(num, claimsKind);
+        const parsed = parseClaimsXml(xml);
+        const en = englishOrFirst(parsed.sets);
+        let pages: unknown = null;
+        try {
+          pages = await getDocumentPages(num, claimsKind);
+        } catch (e) {
+          pages = { error: e instanceof EpoError ? `${e.code}: ${e.message}` : (e as Error).message };
+        }
         claims = {
           ok: true,
-          publication: doc.publicationNumber,
+          publication: `EP${num.number}${claimsKind}`,
           ms: Date.now() - t0,
-          languages: doc.sets.map((st) => ({
-            lang: st.lang,
-            claims: st.claims.length,
-            independent: st.claims.filter((c) => c.independent).map((c) => c.number),
-            claim1Start: st.claims[0]?.text.slice(0, 120) ?? null,
-          })),
+          languagesDelivered: parsed.sets.map((st) => st.lang),
+          shown: en
+            ? {
+                lang: en.lang,
+                claims: en.claims.length,
+                independent: en.claims.filter((c) => c.independent).map((c) => c.number),
+                inlineImages: en.images.length,
+                claim1Start: en.claims[0]?.text.slice(0, 120) ?? null,
+              }
+            : null,
+          // Raw markup around inline images, to verify how the EPO encodes them.
+          imageMarkupSamples: [...xml.matchAll(/.{0,80}<[^>]*\bimg\b[^>]*>.{0,40}/gi)].slice(0, 3).map((m) => m[0]),
+          documentPages: pages,
         };
       } catch (e) {
         claims = e instanceof EpoError ? { ok: false, code: e.code, message: e.message, details: e.details ?? null } : { ok: false, message: (e as Error).message };
       }
     }
+    const q = lastQuotaObservation();
     return NextResponse.json(
       {
         ...base,
@@ -86,6 +105,9 @@ export async function GET(req: NextRequest) {
             publications: raw.publications.map((p) => `${p.country ?? ""}${p.docNumber ?? ""}${p.kind ?? ""} ${p.date ?? ""}${p.gazette ? ` (${p.gazette})` : ""}`),
           },
           ...(claims ? { claims } : {}),
+          quotaHeaders: q
+            ? { weekUsedBytes: q.weekUsedBytes, weekQuotaBytes: q.weekQuotaBytes, hourUsedBytes: q.hourUsedBytes, hourQuotaBytes: q.hourQuotaBytes }
+            : "not reported in the last response",
           // ?detail=1: public Register records relevant to opposition/appeal, to verify the classifier.
           ...(req.nextUrl.searchParams.get("detail") === "1"
             ? {

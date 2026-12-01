@@ -210,7 +210,9 @@ describe("GET /api/claims", () => {
     expect(res.status).toBe(200);
     expect(calls.at(-1)).toMatch(/\/rest-services\/published-data\/publication\/docdb\/EP\.2400812\.A1\/claims$/);
     expect(body.data.publicationNumber).toBe("EP2400812A1");
-    expect(body.data.sets[0].claims[0].number).toBe(1);
+    expect(body.data.set).toMatchObject({ lang: "EN" });
+    expect(body.data.set.claims[0].number).toBe(1);
+    expect(body.data.availableLanguages).toEqual(["EN"]);
   });
 
   it("no full text → 404 CLAIMS_NOT_AVAILABLE (not 'patent not found')", async () => {

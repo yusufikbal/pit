@@ -89,6 +89,7 @@ Kimlik doğrulama tamamen sunucu tarafında yapılır (OAuth 2.0 client credenti
 | `EPO_OPS_BASE_URL` | hayır | `https://ops.epo.org/3.2` | OPS taban URL'i |
 | `EPO_TIMEOUT_MS` | hayır | `15000` | İstek başına zaman aşımı |
 | `PIT_CACHE_TTL_SECONDS` | hayır | `3600` | Register yanıtlarının sunucu cache süresi |
+| `EPO_WEEKLY_QUOTA_GB` | hayır | `4` | Alttaki kota göstergesinin haftalık limiti (EPO başlıkta kota bildirirse o kullanılır) |
 | `PIT_DEMO_MODE` | hayır | kapalı | `true`: demo verisini API'de açar (yalnızca geliştirme/test) |
 
 ---
@@ -166,10 +167,20 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 
 - **Yayımlanan sürümler.** İstem içeren her EP yayını bir satırda listelenir: A1/A2 (başvuru, Art. 93), B1 (tescil edildiği haliyle, Art. 98), B2 (itirazda değiştirilmiş haliyle, Art. 103), B3 (sınırlandırılmış haliyle, Art. 105c). Her satırda yayın tarihi ve European Patent Bulletin numarası bulunur. En son B yayını "Latest published", öncekiler "Superseded" olarak işaretlenir. Kesin olarak hükümsüz kılınmış patentte "Revoked" yazar. Bu işaretler PIT türetimidir; ulusal geçerlilik kapsamda değildir.
 - **Tarihler bulunur, metin isteğe bağlıdır.** Sürüm listesi Register verisinden gelir ve ek istek gerektirmez. İstem metni ancak bölüm açıldığında, seçilen sürüm için tek bir OPS isteğiyle çekilir. Sonuç sunucuda 24 saat, tarayıcıda oturum boyunca saklanır.
-- **Diller.** B yayınlarında istemler üç resmî dilde (EN/DE/FR) gelir, A yayınlarında yalnızca işlem dilinde.
+- **Dil.** Yalnızca İngilizce metin gösterilir. B yayınlarında EPO üç resmî dili (EN/DE/FR) gönderir, PIT yalnızca EN'i iletir. İngilizce metni olmayan bir A yayınında, yayın dili bir notla gösterilir.
+- **Metindeki görseller.** EPO bazı formülleri, kimyasal yapıları ve tabloları istem metninde görsel olarak yayımlar. OPS bu görselleri tek tek vermez. PIT, görselin metindeki yerini etiketli bir kutuyla gösterir (ör. "Chemical formula imgb0001"). Kutuya tıklanınca **Original pages** görünümü açılır. Bu görünüm, orijinal yayının istem sayfalarını OPS sayfa görüntüleri olarak gösterir (`published-data/images`; TIFF sunucuda PNG'ye çevrilir, PDF bağlantısı da verilir). Sayfa aralığı OPS images inquiry yanıtındaki `CLAIMS` bölümünden alınır.
 - **Bağımlılık.** "Independent claim" ve "Refers to claim N" işaretleri PIT tarafından istem metninden türetilir ("claim 1", "claims 1 to 3", "any preceding claim", "Anspruch", "revendication"). Bu işaretler biçimsel bir okumadır; hukuki kategori değerlendirmesi değildir.
 - **Hukuki uyarılar.** Durum sınıflandırmasına göre bir not gösterilir. Örnekler: hükümsüz kılınan patentte "yalnızca referans için"; değiştirilmiş haliyle sürdürülen ama B2'si henüz verilerde olmayan patentte "B1 istemleri sürdürülen metin değildir".
-- **Kanalın kontrolü:** `/api/health?check=1&number=EP2962690&claims=B1` istemleri çeker ve dil, istem sayısı ve bağımsız istem özetini döner.
+- **Kanalın kontrolü:** `/api/health?check=1&number=EP2962690&claims=B1` istemleri çeker. Dil, istem sayısı, bağımsız istemler, metindeki görsel sayısı, görsel işaretlemesinin ham örnekleri, sayfa düzeni ve son yanıttaki kota başlıkları döner.
+
+### OPS kullanım kotası
+
+Her sayfanın altında küçük bir gösterge vardır: haftalık OPS kotasının yüzde kaçının kaldığı, kullanılan miktar ve yenilenme zamanı (`/api/usage`).
+
+- **Limit.** Ücretsiz kullanıcılar için haftada 4 GB (EPO fair use). EPO yanıt başlığında bir kota bildirirse o değer kullanılır. `EPO_WEEKLY_QUOTA_GB` ile değiştirilebilir.
+- **Kullanılan miktar.** Öncelik, son OPS yanıtının kota başlıklarıdır (`X-RegisteredQuotaPerWeek-Used` veya `X-RegisteredQuota: used=…,quota=…`). Bu başlıklar hesap genelindedir ve kesin değerdir. Son bir saat içinde başlık yoksa OPS Data Usage API (`/3.2/developers/me/stats/usage`) kullanılır. Bu API kotadan düşmez ve saatlik güncellenir.
+- **Yenilenme.** Haftanın Pazartesi 00:00 UTC'de (Türkiye saatiyle 03:00) yenilendiği varsayılır ve arayüzde "(est.)" olarak işaretlenir. EPO'nun sıfırlama anı bu ortamdan doğrulanamadı.
+- Gösterge her EPO isteğinden sonra ve 10 dakikada bir yenilenir.
 - PIT Manual'da istem bölümü yoktur. Manuel girişler EPO'ya istek göndermez.
 
 ---
@@ -329,6 +340,7 @@ Production'da `PIT_DEMO_MODE` tanımlanmamalıdır (demo verisi kapalı kalır).
 Neyin doğrulandığını ve neyin doğrulanamadığını açıkça belirtmek için:
 
 - ✅ **Doğrulandı:** XML parser ve normalizasyon, gerçek OPS v3.2 Register yanıtlarıyla (fixture'lar). OAuth akışı, hata eşlemesi ve rate limiting, OPS Reference Guide v1.3.20'ye göre yazıldı ve mock `fetch` ile test edildi. UI, timeline ve PNG export tarayıcıda (Chromium) test edildi. Production build başarılı.
+- ⚠️ **Kota göstergesi canlı test edilmedi:** başlık adları iki yaygın biçimde okunur. Data Usage API yanıtı esnek ayrıştırılır. Haftalık sıfırlama anı varsayımdır.
 - ⚠️ **İstemler canlı test edilmedi:** `published-data/.../claims` isteği ve parser, gerçek bir OPS yanıtıyla (fixture) ve mock `fetch` ile test edildi. Canlı kontrol için yukarıdaki health çağrısı kullanılmalıdır.
 - ⚠️ **Canlı test edilemedi:** Geliştirme ortamının ağ politikası `ops.epo.org` ve `register.epo.org` adreslerine erişimi engelliyordu ve credentials sağlanmamıştı. Gerçek API ile ilk çalıştırmada bir EP numarasıyla uçtan uca kontrol yapılmalıdır.
 - ⚠️ **Resmî listesi bulunamadı:** İtiraz ve temyize özgü procedural-step kodları, event kodları ve duruşma tarihine ait `step-date-type` değerleri. Bu kayıtlar faz özniteliği ve açıklama metinleriyle sınıflandırılır. Tanınmayan kayıtlar "All Events" görünümünde ham metinleriyle gösterilir. Resmî liste için: https://register.epo.org/allEvents?lng=en ve PATSTAT EP Register veri kataloğu.

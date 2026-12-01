@@ -8,6 +8,7 @@ import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNum
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { ClaimsPanel } from "./ClaimsPanel";
+import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { ErrorState } from "./ErrorState";
 import { HeroMotif } from "./HeroMotif";
@@ -82,6 +83,7 @@ export function PitApp() {
       } catch {
         body = { ok: false, error: { code: "EPO_API_UNAVAILABLE", message: `Unexpected server response (HTTP ${res.status}).` } };
       }
+      window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
       if (id !== requestId.current) return; // a newer search started
       if (body.ok) {
         setState({ phase: "success", query: input, data: body.data });

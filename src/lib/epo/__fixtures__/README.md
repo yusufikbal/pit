@@ -15,3 +15,5 @@ The bibliographic data itself originates from the European Patent Register (EPO)
 | register-events.xml | EP2400812 | biblio + events — no opposition filed |
 | register-procedural-steps.xml | EP2400812 | biblio + procedural steps |
 | claims-ep2400812-a1.xml | EP2400812 A1 | published-data full text — claims (EN), 15 claims |
+| image-inquiry-ep2400812-a1.xml | EP2400812 | published-data images inquiry — full document pages and sections (A1, B1) |
+| page-g4.tif | — | Synthetic bi-level CCITT G4 TIFF (generated for PIT tests, not EPO data) |

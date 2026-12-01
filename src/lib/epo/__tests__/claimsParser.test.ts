@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizePatentNumber } from "../../patentNumber";
 import { buildPatentResult } from "../../services/buildResult";
-import { claimReferences, ClaimsParseError, parseClaimsXml, splitClaims } from "../claimsParser";
+import { claimReferences, ClaimsParseError, englishOrFirst, parseClaimsXml, splitClaims } from "../claimsParser";
+import { parseImageInquiry } from "../imageInquiryParser";
 import { parseRegisterXml } from "../registerParser";
 
 const fx = (f: string) => readFileSync(path.join(__dirname, "../__fixtures__", f), "utf8");
@@ -16,7 +17,8 @@ describe("parseClaimsXml (real OPS response)", () => {
     const p = parseClaimsXml(fx("claims-ep2400812-a1.xml"));
     expect(p).toMatchObject({ country: "EP", docNumber: "2400812", kind: "A1" });
     expect(p.sets).toHaveLength(1);
-    const en = p.sets[0];
+    const en = englishOrFirst(p.sets)!;
+    expect(en.images).toEqual([]);
     expect(en.lang).toBe("EN");
     expect(en.claims.map((c) => c.number)).toEqual(en.claims.map((_, i) => i + 1));
     expect(en.claims[0].text).toMatch(/^A communication device \(100\) comprising:/);
@@ -41,6 +43,29 @@ describe("parseClaimsXml (structure)", () => {
     );
     expect(p.sets.map((s) => s.lang)).toEqual(["EN", "DE", "FR"]);
     for (const s of p.sets) expect(s.claims[1].refersTo).toEqual([1]);
+    expect(englishOrFirst(p.sets)?.lang).toBe("EN");
+  });
+
+  it("falls back to the published language when there is no English text", () => {
+    const p = parseClaimsXml(wrap(`<claims lang="de"><claim><claim-text>1. Vorrichtung.</claim-text></claim></claims>`, "A1"));
+    expect(englishOrFirst(p.sets)?.lang).toBe("DE");
+  });
+
+  it("keeps inline images in reading order as markers", () => {
+    const p = parseClaimsXml(
+      wrap(
+        `<claims lang="en"><claim><claim-text>1. A compound of formula (I)<img id="ib0001" file="imgb0001.tif" wi="80" he="40" img-content="chem" img-format="tif"/>wherein R is methyl.</claim-text>` +
+          `<claim-text>2. The compound of claim 1 &lt;img file="imgb0002.tif" img-content="math"/&gt; as shown.</claim-text></claim></claims>`,
+      ),
+    );
+    const en = p.sets[0];
+    expect(en.claims[0].text).toBe("A compound of formula (I)[[IMG:0]]wherein R is methyl.");
+    expect(en.claims[1].text).toContain("[[IMG:1]]");
+    expect(en.claims[1].refersTo).toEqual([1]);
+    expect(en.images).toEqual([
+      { id: "ib0001", file: "imgb0001.tif", content: "chem", width: "80", height: "40" },
+      { id: null, file: "imgb0002.tif", content: "math", width: null, height: null },
+    ]);
   });
 
   it("joins claim texts that continue the previous claim", () => {
@@ -84,5 +109,15 @@ describe("publications in the patent result", () => {
       { number: "EP2771468A1", kind: "A1", date: "2014-09-03", bulletin: "2014/36" },
       { number: "EP2771468B1", kind: "B1", date: "2015-02-11", bulletin: "2015/07" },
     ]);
+  });
+});
+
+describe("parseImageInquiry (real OPS response)", () => {
+  it("finds the full document and the claims pages of the requested kind", () => {
+    const b1 = parseImageInquiry(fx("image-inquiry-ep2400812-a1.xml"), "B1");
+    expect(b1).toMatchObject({ kind: "B1", link: "published-data/images/EP/2400812/B1/fullimage", totalPages: 17, claims: { from: 8, to: 13 } });
+    const a1 = parseImageInquiry(fx("image-inquiry-ep2400812-a1.xml"), "A1");
+    expect(a1).toMatchObject({ totalPages: 18, claims: { from: 9, to: 10 } });
+    expect(parseImageInquiry(fx("image-inquiry-ep2400812-a1.xml"), "B2")).toBeNull();
   });
 });
