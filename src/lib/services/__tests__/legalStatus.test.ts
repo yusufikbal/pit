@@ -48,7 +48,7 @@ describe("classifyLegalStatus", () => {
   it("opposition data not retrievable → unknown, not 'no opposition'", () => {
     const s = classifyLegalStatus({ ...base, oppositionFiled: null });
     expect(s.code).toBe("UNKNOWN");
-    expect(s.detail).toBe("Status could not be verified");
+    expect(s.detail).toMatch(/^Status could not be verified\. Opposition data could not be retrieved/);
   });
 
   it("not granted → unknown", () => {

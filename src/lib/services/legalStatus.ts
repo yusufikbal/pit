@@ -97,7 +97,8 @@ function make(
     provenance: "pit-derived",
     verified,
     reasoning,
-    detail: detail ?? (verified ? null : code === "UNKNOWN" ? UNVERIFIED_TEXT : null),
+    // For an unknown status, say why: the most specific reason is the last one given.
+    detail: detail ?? (verified ? null : code === "UNKNOWN" ? `${UNVERIFIED_TEXT}. ${reasoning.at(-1) ?? ""}`.trim() : null),
     epoStatusText,
   };
 }
