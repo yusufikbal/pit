@@ -176,3 +176,42 @@ describe("classifyLegalStatus", () => {
     expect(s.code).toBe("UNKNOWN");
   });
 });
+
+describe("pre-grant status (no European patent yet)", () => {
+  const pre = { ...base, grantDate: null, oppositionDeadline: null, oppositionFiled: null };
+  it.each([
+    ["The application has been refused", "APPLICATION_REFUSED"], // EP3429595, live 01.12.2026
+    ["The application is deemed to be withdrawn", "APPLICATION_WITHDRAWN"],
+    ["The application has been withdrawn", "APPLICATION_WITHDRAWN"],
+    ["Grant of patent is intended", "GRANT_INTENDED"],
+    ["Examination is in progress", "UNDER_EXAMINATION"],
+    ["Request for examination was made", "UNDER_EXAMINATION"],
+    ["The application has been published", "APPLICATION_PUBLISHED"],
+  ])("%s → %s", (text, code) => {
+    const s = classifyLegalStatus({ ...pre, epoStatusText: text });
+    expect(s.code).toBe(code);
+    expect(s.verified).toBe(true);
+    expect(s.reasoning[0]).toMatch(/only possible after grant/);
+  });
+
+  it("a refusal is not presented as final", () => {
+    const s = classifyLegalStatus({ ...pre, epoStatusText: "The application has been refused" });
+    expect(s.reasoning.join(" ")).toMatch(/does not determine whether the refusal has become final/);
+  });
+
+  it("pending appeal against an Examining Division decision → appeal pending", () => {
+    const s = classifyLegalStatus({
+      ...pre,
+      epoStatusText: "The application has been refused",
+      examinationAppeals: [appeal({ phase: "examination", status: "pending" })],
+    });
+    expect(s.code).toBe("APPEAL_PENDING");
+    expect(s.detail).toMatch(/Examining Division/);
+  });
+
+  it("unrecognised Register text stays unknown, with the reason", () => {
+    const s = classifyLegalStatus({ ...pre, epoStatusText: "Something new" });
+    expect(s.code).toBe("UNKNOWN");
+    expect(s.detail).toMatch(/not one PIT classifies/);
+  });
+});

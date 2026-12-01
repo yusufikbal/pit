@@ -36,6 +36,11 @@ export const LEGAL_STATUS_LABELS: Record<LegalStatusCode, string> = {
   APPEAL_DISMISSED: "Appeal Dismissed",
   REMITTED_TO_OPPOSITION_DIVISION: "Remitted to Opposition Division",
   FINALLY_REVOKED: "Patent Finally Revoked",
+  UNDER_EXAMINATION: "Application Under Examination",
+  GRANT_INTENDED: "Grant Intended",
+  APPLICATION_PUBLISHED: "Application Published",
+  APPLICATION_REFUSED: "Application Refused",
+  APPLICATION_WITHDRAWN: "Application Withdrawn",
   UNKNOWN: "Procedural Status Unknown",
 };
 
@@ -75,7 +80,26 @@ export interface ClassificationInput {
   mode?: "register" | "manual";
   /** Exact end of the Art. 108 EPC period for the latest OD decision, if known. */
   appealPeriodEnd?: ISODate | null;
+  /** Appeals against decisions of the Examining Division (pre-grant). */
+  examinationAppeals?: Appeal[];
 }
+
+/** Pre-grant stage: no European patent yet, so no opposition (Art. 99 EPC). Classified from the Register status. */
+const PRE_GRANT: { re: RegExp; code: LegalStatusCode; note: string }[] = [
+  {
+    re: /refused/i,
+    code: "APPLICATION_REFUSED",
+    note: "The Examining Division refused the application. The refusal can be appealed within two months of notification of the decision (Art. 108 EPC); PIT does not determine whether the refusal has become final.",
+  },
+  {
+    re: /withdrawn/i,
+    code: "APPLICATION_WITHDRAWN",
+    note: "The application has been withdrawn or is deemed to be withdrawn. Depending on the reason, further processing or re-establishment of rights may still be available (Art. 121, 122 EPC).",
+  },
+  { re: /grant of (the )?patent is intended|intention to grant/i, code: "GRANT_INTENDED", note: "The Examining Division has issued a communication under Rule 71(3) EPC." },
+  { re: /examination is in progress|request for examination (was|has been) made/i, code: "UNDER_EXAMINATION", note: "The application is being examined by the Examining Division." },
+  { re: /published|international publication/i, code: "APPLICATION_PUBLISHED", note: "The application has been published; examination has not started yet." },
+];
 
 const OUTCOME_TEXT: Record<OppositionOutcome, string> = {
   rejected: "opposition rejected (patent maintained as granted)",
@@ -118,10 +142,28 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
   const reasoning: string[] = [];
 
   if (!grantDate) {
+    const noOpp = "No European patent has been granted yet; an opposition (Art. 99 EPC) is only possible after grant.";
+    const pendingExamAppeal = (input.examinationAppeals ?? []).find((a) => a.status === "pending");
+    if (pendingExamAppeal) {
+      return make(
+        "APPEAL_PENDING",
+        true,
+        [
+          noOpp,
+          `Appeal${pendingExamAppeal.caseNumber ? ` ${pendingExamAppeal.caseNumber}` : ""} against a decision of the Examining Division is pending; it has suspensive effect (Art. 106(1) EPC).`,
+        ],
+        epoStatusText,
+        "Appeal against a decision of the Examining Division",
+      );
+    }
+    const match = epoStatusText ? PRE_GRANT.find((p) => p.re.test(epoStatusText)) : undefined;
+    if (match) {
+      return make(match.code, true, [noOpp, match.note, `Register status: "${epoStatusText}".`], epoStatusText, "Not granted");
+    }
     return make(
       "UNKNOWN",
       false,
-      ["No grant date found in the Register data; opposition (Art. 99 EPC) presupposes a granted patent."],
+      [noOpp, epoStatusText ? `The Register status "${epoStatusText}" is not one PIT classifies.` : "No Register status is available."],
       epoStatusText,
     );
   }

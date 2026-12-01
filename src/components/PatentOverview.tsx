@@ -62,8 +62,12 @@ export function PatentOverview({ result }: { result: PatentResult }) {
       </div>
       <div className="mt-14 grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-3">
         <Spec value={p.proprietors.length ? p.proprietors.map((x) => x.name).join("; ") : null} label="Proprietor" />
-        <Spec value={p.grantDate ? formatDate(p.grantDate) : null} label="Grant" hint="mention of grant" />
-        <Spec value={p.oppositionDeadline ? formatDate(p.oppositionDeadline) : null} label="Opposition deadline" hint="calculated" />
+        <Spec value={p.grantDate ? formatDate(p.grantDate) : "Not granted"} label="Grant" hint={p.grantDate ? "mention of grant" : undefined} />
+        <Spec
+          value={p.oppositionDeadline ? formatDate(p.oppositionDeadline) : p.grantDate ? null : "Not applicable"}
+          label="Opposition deadline"
+          hint={p.oppositionDeadline ? "calculated" : undefined}
+        />
       </div>
     </section>
   );

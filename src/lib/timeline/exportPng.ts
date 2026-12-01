@@ -225,7 +225,7 @@ function statusTone(code: string): string {
     return TONE.positive.text;
   }
   if (code.startsWith("APPEAL") || code === "REMITTED_TO_OPPOSITION_DIVISION") return TONE.appeal.text;
-  if (code === "UNKNOWN") return "#5E5A55";
+  if (code === "UNKNOWN" || code.startsWith("APPLICATION") || code === "UNDER_EXAMINATION" || code === "GRANT_INTENDED") return "#5E5A55";
   return TONE.opposition.text;
 }
 

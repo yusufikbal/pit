@@ -201,7 +201,8 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
   if (raw.applicants.length === 0) missing.push("Patent Proprietor");
   if (!patent.filingDate) missing.push("Filing Date");
   if (!priorityDate) missing.push("Priority Date");
-  if (!grantDate) missing.push("Grant Date");
+  const preGrantStatus = !grantDate && raw.statuses.some((st) => /refused|withdrawn|examination|intended|published/i.test(st.text));
+  if (!grantDate && !preGrantStatus) missing.push("Grant Date");
 
   const biblioSrc = (label: string, code?: string): SourceReference => ({
     label: `European Patent Register: ${label}`,
@@ -217,6 +218,54 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
   });
 
   const candidates: Candidate[] = [];
+
+  // Pre-grant files: show the application's own milestones (only when no patent has been granted).
+  if (!grantDate) {
+    if (raw.applicationRef?.date) {
+      candidates.push({
+        type: "OTHER",
+        title: "Application Filed",
+        date: raw.applicationRef.date,
+        dateKind: "Date of filing",
+        phase: "other",
+        source: biblioSrc("application reference"),
+        priority: 0,
+        key: true,
+        normText: "application filed",
+      });
+    }
+    const aPub = raw.publications
+      .filter((pb) => pb.country === "EP" && pb.kind?.startsWith("A") && pb.date)
+      .sort((x, y) => compareIso(x.date, y.date))[0];
+    if (aPub?.date) {
+      candidates.push({
+        type: "OTHER",
+        title: "Application Published",
+        date: aPub.date,
+        dateKind: `Date of publication (${aPub.kind})`,
+        phase: "other",
+        source: biblioSrc(`publication reference (${aPub.kind})`),
+        priority: 0,
+        key: true,
+        normText: "application published",
+      });
+    }
+    const latest = raw.statuses.find((st) => st.date);
+    if (latest?.date) {
+      candidates.push({
+        type: "OTHER",
+        title: latest.text.replace(/^The /, "").replace(/^\w/, (c) => c.toUpperCase()),
+        date: latest.date,
+        dateKind: "Date of Register status change",
+        description: `Register status: "${latest.text}"`,
+        phase: "other",
+        source: biblioSrc(`status "${latest.text}"`, latest.code ?? undefined),
+        priority: 0,
+        key: true,
+        normText: `status ${latest.text}`,
+      });
+    }
+  }
 
   // ── Structured biblio facts ────────────────────────────────────────────
   if (grantDate) {
@@ -950,6 +999,7 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     noOppositionEvidence,
     odDecisions,
     appeals: oppositionAppeals,
+    examinationAppeals: appeals.filter((a) => a.phase === "examination"),
     oppositionClosedWithoutDecision: raw.oppositionTerminatedDate
       ? { date: raw.oppositionTerminatedDate, text: "Opposition procedure terminated" }
       : null,

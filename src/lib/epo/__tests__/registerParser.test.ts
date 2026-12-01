@@ -75,12 +75,15 @@ describe("buildPatentResult on real data", () => {
     expect(r.appealDataAvailable).toBe(true);
   });
 
-  it("EP4306318 (not granted) → status unknown, no deadline", () => {
+  it("EP4306318 (not granted, examination requested) → under examination, no deadline", () => {
     const r = buildPatentResult(parseRegisterXml(fx("register-biblio-ep4306318.xml")), normalizePatentNumber("EP4306318"), {
       query: "EP4306318", dataSource: "epo-ops", constituents: [], now: NOW,
     });
-    expect(r.status.code).toBe("UNKNOWN");
+    expect(r.status.code).toBe("UNDER_EXAMINATION");
+    expect(r.status.reasoning.join(" ")).toMatch(/Art\. 99/);
     expect(r.patent.grantDate).toBeNull();
+    expect(r.dataQuality.missing).not.toContain("Grant Date");
+    expect(r.timeline.map((e) => e.title)).toEqual(expect.arrayContaining(["Application Filed", "Application Published"]));
     expect(r.patent.oppositionDeadline).toBeNull();
   });
 });

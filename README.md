@@ -182,7 +182,9 @@ Sınıflandırma kodu: `src/lib/services/legalStatus.ts`. Testleri: `src/lib/ser
 - Timeline'da yalnızca kesin hükümsüzlük kırmızı gösterilir. Temyize götürülmüş bir OD hükümsüzlük kararı, verildiği tarihte kesin olmadığı için amber kalır.
 - Eksik veri için "Not available", doğrulanamayan hukuki durum için "Status could not be verified" ifadesi kullanılır.
 
-Desteklenen durumlar: No Opposition Filed, Opposition Period Open, Opposition Pending, Opposition Rejected, Patent Maintained as Granted, Patent Maintained as Amended, Patent Revoked — Appeal Period Open, Appeal Pending, Appeal Withdrawn, Appeal Dismissed, Remitted to Opposition Division, Patent Finally Revoked, Procedural Status Unknown.
+Tescil öncesi (henüz patent verilmemiş) başvurular Register durumuna göre sınıflandırılır: Application Under Examination, Grant Intended, Application Published, Application Refused, Application Withdrawn; muayene kararına karşı bekleyen temyiz varsa Appeal Pending. Bu durumlarda itiraz mümkün olmadığı (Art. 99 EPC) ve red kararının kesinleşip kesinleşmediğinin PIT tarafından belirlenmediği belirtilir. Timeline başvuru, yayın ve Register durum değişikliğini gösterir.
+
+Tescil sonrası desteklenen durumlar: No Opposition Filed, Opposition Period Open, Opposition Pending, Opposition Rejected, Patent Maintained as Granted, Patent Maintained as Amended, Patent Revoked — Appeal Period Open, Appeal Pending, Appeal Withdrawn, Appeal Dismissed, Remitted to Opposition Division, Patent Finally Revoked, Procedural Status Unknown.
 
 ---
 
@@ -259,7 +261,7 @@ src/
 ## Test
 
 ```bash
-npm test            # vitest, 125 test
+npm test            # vitest, 135 test
 npm run typecheck
 npm run lint
 ```

@@ -34,6 +34,10 @@ export function statusColor(code: LegalStatusCode): {
       bg: "#F6F4F1",
       border: "#E6E2DD",
     };
+  if (["APPLICATION_REFUSED", "APPLICATION_WITHDRAWN"].includes(code))
+    return { dot: "#8A8580", text: "#5E5A55", bg: "#F4F4F4", border: "#E5E5E5" };
+  if (["UNDER_EXAMINATION", "GRANT_INTENDED", "APPLICATION_PUBLISHED"].includes(code))
+    return { dot: "#393C41", text: "#393C41", bg: "#F4F4F4", border: "#E5E5E5" };
   if (code === "UNKNOWN")
     return {
       dot: "#A8A29E",
