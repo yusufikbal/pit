@@ -97,7 +97,7 @@ export interface Candidate {
   normText?: string;
 }
 
-const DATE_PREFERENCE = ["DATE_OF_DECISION", "DATE_OF_DISPATCH", "DATE_OF_REQUEST", "DATE_OF_REPLY", "DATE_OF_PAYMENT"];
+const DATE_PREFERENCE = ["DATE_OF_DECISION", "RESULT_DATE", "DATE_OF_DISPATCH", "DATE_OF_REQUEST", "DATE_OF_REPLY", "DATE_EFFECTIVE", "DATE_OF_PAYMENT"];
 
 function humanDateType(t: string | null): string {
   if (!t) return "Date";
@@ -107,6 +107,8 @@ function humanDateType(t: string | null): string {
     DATE_OF_REQUEST: "Date of request",
     DATE_OF_REPLY: "Date of reply",
     DATE_OF_PAYMENT: "Date of payment",
+    RESULT_DATE: "Date of result",
+    DATE_EFFECTIVE: "Date effective",
   };
   return map[t] ?? t.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 }
@@ -116,6 +118,11 @@ function primaryStepDate(step: RawProceduralStep, preferHearing: boolean, prefer
   if (preferHearing) {
     const h = step.dates.find((d) => /ORAL|HEARING|PROCEEDINGS/i.test(d.type ?? ""));
     if (h) return h;
+    // "Date of oral proceedings" steps (live OPS) carry the hearing date under a generic type.
+    if (/^date of oral proceedings/i.test(stepDescription(step))) {
+      const nonDispatch = step.dates.filter((d) => d.type !== "DATE_OF_DISPATCH");
+      if (nonDispatch.length === 1) return nonDispatch[0];
+    }
   }
   if (preferReply) {
     const r = step.dates.find((d) => d.type === "DATE_OF_REPLY");

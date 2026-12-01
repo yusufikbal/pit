@@ -59,3 +59,13 @@ describe("end-to-end scenarios (fictional demo data)", () => {
     }
   });
 });
+
+describe("hearing dates in live OPS format", () => {
+  it("'Date of oral proceedings' with a generic date type is a hearing; a dispatch date is not", async () => {
+    const { classifyRecord } = await import("../recordClassifier");
+    expect(classifyRecord({ text: "Date of oral proceedings", phase: "opposition", dateType: "DATE_OF_REQUEST" })?.isHearingDate).toBe(true);
+    expect(classifyRecord({ text: "Date of oral proceedings", phase: "appeal-in-opposition", dateType: "RESULT_DATE" })).toMatchObject({ phase: "appeal", isHearingDate: true });
+    expect(classifyRecord({ text: "Date of oral proceedings", phase: "opposition", dateType: "DATE_OF_DISPATCH" })?.isHearingDate).toBe(false);
+    expect(classifyRecord({ text: "Summons to oral proceedings", phase: "opposition", dateType: "DATE_OF_REQUEST" })?.isHearingDate).toBe(false);
+  });
+});

@@ -62,7 +62,12 @@ export function classifyRecord(input: RecordInput): RecordClassification | null 
 
   // Oral proceedings
   if (has(t, /oral proceedings/)) {
-    const hearing = /ORAL|HEARING|PROCEEDINGS/.test(dateType);
+    // Live OPS data has no dedicated date type for hearings: the step is described as
+    // "Date of oral proceedings" and carries e.g. DATE_OF_REQUEST. A dispatch date is
+    // never taken as the hearing date (that is the summons).
+    const hearing =
+      /ORAL|HEARING|PROCEEDINGS/.test(dateType) ||
+      (has(t, /^date of oral proceedings/) && dateType !== "DATE_OF_DISPATCH");
     if (has(t, /minutes/)) {
       return { type: phase === "appeal" ? "APPEAL_ORAL_PROCEEDINGS" : "ORAL_PROCEEDINGS_HELD", phase, isHearingDate: false };
     }

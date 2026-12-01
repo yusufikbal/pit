@@ -40,13 +40,16 @@ export class RateLimiter {
     this.blockedUntil = Math.max(this.blockedUntil, Date.now() + seconds * 1000);
   }
 
-  /** Inspect OPS throttling header; block if the register ("other") service is red/black or overloaded. */
+  /** Inspect the OPS throttling header; slow down or block when the Register ("other") service is yellow/red/black. */
   observeThrottlingHeader(header: string | null) {
     if (!header) return;
-    const overall = /^\s*(idle|busy|overloaded)/i.exec(header)?.[1]?.toLowerCase();
+    // Only the colour of the service group PIT uses ("other" = Register) matters.
+    // The overall system state ("idle" / "busy" / "overloaded") is reported even
+    // when that group is green (observed live: "overloaded (… other=green:1000 …)"),
+    // so it must not block requests on its own.
     const other = /other=(green|yellow|red|black)/i.exec(header)?.[1]?.toLowerCase();
     if (other === "black") this.blockFor(60);
-    else if (other === "red" || overall === "overloaded") this.blockFor(10);
+    else if (other === "red") this.blockFor(10);
     else if (other === "yellow") this.tokens = Math.min(this.tokens, 1);
   }
 }

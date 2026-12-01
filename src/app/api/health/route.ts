@@ -59,6 +59,24 @@ export async function GET(req: NextRequest) {
             events: raw.events.length,
             constituents: raw.constituentsPresent,
           },
+          // ?detail=1: public Register records relevant to opposition/appeal, to verify the classifier.
+          ...(req.nextUrl.searchParams.get("detail") === "1"
+            ? {
+                oppositionAppealSteps: raw.proceduralSteps
+                  .filter((st) => /oppos|appeal|petition/i.test(st.phase ?? ""))
+                  .map((st) => ({
+                    code: st.code,
+                    phase: st.phase,
+                    texts: st.texts.map((t) => `${t.type ?? ""}: ${t.text}`),
+                    dates: st.dates.map((d) => `${d.type ?? ""}: ${d.date}`),
+                    result: st.result,
+                  })),
+                oppositionAppealEvents: raw.events
+                  .filter((e) => /oppos|appeal|petition|revoc|revok|oral proceedings/i.test(e.text ?? ""))
+                  .map((e) => `${e.date} ${e.code ?? ""} ${e.text ?? ""}`),
+                appealData: raw.appeals,
+              }
+            : {}),
         },
       },
       { headers: { "Cache-Control": "no-store" } },

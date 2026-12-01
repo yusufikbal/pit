@@ -174,3 +174,18 @@ describe("GET /api/patent", () => {
     delete process.env.EPO_CONSUMER_SECRET;
   });
 });
+
+describe("RateLimiter and the live OPS throttling header", () => {
+  it("does not block when the system is 'overloaded' but the Register service is green", async () => {
+    const { RateLimiter } = await import("../rateLimiter");
+    const r = new RateLimiter(6, 2);
+    r.observeThrottlingHeader("overloaded (images=green:50, inpadoc=green:30, other=green:1000, retrieval=green:50, search=green:5)");
+    expect(r.tryAcquire()).toBe(0);
+  });
+  it("blocks on red / black for the Register service", async () => {
+    const { RateLimiter } = await import("../rateLimiter");
+    const r = new RateLimiter(6, 2);
+    r.observeThrottlingHeader("busy (other=red:10)");
+    expect(r.tryAcquire()).toBeGreaterThan(0);
+  });
+});
