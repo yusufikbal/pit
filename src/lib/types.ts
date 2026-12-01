@@ -227,6 +227,16 @@ export interface TimelineEvent {
   group?: string | null;
 }
 
+/** An EP publication of the application/patent (EPO data, Register biblio). */
+export interface PatentPublication {
+  /** e.g. "EP2962690B1" */
+  number: string;
+  kind: string; // A1, A2, B1, B2, B3 …
+  date: ISODate | null;
+  /** European Patent Bulletin issue, e.g. "2016/29". */
+  bulletin: string | null;
+}
+
 export interface Patent {
   publicationNumber: string; // EP3689365B1 (or without kind if unknown)
   applicationNumber: string | null;
@@ -239,6 +249,8 @@ export interface Patent {
   oppositionDeadline: ISODate | null;
   registerUrl: string;
   documentListUrl: string | null;
+  /** EP publications (A/B documents), oldest first. Empty when not available. */
+  publications: PatentPublication[];
 }
 
 export interface DataQuality {
@@ -310,6 +322,7 @@ export type ApiErrorCode =
   | "CREDENTIALS_MISSING"
   | "NOT_IN_DEMO"
   | "DEMO_DISABLED"
+  | "CLAIMS_NOT_AVAILABLE"
   | "TIMEOUT"
   | "INTERNAL_ERROR";
 
@@ -320,3 +333,31 @@ export interface ApiErrorBody {
 }
 
 export type ApiResponse = { ok: true; data: PatentResult } | { ok: false; error: ApiErrorBody };
+
+/** One claim of a published claim set (EPO full text, numbering as published). */
+export interface Claim {
+  number: number;
+  text: string;
+  /** Claims this claim refers back to (PIT-derived from the wording). */
+  refersTo: number[];
+  /** PIT-derived: the claim does not refer to another claim. */
+  independent: boolean;
+}
+
+export interface ClaimSet {
+  /** Language of the claims as delivered by the EPO, e.g. "EN", "DE", "FR". */
+  lang: string;
+  claims: Claim[];
+}
+
+/** Claims of one EP publication, retrieved from OPS published-data (full text). */
+export interface ClaimsDocument {
+  /** e.g. "EP2962690B1" */
+  publicationNumber: string;
+  kind: string;
+  sets: ClaimSet[];
+  retrievedAt: string;
+  dataSource: "epo-ops";
+}
+
+export type ClaimsApiResponse = { ok: true; data: ClaimsDocument } | { ok: false; error: ApiErrorBody };

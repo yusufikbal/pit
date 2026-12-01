@@ -184,6 +184,56 @@ describe("GET /api/patent", () => {
   });
 });
 
+describe("GET /api/claims", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    process.env.EPO_CONSUMER_KEY = "k";
+    process.env.EPO_CONSUMER_SECRET = "s";
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("requests the docdb full text and returns parsed claims", async () => {
+    const { readFileSync } = await import("node:fs");
+    const path = await import("node:path");
+    const xml = readFileSync(path.join(__dirname, "../__fixtures__/claims-ep2400812-a1.xml"), "utf8");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      calls.push(url);
+      return url.endsWith("/auth/accesstoken")
+        ? new Response(JSON.stringify({ access_token: "t", expires_in: "1199" }))
+        : xmlResponse(xml);
+    }));
+    const { GET } = await import("../../../app/api/claims/route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest("http://x/api/claims?number=EP2400812&kind=A1"));
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(calls.at(-1)).toMatch(/\/rest-services\/published-data\/publication\/docdb\/EP\.2400812\.A1\/claims$/);
+    expect(body.data.publicationNumber).toBe("EP2400812A1");
+    expect(body.data.sets[0].claims[0].number).toBe(1);
+  });
+
+  it("no full text → 404 CLAIMS_NOT_AVAILABLE (not 'patent not found')", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.endsWith("/auth/accesstoken")
+        ? new Response(JSON.stringify({ access_token: "t", expires_in: "1199" }))
+        : xmlResponse('<fault xmlns="http://ops.epo.org"><code>SERVER.EntityNotFound</code><message>No results found</message></fault>', 404),
+    ));
+    const { GET } = await import("../../../app/api/claims/route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest("http://x/api/claims?number=EP2962690&kind=B2"));
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toMatchObject({ code: "CLAIMS_NOT_AVAILABLE", message: expect.stringContaining("EP2962690B2") });
+  });
+
+  it("rejects kinds without claims", async () => {
+    const { GET } = await import("../../../app/api/claims/route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest("http://x/api/claims?number=EP2962690&kind=A3"));
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("RateLimiter and the live OPS throttling header", () => {
   it("does not block when the system is 'overloaded' but the Register service is green", async () => {
     const { RateLimiter } = await import("../rateLimiter");

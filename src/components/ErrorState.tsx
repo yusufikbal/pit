@@ -38,6 +38,10 @@ const COPY: Record<ApiErrorCode, { title: string; hint: string }> = {
     title: "Demo mode disabled",
     hint: "Demo mode has been switched off on this server.",
   },
+  CLAIMS_NOT_AVAILABLE: {
+    title: "Claims not available",
+    hint: "The EPO full-text service has no claims for this publication.",
+  },
   INTERNAL_ERROR: {
     title: "Something went wrong",
     hint: "An unexpected error occurred. Please try again.",

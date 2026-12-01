@@ -22,6 +22,7 @@ import type {
   OppositionDecision,
   Party,
   Patent,
+  PatentPublication,
   PatentResult,
   Provenance,
   SourceReference,
@@ -183,6 +184,17 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
   const regUrl = registerUrl(appNo, num.epodoc);
   const docListUrl = documentListUrl(appNo);
 
+  const publications: PatentPublication[] = raw.publications
+    .filter((p) => p.country === "EP" && p.kind && /^[AB]\d$/.test(p.kind))
+    .map((p) => ({
+      number: `EP${(p.docNumber ?? num.number).replace(/^EP/i, "").padStart(7, "0")}${p.kind}`,
+      kind: p.kind as string,
+      date: p.date,
+      bulletin: p.gazette ?? null,
+    }))
+    .filter((p, i, all) => all.findIndex((q) => q.number === p.number) === i)
+    .sort((a, b) => compareIso(a.date, b.date) || a.kind.localeCompare(b.kind));
+
   const patent: Patent = {
     publicationNumber,
     applicationNumber: appNo,
@@ -194,6 +206,7 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     oppositionDeadline,
     registerUrl: regUrl,
     documentListUrl: docListUrl,
+    publications,
   };
 
   if (!appNo) missing.push("Application Number");
@@ -279,6 +292,26 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
       priority: 0,
     });
   }
+  // New specifications after grant: B2 (maintained as amended, Art. 103 EPC), B3 (limited, Art. 105c EPC).
+  for (const pb of publications) {
+    if ((pb.kind !== "B2" && pb.kind !== "B3") || !pb.date) continue;
+    const b2 = pb.kind === "B2";
+    candidates.push({
+      type: "OTHER",
+      title: b2 ? "Amended Specification Published (B2)" : "Limited Specification Published (B3)",
+      date: pb.date,
+      dateKind: `Date of publication (${pb.kind})`,
+      phase: b2 ? "opposition" : "other",
+      description: `${pb.number} published${pb.bulletin ? ` in European Patent Bulletin ${pb.bulletin}` : ""}. ${
+        b2 ? "New specification with the claims as maintained in amended form." : "New specification with the claims as limited."
+      }`,
+      source: biblioSrc(`publication reference (${pb.kind})`),
+      priority: 0,
+      key: true,
+      normText: `publication ${pb.kind}`,
+    });
+  }
+
   if (oppositionDeadline) {
     candidates.push({
       type: "OPPOSITION_DEADLINE",

@@ -7,6 +7,7 @@ import type { ManualCase } from "@/lib/manual/model";
 import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
+import { ClaimsPanel } from "./ClaimsPanel";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { ErrorState } from "./ErrorState";
 import { HeroMotif } from "./HeroMotif";
@@ -35,6 +36,7 @@ const RESULT_SECTIONS: NavItem[] = [
   { id: "deadlines", label: "Time limits", number: "03" },
   { id: "opposition", label: "Opposition", number: "04" },
   { id: "appeal", label: "Appeal", number: "05" },
+  { id: "claims", label: "Claims", number: "06" },
 ];
 
 export function PitApp() {
@@ -259,6 +261,7 @@ export function PitApp() {
                 />
                 <OppositionPanel result={state.data} number="04" tone="desk" />
                 <AppealPanel result={state.data} number="05" tone="desk" />
+                <ClaimsPanel result={state.data} number="06" tone="desk" />
                 <div className="mx-auto max-w-6xl px-5 pt-6 pb-2 sm:px-8">
                   <ResultFooter result={state.data} />
                 </div>

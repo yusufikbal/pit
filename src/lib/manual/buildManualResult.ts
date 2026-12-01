@@ -409,6 +409,7 @@ export function buildManualResult(c: ManualCase, now: Date = new Date()): Patent
       oppositionDeadline,
       registerUrl: epodoc ? registerUrl(null, epodoc) : "",
       documentListUrl: epodoc ? documentListUrl(null) : null,
+      publications: [],
     },
     status,
     oppositions: opposition,

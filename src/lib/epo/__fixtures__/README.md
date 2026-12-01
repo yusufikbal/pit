@@ -1,6 +1,6 @@
-# OPS Register test fixtures
+# OPS test fixtures
 
-Real EPO OPS v3.2 Register responses, used only by unit tests to verify the XML parser
+Real EPO OPS v3.2 responses (Register and published-data full text), used only by unit tests to verify the XML parser
 against the actual response structure (namespace prefixes `ns2:`/`ns3:`, history blocks, etc.).
 
 Source: https://github.com/patent-dev/epo-ops/tree/main/testdata
@@ -14,3 +14,4 @@ The bibliographic data itself originates from the European Patent Register (EPO)
 | register-biblio-ep4306318.xml | EP4306318 | biblio — application, not granted |
 | register-events.xml | EP2400812 | biblio + events — no opposition filed |
 | register-procedural-steps.xml | EP2400812 | biblio + procedural steps |
+| claims-ep2400812-a1.xml | EP2400812 A1 | published-data full text — claims (EN), 15 claims |

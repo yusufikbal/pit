@@ -115,6 +115,7 @@ GET https://ops.epo.org/3.2/rest-services/register/publication/epodoc/{EPnnnnnnn
 | Hükümsüzlük tarihi | `biblio/date-of-revocation` | ✅ Doğrulandı |
 | Legal events | OPS Register `events` | ✅ Yapı doğrulandı. İtiraz/temyize özgü event kodları ⚠️ resmî olarak listelenmiyor |
 | Procedural history | OPS Register `procedural-steps` | ✅ Yapı doğrulandı. İtiraz/temyiz adım kodları ⚠️ resmî olarak listelenmiyor |
+| İstemler (claims) ve yayın tarihleri | OPS `published-data` full text (`claims`); yayın tarihleri ve bülten numaraları Register `biblio/publication-reference` | ✅ Parser gerçek OPS yanıtıyla doğrulandı (EP2400812 A1). ⚠️ Canlı istek henüz test edilmedi |
 | Document references | — | ❌ OPS Register doküman listesi sunmuyor. Register "All documents" sekmesine link verilir |
 | Boards of Appeal decisions | — | ❌ Herkese açık bir REST API yok (yalnızca ücretli bulk dataset veya ECLI sitemap). Karar veritabanına arama linki verilir |
 
@@ -154,6 +155,22 @@ Girilen veriler yalnızca o tarayıcıda (`localStorage`) saklanır. Sonuçlar h
 - **Sınıflandırma:** Manuel modda girilen karar sonuçları esas alınır ve 4 aylık muhafazakâr pencere yerine hesaplanan kesin Art. 108 süresi kullanılır. Örneğin OD hükümsüzlük kararı + süresinde temyiz girilmemesi = "Patent Finally Revoked (based on entered data)".
 
 PIT'in hesapları hukuki danışmanlık değildir. Her süre, resmî EPO bildirimiyle karşılaştırılmalıdır.
+
+### İstemler (Claims)
+
+Sonuç sayfasındaki **06 Claims** bölümü, patentin istem setlerini EPO tam metin veritabanından gösterir:
+
+```
+GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{nnnnnnn}.{B1}/claims
+```
+
+- **Yayımlanan sürümler.** İstem içeren her EP yayını bir satırda listelenir: A1/A2 (başvuru, Art. 93), B1 (tescil edildiği haliyle, Art. 98), B2 (itirazda değiştirilmiş haliyle, Art. 103), B3 (sınırlandırılmış haliyle, Art. 105c). Her satırda yayın tarihi ve European Patent Bulletin numarası bulunur. En son B yayını "Latest published", öncekiler "Superseded" olarak işaretlenir. Kesin olarak hükümsüz kılınmış patentte "Revoked" yazar. Bu işaretler PIT türetimidir; ulusal geçerlilik kapsamda değildir.
+- **Tarihler bulunur, metin isteğe bağlıdır.** Sürüm listesi Register verisinden gelir ve ek istek gerektirmez. İstem metni ancak bölüm açıldığında, seçilen sürüm için tek bir OPS isteğiyle çekilir. Sonuç sunucuda 24 saat, tarayıcıda oturum boyunca saklanır.
+- **Diller.** B yayınlarında istemler üç resmî dilde (EN/DE/FR) gelir, A yayınlarında yalnızca işlem dilinde.
+- **Bağımlılık.** "Independent claim" ve "Refers to claim N" işaretleri PIT tarafından istem metninden türetilir ("claim 1", "claims 1 to 3", "any preceding claim", "Anspruch", "revendication"). Bu işaretler biçimsel bir okumadır; hukuki kategori değerlendirmesi değildir.
+- **Hukuki uyarılar.** Durum sınıflandırmasına göre bir not gösterilir. Örnekler: hükümsüz kılınan patentte "yalnızca referans için"; değiştirilmiş haliyle sürdürülen ama B2'si henüz verilerde olmayan patentte "B1 istemleri sürdürülen metin değildir".
+- **Kanalın kontrolü:** `/api/health?check=1&number=EP2962690&claims=B1` istemleri çeker ve dil, istem sayısı ve bağımsız istem özetini döner.
+- PIT Manual'da istem bölümü yoktur. Manuel girişler EPO'ya istek göndermez.
 
 ---
 
@@ -312,6 +329,7 @@ Production'da `PIT_DEMO_MODE` tanımlanmamalıdır (demo verisi kapalı kalır).
 Neyin doğrulandığını ve neyin doğrulanamadığını açıkça belirtmek için:
 
 - ✅ **Doğrulandı:** XML parser ve normalizasyon, gerçek OPS v3.2 Register yanıtlarıyla (fixture'lar). OAuth akışı, hata eşlemesi ve rate limiting, OPS Reference Guide v1.3.20'ye göre yazıldı ve mock `fetch` ile test edildi. UI, timeline ve PNG export tarayıcıda (Chromium) test edildi. Production build başarılı.
+- ⚠️ **İstemler canlı test edilmedi:** `published-data/.../claims` isteği ve parser, gerçek bir OPS yanıtıyla (fixture) ve mock `fetch` ile test edildi. Canlı kontrol için yukarıdaki health çağrısı kullanılmalıdır.
 - ⚠️ **Canlı test edilemedi:** Geliştirme ortamının ağ politikası `ops.epo.org` ve `register.epo.org` adreslerine erişimi engelliyordu ve credentials sağlanmamıştı. Gerçek API ile ilk çalıştırmada bir EP numarasıyla uçtan uca kontrol yapılmalıdır.
 - ⚠️ **Resmî listesi bulunamadı:** İtiraz ve temyize özgü procedural-step kodları, event kodları ve duruşma tarihine ait `step-date-type` değerleri. Bu kayıtlar faz özniteliği ve açıklama metinleriyle sınıflandırılır. Tanınmayan kayıtlar "All Events" görünümünde ham metinleriyle gösterilir. Resmî liste için: https://register.epo.org/allEvents?lng=en ve PATSTAT EP Register veri kataloğu.
 - ❌ **Kapsam dışı (resmî servis yok):** yapılandırılmış itiraz gerekçeleri, doküman listesi, Boards of Appeal karar API'si.

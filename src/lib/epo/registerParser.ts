@@ -92,6 +92,7 @@ function documentId(ref: unknown): RawDocumentId | null {
     docNumber: text(child(d, "doc-number")),
     kind: text(child(d, "kind")),
     date: dateOf(d),
+    gazette: attr(ref, "change-gazette-num"),
   };
 }
 

@@ -10,6 +10,8 @@ export interface RawDocumentId {
   docNumber: string | null;
   kind: string | null;
   date: ISODate | null;
+  /** change-gazette-num of the reference (European Patent Bulletin issue), when present. */
+  gazette?: string | null;
 }
 
 export interface RawProceduralStep {
