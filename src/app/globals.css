@@ -12,10 +12,16 @@
 
 
 
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/courier-latin-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/courier-latin-ext-400.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/courier-latin-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/courier-latin-ext-700.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
 @theme {
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-serif: var(--font-sans);
   --font-mono: var(--font-sans);
+  --font-type: "Courier Prime", "Courier New", ui-monospace, monospace; /* typewriter, for legal documents */
 
   /* Palette: orange and white, charcoal ink. Change the brand here only. */
   --color-orange: #f07f22;        /* brand orange (fills, rules, accents) */
@@ -114,3 +120,48 @@ body {
   .pit-rise, .pit-draw, .pit-pop { animation: none; }
   .pit-reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* ── Legal document sheets (Opposition / Appeal) ── */
+.pit-paper {
+  background-color: #fbf8f1;
+  /* fine paper grain */
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.18  0 0 0 0.07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0) 30%);
+  box-shadow:
+    0 1px 1px rgba(60, 40, 10, 0.06),
+    0 6px 18px rgba(60, 40, 10, 0.08),
+    0 24px 48px -24px rgba(60, 40, 10, 0.18);
+}
+/* sheets stacked underneath */
+.pit-paper-stack { position: relative; }
+.pit-paper-stack::before,
+.pit-paper-stack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f4efe3;
+  border-radius: 2px;
+  box-shadow: 0 2px 8px rgba(60, 40, 10, 0.08);
+  z-index: -1;
+}
+.pit-paper-stack::before { transform: rotate(-0.9deg) translate(-4px, 6px); }
+.pit-paper-stack::after { transform: rotate(0.7deg) translate(5px, 10px); background: #efe9db; }
+.font-type { font-family: var(--font-type); }
+/* ruled ledger lines */
+.pit-ruled > * { border-bottom: 1px dashed rgba(90, 70, 40, 0.22); }
+/* worn ink for stamps */
+.pit-ink {
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='120'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' seed='7'/><feComponentTransfer><feFuncA type='discrete' tableValues='0 1 1 1 1 1 1 1'/></feComponentTransfer></filter><rect width='100%' height='100%' fill='black' filter='url(%23w)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='120'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' seed='7'/><feComponentTransfer><feFuncA type='discrete' tableValues='0 1 1 1 1 1 1 1'/></feComponentTransfer></filter><rect width='100%' height='100%' fill='black' filter='url(%23w)'/></svg>");
+  -webkit-mask-size: 220px 120px;
+  mask-size: 220px 120px;
+  mix-blend-mode: multiply;
+}
+@keyframes pit-stamp {
+  0% { opacity: 0; transform: rotate(var(--r, -8deg)) scale(1.6); }
+  60% { opacity: 1; transform: rotate(var(--r, -8deg)) scale(0.96); }
+  100% { opacity: 1; transform: rotate(var(--r, -8deg)) scale(1); }
+}
+.pit-stamp-in { animation: pit-stamp 420ms cubic-bezier(0.3, 1.2, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) { .pit-stamp-in { animation: none; transform: rotate(var(--r, -8deg)); } }

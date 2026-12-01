@@ -257,8 +257,8 @@ export function PitApp() {
                     openManual("", c, key);
                   }}
                 />
-                <OppositionPanel result={state.data} number="04" tone="white" />
-                <AppealPanel result={state.data} number="05" tone="sand" />
+                <OppositionPanel result={state.data} number="04" tone="desk" />
+                <AppealPanel result={state.data} number="05" tone="desk" />
                 <div className="mx-auto max-w-6xl px-5 pt-6 pb-2 sm:px-8">
                   <ResultFooter result={state.data} />
                 </div>

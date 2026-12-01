@@ -1,6 +1,6 @@
 import { Reveal } from "./Reveal";
 
-export type SectionTone = "white" | "sand";
+export type SectionTone = "white" | "sand" | "desk";
 
 interface SectionProps {
   id?: string;
@@ -26,7 +26,7 @@ export function Section({ id, title, number, tone = "white", actions, children, 
     <section
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
-      className={`scroll-mt-[150px] md:scroll-mt-[72px] ${band ? `${tone === "sand" ? "bg-sand" : "bg-white"} py-16 sm:py-20` : "pt-10"} ${className}`}
+      className={`scroll-mt-[150px] md:scroll-mt-[72px] ${band ? `${tone === "sand" ? "bg-sand" : tone === "desk" ? "bg-[#ebe7df]" : "bg-white"} py-16 sm:py-20` : "pt-10"} ${className}`}
     >
       <div className={band ? "mx-auto max-w-6xl px-5 sm:px-8" : ""}>
         <Wrap band={band}>
