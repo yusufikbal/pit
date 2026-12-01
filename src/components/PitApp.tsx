@@ -8,29 +8,26 @@ import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNum
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
-import { DemoBanner, DemoCatalog } from "./DemoNotice";
 import { ErrorState } from "./ErrorState";
+import { HeroMotif } from "./HeroMotif";
 import { HistoryList } from "./HistoryList";
 import { HorizontalTimeline } from "./HorizontalTimeline";
 import { LoadingState } from "./LoadingState";
 import { Logo } from "./Logo";
 import { ManualMode } from "./ManualMode";
-import { ModeSwitch, type DataMode } from "./ModeSwitch";
+import { ModeSwitch, type AppMode } from "./ModeSwitch";
 import { OppositionPanel } from "./OppositionPanel";
 import { PatentOverview } from "./PatentOverview";
 import { PatentSearch } from "./PatentSearch";
 import { ResultDeadlines } from "./ResultDeadlines";
 import { SectionNav, type NavItem } from "./SectionNav";
-import { TextButton } from "./Section";
 
 type State =
   | { phase: "idle" }
-  | { phase: "loading"; query: string; display: string; mode: DataMode }
-  | { phase: "success"; query: string; data: PatentResult; mode: DataMode }
-  | { phase: "error"; query: string; error: ApiErrorBody; mode: DataMode }
+  | { phase: "loading"; query: string; display: string }
+  | { phase: "success"; query: string; data: PatentResult }
+  | { phase: "error"; query: string; error: ApiErrorBody }
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number };
-
-const MODE_KEY = "pit.mode.v1";
 
 const RESULT_SECTIONS: NavItem[] = [
   { id: "overview", label: "Overview", number: "01" },
@@ -42,7 +39,6 @@ const RESULT_SECTIONS: NavItem[] = [
 
 export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
-  const [mode, setModeState] = useState<DataMode>("live");
   const [searchKey, setSearchKey] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
   const requestId = useRef(0);
@@ -56,23 +52,14 @@ export function PitApp() {
     window.history.replaceState(null, "", url);
   };
 
-  const setMode = useCallback((m: DataMode) => {
-    setModeState(m);
-    try {
-      window.localStorage.setItem(MODE_KEY, m);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const search = useCallback(async (input: string, searchMode: DataMode, opts: { push?: boolean } = {}) => {
+  const search = useCallback(async (input: string, opts: { push?: boolean } = {}) => {
     let display = input;
     try {
       display = normalizePatentNumber(input).display;
     } catch (e) {
       if (e instanceof InvalidPatentNumberError) {
         controllerRef.current?.abort();
-        setState({ phase: "error", query: input, mode: searchMode, error: { code: "INVALID_PATENT_NUMBER", message: e.message } });
+        setState({ phase: "error", query: input, error: { code: "INVALID_PATENT_NUMBER", message: e.message } });
         return;
       }
     }
@@ -82,11 +69,11 @@ export function PitApp() {
     controllerRef.current = controller;
     const id = ++requestId.current;
     // Clear previous results immediately so data from two patents never mixes.
-    setState({ phase: "loading", query: input, display, mode: searchMode });
-    if (opts.push !== false) setUrl({ manual: null, q: display, demo: searchMode === "demo" ? "1" : null });
+    setState({ phase: "loading", query: input, display });
+    if (opts.push !== false) setUrl({ manual: null, demo: null, q: display });
 
     try {
-      const res = await fetch(`/api/patent?number=${encodeURIComponent(input)}&mode=${searchMode}`, { signal: controller.signal });
+      const res = await fetch(`/api/patent?number=${encodeURIComponent(input)}`, { signal: controller.signal });
       let body: ApiResponse;
       try {
         body = (await res.json()) as ApiResponse;
@@ -95,18 +82,18 @@ export function PitApp() {
       }
       if (id !== requestId.current) return; // a newer search started
       if (body.ok) {
-        setState({ phase: "success", query: input, data: body.data, mode: searchMode });
+        setState({ phase: "success", query: input, data: body.data });
         recordHistory({
-          source: searchMode,
+          source: "live",
           number: body.data.patent.publicationNumber,
           title: body.data.patent.title,
           statusCode: body.data.status.code,
           statusLabel: body.data.status.label,
         });
-      } else setState({ phase: "error", query: input, error: body.error, mode: searchMode });
+      } else setState({ phase: "error", query: input, error: body.error });
     } catch (e) {
       if ((e as Error).name === "AbortError" || id !== requestId.current) return;
-      setState({ phase: "error", query: input, mode: searchMode, error: { code: "EPO_API_UNAVAILABLE", message: "The PIT server could not be reached." } });
+      setState({ phase: "error", query: input, error: { code: "EPO_API_UNAVAILABLE", message: "The PIT server could not be reached." } });
     }
   }, []);
 
@@ -115,6 +102,7 @@ export function PitApp() {
     requestId.current++;
     setState({ phase: "manual", query, initialCase, caseKey, nonce: Date.now() });
     setUrl({ q: null, demo: null, manual: "1" });
+    window.scrollTo({ top: 0 });
   }, []);
 
   const goHome = useCallback(() => {
@@ -127,29 +115,24 @@ export function PitApp() {
 
   const openEntry = useCallback(
     (e: HistoryEntry) => {
-      if (e.source === "manual") {
-        openManual("", null, e.key);
-      } else {
-        setMode(e.source);
+      if (e.source === "manual") openManual("", null, e.key);
+      else {
         setSearchKey((k) => k + 1);
-        void search(e.number, e.source);
+        void search(e.number);
       }
     },
-    [openManual, search, setMode],
+    [openManual, search],
   );
 
-  // Initial state from URL (?q=…&demo=1, ?manual=1) and the remembered mode.
+  const changeMode = (m: AppMode) => {
+    if (m === "manual") {
+      if (state.phase !== "manual") openManual(state.phase === "idle" ? "" : state.query);
+    } else if (state.phase === "manual") goHome();
+  };
+
+  // Initial state from the URL (?q=…, ?manual=1).
   useEffect(() => {
     const params = new URL(window.location.href).searchParams;
-    let m: DataMode = "live";
-    try {
-      if (window.localStorage.getItem(MODE_KEY) === "demo") m = "demo";
-    } catch {
-      /* ignore */
-    }
-    if (params.get("demo") === "1") m = "demo";
-    if (params.get("demo") === "0") m = "live";
-    setModeState(m);
     if (params.get("manual") === "1" || params.get("mode") === "manual") {
       setState({ phase: "manual", query: "", initialCase: null, caseKey: null, nonce: Date.now() });
       return;
@@ -157,111 +140,84 @@ export function PitApp() {
     const q = params.get("q");
     if (q) {
       setSearchKey((k) => k + 1);
-      void search(q, m, { push: false });
+      void search(q, { push: false });
     }
   }, [search]);
 
   const searched = state.phase !== "idle";
   const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
-  const changeMode = (m: DataMode) => {
-    setMode(m);
-    if (state.phase === "success" || state.phase === "error") {
-      // Re-run the current query in the newly chosen mode; never mix modes.
-      void search(state.query, m);
-    }
-  };
+  const appMode: AppMode = state.phase === "manual" ? "manual" : "live";
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
       {!searched ? (
-        <div className="flex flex-1 flex-col items-center px-5">
-          <div className="flex w-full max-w-[640px] flex-col items-center" style={{ paddingTop: "max(56px, calc(34vh - 140px))" }}>
-            <Logo height={64} showTagline />
-            <div className="mt-12 w-full">
-              <PatentSearch key={searchKey} initialValue="" onSearch={(v) => void search(v, mode)} />
+        <>
+          <section className="relative isolate flex min-h-[100svh] flex-col items-center overflow-hidden bg-[linear-gradient(180deg,#ffffff_0%,#ffffff_45%,#fff6ee_100%)] px-5">
+            <HeroMotif />
+            <div className="relative flex w-full max-w-[640px] flex-1 flex-col items-center justify-center pb-28">
+              <div className="pit-rise" style={{ animationDelay: "40ms" }}>
+                <Logo height={72} showTagline />
+              </div>
+              <div className="pit-rise mt-12 w-full" style={{ animationDelay: "140ms" }}>
+                <PatentSearch key={searchKey} initialValue="" onSearch={(v) => void search(v)} />
+              </div>
+              <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
+                <ModeSwitch mode="live" onChange={changeMode} />
+              </div>
             </div>
-            <div className="mt-6 flex flex-col items-center gap-5">
-              <ModeSwitch mode={mode} onChange={changeMode} />
-              <button
-                type="button"
-                onClick={() => openManual("")}
-                className="rounded-[4px] px-3 py-1.5 text-[14px] font-medium text-mute transition-colors hover:bg-black/[0.05] hover:text-ink"
-              >
-                Enter dates manually
-              </button>
-            </div>
-          </div>
-          <div className="mt-16 flex w-full max-w-[720px] flex-col gap-12 pb-20">
-            {mode === "demo" && (
-              <DemoCatalog
-                onPick={(n) => {
-                  setSearchKey((k) => k + 1);
-                  void search(n, "demo");
-                }}
-              />
-            )}
+          </section>
+          <div className="mx-auto w-full max-w-[720px] px-5 py-16">
             <HistoryList onOpen={openEntry} />
           </div>
-        </div>
+        </>
       ) : (
         <>
-          <header className="pit-fade-down sticky top-0 z-30 bg-white/95 backdrop-blur-sm">
-            <div className="mx-auto flex h-auto max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 sm:px-8 md:h-14 md:flex-nowrap md:py-0">
+          <header className="pit-fade-down sticky top-0 z-30 border-b border-black/[0.06] bg-white/90 backdrop-blur-md">
+            <div className="mx-auto flex h-auto max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 sm:px-8 md:h-16 md:flex-nowrap md:py-0">
               <button
                 type="button"
                 onClick={goHome}
                 aria-label="PIT home"
                 className="shrink-0 rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
               >
-                <Logo height={24} />
+                <Logo height={26} />
               </button>
               <div className="order-3 w-full md:order-none md:flex md:flex-1 md:justify-center">
                 {state.phase === "success" ? (
                   <SectionNav items={RESULT_SECTIONS} />
-                ) : (
-                  <p className="hidden text-[14px] font-medium text-ink/80 md:block">Patent İtiraz Takip</p>
+                ) : state.phase === "manual" ? (
+                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Manual entry</p>
+                ) : null}
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-3">
+                {state.phase !== "manual" && (
+                  <div className="hidden w-[230px] lg:block">
+                    <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v)} compact />
+                  </div>
                 )}
-              </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                <div className="hidden w-[220px] lg:block">
-                  <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
-                </div>
-                <ModeSwitch mode={mode} onChange={changeMode} showNote={false} />
-                {state.phase !== "manual" && <TextButton onClick={() => openManual(state.query)}>Manual</TextButton>}
+                <ModeSwitch mode={appMode} onChange={changeMode} showNote={false} />
               </div>
             </div>
-            <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
-              <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={(v) => void search(v, mode)} compact />
-            </div>
+            {state.phase !== "manual" && (
+              <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
+                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={(v) => void search(v)} compact />
+              </div>
+            )}
           </header>
 
           <main className="flex-1" aria-live="polite">
             {state.phase === "loading" && (
               <div className="mx-auto max-w-6xl px-5 sm:px-8">
-                <LoadingState number={state.display} demo={state.mode === "demo"} />
+                <LoadingState number={state.display} />
               </div>
             )}
             {state.phase === "error" && (
-              <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-                <ErrorState
-                  error={state.error}
-                  onRetry={() => void search(state.query, state.mode)}
-                  onManual={() => openManual(state.query)}
-                  onDemo={
-                    state.mode === "live"
-                      ? () => {
-                          setMode("demo");
-                          setState({ phase: "idle" });
-                          setSearchKey((k) => k + 1);
-                          setUrl({ q: null, demo: "1" });
-                        }
-                      : undefined
-                  }
-                />
+              <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+                <ErrorState error={state.error} onRetry={() => void search(state.query)} onManual={() => openManual(state.query)} />
               </div>
             )}
             {state.phase === "manual" && (
-              <div className="mx-auto max-w-6xl px-5 pt-12 sm:px-8">
+              <div>
                 <ManualMode
                   key={state.nonce}
                   prefill={state.query}
@@ -273,19 +229,27 @@ export function PitApp() {
               </div>
             )}
             {state.phase === "success" && (
-              <div key={state.data.retrievedAt + state.data.normalizedNumber} className="pit-fade-up">
-                {state.data.dataSource === "demo" && <DemoBanner result={state.data} />}
-                <section id="overview" aria-label="Overview" className="scroll-mt-[150px] bg-white pt-14 pb-16 sm:pb-20 md:scroll-mt-[72px]">
-                  <div className="mx-auto max-w-6xl space-y-10 px-5 sm:px-8">
+              <div key={state.data.retrievedAt + state.data.normalizedNumber}>
+                <section
+                  id="overview"
+                  aria-label="Overview"
+                  className="relative isolate scroll-mt-[150px] overflow-hidden bg-ink text-white md:scroll-mt-[72px]"
+                >
+                  <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+                  <div className="mx-auto max-w-6xl space-y-10 px-5 pt-14 pb-16 sm:px-8 sm:pt-16 sm:pb-20">
                     <PatentOverview result={state.data} />
-                    <DataQualityNotice result={state.data} />
                   </div>
                 </section>
-                <HorizontalTimeline result={state.data} number="02" tone="sand" />
+                {state.data.dataQuality.missing.length + state.data.dataQuality.warnings.length > 0 && (
+                  <div className="mx-auto max-w-6xl px-5 pt-8 sm:px-8">
+                    <DataQualityNotice result={state.data} />
+                  </div>
+                )}
+                <HorizontalTimeline result={state.data} number="02" tone="white" />
                 <ResultDeadlines
                   result={state.data}
                   number="03"
-                  tone="white"
+                  tone="sand"
                   onEdit={() => {
                     const c = resultToManualCase(state.data);
                     const key = historyKey("manual", c.publicationNumber);
@@ -293,9 +257,9 @@ export function PitApp() {
                     openManual("", c, key);
                   }}
                 />
-                <OppositionPanel result={state.data} number="04" tone="sand" />
-                <AppealPanel result={state.data} number="05" tone="white" />
-                <div className="mx-auto max-w-6xl px-5 pb-6 sm:px-8">
+                <OppositionPanel result={state.data} number="04" tone="white" />
+                <AppealPanel result={state.data} number="05" tone="sand" />
+                <div className="mx-auto max-w-6xl px-5 pt-6 pb-2 sm:px-8">
                   <ResultFooter result={state.data} />
                 </div>
               </div>

@@ -1,3 +1,5 @@
+import { Reveal } from "./Reveal";
+
 export type SectionTone = "white" | "sand";
 
 interface SectionProps {
@@ -27,19 +29,28 @@ export function Section({ id, title, number, tone = "white", actions, children, 
       className={`scroll-mt-[150px] md:scroll-mt-[72px] ${band ? `${tone === "sand" ? "bg-sand" : "bg-white"} py-16 sm:py-20` : "pt-10"} ${className}`}
     >
       <div className={band ? "mx-auto max-w-6xl px-5 sm:px-8" : ""}>
-        <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${band ? "mb-10" : "mb-6"}`}>
-          <h2
-            id={id ? `${id}-title` : undefined}
-            className={`font-medium tracking-[-0.01em] text-ink ${band ? "text-[32px] leading-tight" : "text-[22px]"}`}
-          >
-            {title}
-          </h2>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </header>
-        {children}
+        <Wrap band={band}>
+          <header className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${band ? "mb-10" : "mb-6"}`}>
+            <div>
+              {band && <span className="mb-4 block h-[3px] w-10 rounded-full bg-orange" aria-hidden />}
+              <h2
+                id={id ? `${id}-title` : undefined}
+                className={`font-medium tracking-[-0.015em] text-ink ${band ? "text-[34px] leading-tight" : "text-[22px]"}`}
+              >
+                {title}
+              </h2>
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          </header>
+          {children}
+        </Wrap>
       </div>
     </section>
   );
+}
+
+function Wrap({ band, children }: { band: boolean; children: React.ReactNode }) {
+  return band ? <Reveal>{children}</Reveal> : <>{children}</>;
 }
 
 export function EmptyNote({ title, children, tone = "neutral" }: { title: string; children?: React.ReactNode; tone?: "neutral" | "warn" }) {

@@ -30,7 +30,7 @@ import { DeadlinesPanel } from "./DeadlinesPanel";
 import { HistoryList } from "./HistoryList";
 import { HorizontalTimeline } from "./HorizontalTimeline";
 import { LegalStatus } from "./LegalStatus";
-import { Section, TextButton } from "./Section";
+import { Section } from "./Section";
 
 const OD_OUTCOMES: { value: OdOutcome; label: string }[] = [
   { value: "", label: "No decision yet" },
@@ -159,29 +159,45 @@ export function ManualMode({
   const hasGrant = !!result.patent.grantDate;
 
   return (
-    <div className="space-y-10 pit-fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl">
-          <h1 className="font-serif text-[28px] leading-tight font-semibold text-navy">Manual entry</h1>
-          <p className="mt-2 text-[14.5px] text-stone-600">
-            Enter the dates from the Register or from the EPO communications. PIT calculates the opposition and appeal
-            time limits as you type. Nothing is retrieved from the EPO, and cases are stored in this browser only.
-          </p>
+    <div>
+      <section className="relative isolate overflow-hidden bg-ink text-white">
+        <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+        <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-8 px-5 pt-14 pb-14 sm:px-8">
+          <div className="pit-rise max-w-2xl">
+            <p className="flex items-center gap-3 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">
+              <span className="h-px w-8 bg-orange" aria-hidden />
+              PIT Manual
+            </p>
+            <h1 className="mt-5 text-[44px] leading-[1.05] font-medium tracking-[-0.02em]">Manual entry</h1>
+            <p className="mt-4 text-[15px] leading-relaxed text-white/65">
+              Enter the dates from the Register or from the EPO communications. PIT calculates the opposition and appeal
+              time limits as you type. Nothing is retrieved from the EPO; cases are stored in this browser only.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                keyRef.current = null;
+                fallbackId.current = newId("case");
+                setC(emptyCase(""));
+              }}
+              className="h-10 rounded-[4px] bg-orange px-6 text-[14px] font-medium text-white transition-colors hover:bg-orange-strong"
+            >
+              New case
+            </button>
+            <button
+              type="button"
+              onClick={onBack}
+              className="h-10 rounded-[4px] bg-white/10 px-6 text-[14px] font-medium text-white transition-colors hover:bg-white/20"
+            >
+              Back to search
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-5">
-          <TextButton
-            onClick={() => {
-              keyRef.current = null;
-              fallbackId.current = newId("case");
-              setC(emptyCase(""));
-            }}
-          >
-            New case
-          </TextButton>
-          <TextButton onClick={onBack}>Back to search</TextButton>
-        </div>
-      </div>
+      </section>
 
+      <div className="mx-auto max-w-6xl space-y-10 px-5 pt-12 sm:px-8">
       <HistoryList title="Saved manual cases" filter={["manual"]} limit={5} onOpen={onOpenEntry} />
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
@@ -369,6 +385,7 @@ export function ManualMode({
           <ResultFooter result={result} />
         </>
       )}
+      </div>
     </div>
   );
 }

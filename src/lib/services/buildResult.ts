@@ -36,6 +36,7 @@ import {
   classifyAppealResult,
   classifyRecord,
   formatAppealNumber,
+  phaseFromStepPhase,
 } from "./recordClassifier";
 
 export const EVENT_TITLES: Record<TimelineEventType, string> = {
@@ -391,6 +392,90 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
 
   for (const step of raw.proceduralSteps) {
     const text = stepDescription(step);
+    const stepPhase = phaseFromStepPhase(step.phase, text); // null = examination, fees, … (not relevant)
+    const dateOf = (type: string) => step.dates.find((x) => x.type === type)?.date ?? null;
+    const src0 = docSrc(`procedural step ${step.code ?? ""}`.trim(), step.id, step.code);
+
+    // ── Step codes verified against live OPS data (EP2962690) ──
+    // ORAL: DATE_OF_REQUEST = date of the hearing; DATE_OF_DISPATCH = dispatch of the minutes.
+    if (step.code === "ORAL" || /^oral proceedings$/i.test(text)) {
+      if (!stepPhase || stepPhase === "grant" || stepPhase === "other") continue;
+      const ph = stepPhase;
+      const hearingDate = dateOf("DATE_OF_REQUEST");
+      const minutesDate = dateOf("DATE_OF_DISPATCH");
+      if (hearingDate) hearings.push({ date: hearingDate, phase: ph, source: src0 });
+      if (minutesDate) {
+        minutes.push({ date: minutesDate, phase: ph });
+        const m: Candidate = {
+          type: "OTHER",
+          title: ph === "appeal" ? "Minutes of Appeal Oral Proceedings" : "Minutes of Oral Proceedings",
+          date: minutesDate,
+          dateKind: "Date of dispatch",
+          phase: ph,
+          source: src0,
+          priority: 1,
+          normText: `minutes ${step.id ?? minutesDate}`,
+          key: false,
+        };
+        if (ph === "appeal") appealStepCandidates.push(m);
+        else candidates.push(m);
+      }
+      if (hearingDate || minutesDate) continue;
+    }
+    // OBSO: invitation to the proprietor to file observations; DATE_OF_REPLY = proprietor's reply.
+    if ((step.code === "OBSO" || /invitation to (the )?proprietor to file observations/i.test(text)) && stepPhase === "opposition") {
+      const invited = dateOf("DATE_OF_DISPATCH");
+      const reply = dateOf("DATE_OF_REPLY");
+      if (invited) {
+        candidates.push({
+          type: "OTHER",
+          title: "Proprietor Invited to Reply",
+          date: invited,
+          dateKind: "Date of dispatch",
+          description: text,
+          phase: "opposition",
+          source: src0,
+          priority: 1,
+          normText: `obso ${step.id ?? invited}`,
+          key: false,
+        });
+      }
+      if (reply) {
+        proprietorResponses.push(reply);
+        candidates.push({
+          type: "PROPRIETOR_RESPONSE",
+          date: reply,
+          dateKind: "Date of reply",
+          description: "Reply of the patent proprietor to the notice(s) of opposition.",
+          phase: "opposition",
+          source: src0,
+          priority: 1,
+        });
+      }
+      if (invited || reply) continue;
+    }
+    // REVO: revocation of the patent. When the Register also records the date of revocation
+    // (biblio) or a Board revoked the patent, this step only implements that decision and is
+    // not a separate Opposition Division decision.
+    if (step.code === "REVO" || /^revocation of the patent$/i.test(text)) {
+      const boardRevoked = raw.appeals.some((a) => classifyAppealResult(a.result) === "revoked");
+      if (raw.revocationDate || boardRevoked) {
+        const effective = dateOf("DATE_EFFECTIVE");
+        if (effective && !raw.revocationDate) {
+          candidates.push({
+            type: "PATENT_REVOKED",
+            title: "Revocation Takes Effect",
+            date: effective,
+            dateKind: "Date effective",
+            phase: "appeal",
+            source: src0,
+            priority: 1,
+          });
+        }
+        continue;
+      }
+    }
+
     const preClass = classifyRecord({ text, phase: step.phase, dateType: null });
     if (!preClass) continue;
     const d = primaryStepDate(

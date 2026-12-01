@@ -43,23 +43,14 @@ npm run build
 npm start
 ```
 
-### Çalışma modları: Live ve Demo
+### Çalışma modları: PIT Live ve PIT Manual
 
-Arama çubuğunun altındaki anahtarla seçilir; seçim tarayıcıda hatırlanır (`?demo=1` linki de çalışır).
-
-| Mod | Veri | Etiket |
-|---|---|---|
-| **Live** (varsayılan) | Yalnızca EPO OPS üzerinden gerçek Register verisi. API erişilemezse açık bir hata gösterilir; **demo veri asla yerine konmaz.** | — |
-| **Demo** | Yalnızca demo kataloğundaki patentler. Diğer numaralar "Not in demo data" hatası verir. | Üstte "DEMO MODE" şeridi, sonuçta demo kutusu, PNG'de "DEMO DATA" satırı |
-
-Demo kataloğu:
-
-| Numara | İçerik |
+| Mod | Ne yapar |
 |---|---|
-| EP2962690 | **Register extract (snapshot 30.11.2026)**: kullanıcının sağladığı Register çıktılarından elle aktarıldı (15 itiraz, OD ara kararı, T 295/22 altında 12 temyiz, Board'un hükümsüzlük kararı, R 6/25 yeniden inceleme talebi). Statik; canlı veri değildir, güncellenmez. |
-| EP9000001–EP9000007 | **Kurgusal** senaryolar (itiraz yok, itiraz devam ediyor, temyiz devam ediyor, kesin hükümsüz, remittal, itiraz süresi açık, temyizde değiştirilmiş). |
+| **PIT Live** | EP numarasıyla European Patent Register verisini EPO OPS üzerinden çeker. API erişilemezse açık bir hata gösterilir; yerine başka veri konmaz. |
+| **PIT Manual** | Tarihler elle girilir, itiraz ve temyiz süreleri otomatik hesaplanır (bkz. Manuel mod). |
 
-Demo modu sunucuda `PIT_DEMO_MODE=false` ile kapatılabilir.
+Demo verisi kullanıcı arayüzünden kaldırıldı ve sunucuda varsayılan olarak kapalıdır. Kod ve testler için tutulur; geliştirmede `PIT_DEMO_MODE=true` ile yalnızca API'de (`mode=demo`) açılabilir.
 
 ### API onayı geldiğinde
 
@@ -98,7 +89,7 @@ Kimlik doğrulama tamamen sunucu tarafında yapılır (OAuth 2.0 client credenti
 | `EPO_OPS_BASE_URL` | hayır | `https://ops.epo.org/3.2` | OPS taban URL'i |
 | `EPO_TIMEOUT_MS` | hayır | `15000` | İstek başına zaman aşımı |
 | `PIT_CACHE_TTL_SECONDS` | hayır | `3600` | Register yanıtlarının sunucu cache süresi |
-| `PIT_DEMO_MODE` | hayır | `true` | `false`: Demo modunu kapatır |
+| `PIT_DEMO_MODE` | hayır | kapalı | `true`: demo verisini API'de açar (yalnızca geliştirme/test) |
 
 ---
 
@@ -268,7 +259,7 @@ src/
 ## Test
 
 ```bash
-npm test            # vitest, 118 test
+npm test            # vitest, 125 test
 npm run typecheck
 npm run lint
 ```
@@ -310,7 +301,7 @@ EXPOSE 3000
 CMD ["npm", "start"]
 ```
 
-Demo modu production'da da kullanılabilir, ama yalnızca kullanıcı açıkça seçtiğinde ve her zaman etiketli olarak. Kapatmak için `PIT_DEMO_MODE=false`.
+Production'da `PIT_DEMO_MODE` tanımlanmamalıdır (demo verisi kapalı kalır).
 
 ---
 

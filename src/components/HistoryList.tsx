@@ -5,9 +5,9 @@ import { HISTORY_EVENT, loadHistory, migrateLegacyDraft, removeHistory, type His
 import { statusColor } from "./LegalStatus";
 
 const SOURCE: Record<HistorySource, { label: string; title: string }> = {
-  live: { label: "Register", title: "Retrieved from the European Patent Register" },
+  live: { label: "PIT Live", title: "Retrieved from the European Patent Register" },
   demo: { label: "Demo", title: "Demo data" },
-  manual: { label: "Manual", title: "Entered manually" },
+  manual: { label: "PIT Manual", title: "Entered manually" },
 };
 
 function relative(iso: string) {
@@ -48,7 +48,7 @@ export function HistoryList({
 }) {
   const all = useHistory();
   const [expanded, setExpanded] = useState(false);
-  const items = all.filter((e) => !filter || filter.includes(e.source));
+  const items = all.filter((e) => e.source !== "demo" && (!filter || filter.includes(e.source)));
   if (items.length === 0) return null;
   const shown = expanded ? items : items.slice(0, limit);
 

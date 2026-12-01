@@ -21,8 +21,10 @@ export function PatentSearch({ initialValue = "", onSearch, compact = false, dis
   return (
     <form role="search" onSubmit={submit} className="w-full" aria-label="Search European patent">
       <div
-        className={`relative flex items-center rounded-[4px] bg-sand transition-[box-shadow,background-color] focus-within:bg-white focus-within:shadow-[inset_0_0_0_1.5px_#171a20] ${
-          compact ? "h-9" : "h-14"
+        className={`relative flex items-center transition-[box-shadow,background-color] ${
+          compact
+            ? "h-9 rounded-[6px] bg-black/[0.05] focus-within:bg-white focus-within:shadow-[inset_0_0_0_1.5px_#171a20]"
+            : "h-[60px] rounded-[12px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.07)] focus-within:shadow-[0_0_0_2px_#f07f22,0_8px_28px_rgba(240,127,34,0.18)]"
         }`}
       >
         <input
@@ -36,7 +38,7 @@ export function PatentSearch({ initialValue = "", onSearch, compact = false, dis
           placeholder="Enter an EP patent number"
           aria-label="EP patent number"
           className={`h-full w-full bg-transparent pr-12 text-stone-900 outline-none placeholder:text-mute tabular ${
-            compact ? "pl-3.5 text-[14.5px]" : "pl-5 text-[17px]"
+            compact ? "pl-3.5 text-[14px]" : "pl-6 text-[17px]"
           }`}
         />
         <button

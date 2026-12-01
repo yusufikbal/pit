@@ -14,9 +14,10 @@ export function getCredentials(): { key: string; secret: string } | null {
 }
 
 /**
- * Demo mode serves clearly labelled demo data when — and only when — the user
- * explicitly selects Demo mode. It can be switched off with PIT_DEMO_MODE=false.
+ * Demo data (API parameter mode=demo) is switched off. It is kept only for
+ * development and tests and can be re-enabled with PIT_DEMO_MODE=true.
+ * The user interface offers PIT Live and PIT Manual only.
  */
 export function demoModeEnabled(): boolean {
-  return process.env.PIT_DEMO_MODE !== "false";
+  return process.env.PIT_DEMO_MODE === "true";
 }

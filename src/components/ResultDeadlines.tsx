@@ -1,6 +1,6 @@
 import { computeDeadlines } from "@/lib/manual/deadlines";
 import { resultToManualCase } from "@/lib/manual/fromResult";
-import { todayIso } from "@/lib/dates";
+import { formatDate, todayIso } from "@/lib/dates";
 import type { PatentResult } from "@/lib/types";
 import { DeadlinesPanel } from "./DeadlinesPanel";
 import { Section, TextButton, type SectionTone } from "./Section";
@@ -41,12 +41,40 @@ export function ResultDeadlines({
         </ul>
       )}
       {open.length > 0 ? (
-        <DeadlinesPanel deadlines={open} compact hideFootnote />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {open.map((d) => {
+            const soon = d.state === "due-soon";
+            return (
+              <article
+                key={d.id}
+                className="rounded-[12px] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05),0_10px_30px_rgba(0,0,0,0.05)]"
+              >
+                <p className="flex items-baseline gap-2">
+                  <span className={`text-[48px] leading-none font-medium tracking-[-0.03em] tabular ${soon ? "text-orange" : "text-ink"}`}>
+                    {d.daysRemaining}
+                  </span>
+                  <span className="text-[14px] text-mute">{d.daysRemaining === 1 ? "day left" : "days left"}</span>
+                </p>
+                <p className="mt-5 text-[16px] font-medium text-ink">{d.label}</p>
+                <p className="mt-1 text-[14px] text-ink/80 tabular">Due {formatDate(d.dueDate)}</p>
+                <p className="mt-3 text-[12.5px] text-mute">{d.legalBasis}</p>
+              </article>
+            );
+          })}
+        </div>
       ) : (
-        <p className="text-[15px] text-stone-700">No time limits are running.</p>
+        <div className="flex items-center gap-4 rounded-[12px] bg-white px-6 py-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <span className="flex size-9 items-center justify-center rounded-full bg-[#2E7D4F]/10 text-[18px] text-[#256B42]" aria-hidden>
+            ✓
+          </span>
+          <div>
+            <p className="text-[16px] font-medium text-ink">No time limits are running</p>
+            <p className="text-[13.5px] text-mute">All calculated time limits for this file have passed.</p>
+          </div>
+        </div>
       )}
       {past.length > 0 && (
-        <details className="group mt-5">
+        <details className="group mt-6">
           <summary className="cursor-pointer list-none text-[13px] font-medium text-brand-blue hover:text-navy">
             Earlier time limits ({past.length}){" "}
             <span className="font-normal text-stone-500">

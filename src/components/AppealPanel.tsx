@@ -33,8 +33,8 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
   const decision =
     appeal.status === "withdrawn" ? OUTCOME.withdrawn : appeal.decision ? OUTCOME[appeal.decision.outcome] : null;
   return (
-    <article className="border-t border-stone-200 first:border-t-0">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 pt-4 pb-3 first:pt-0">
+    <article className="rounded-[12px] bg-white px-6 shadow-[0_1px_2px_rgba(0,0,0,0.05),0_10px_30px_rgba(0,0,0,0.04)]">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line pt-5 pb-4">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h3 className="font-mono text-[19px] font-medium text-ink">{appeal.caseNumber ?? "Appeal"}</h3>
           {appeal.board && <span className="text-[12.5px] text-stone-500">Board {appeal.board}</span>}
@@ -44,7 +44,7 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
           {s.label}
         </span>
       </header>
-      <div className="pb-5">
+      <div className="py-5">
         <Facts
           items={[
             { label: "Board of Appeal decision", value: decision },
@@ -122,13 +122,13 @@ export function AppealPanel({ result, number, tone }: { result: PatentResult; nu
     body = <EmptyNote title="No appeal proceedings">No appeal is recorded in the European Patent Register.</EmptyNote>;
   } else {
     body = (
-      <div>
+      <div className="space-y-5">
         {result.appeals.map((a, i) => (
           <AppealCard key={`${a.rawCaseNumber}-${i}`} appeal={a} />
         ))}
         {result.petitions.map((p, i) => (
-          <article key={`${p.number}-${i}`} className="border-t border-stone-200">
-            <header className="flex flex-wrap items-baseline justify-between gap-3 pt-4 pb-3 first:pt-0">
+          <article key={`${p.number}-${i}`} className="rounded-[12px] bg-white px-6 shadow-[0_1px_2px_rgba(0,0,0,0.05),0_10px_30px_rgba(0,0,0,0.04)]">
+            <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line pt-5 pb-4">
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h3 className="font-mono text-[19px] font-medium text-ink">{p.number ?? "Petition for review"}</h3>
                 <span className="text-[12.5px] text-stone-500">Petition for review (Art. 112a EPC)</span>
@@ -137,7 +137,7 @@ export function AppealPanel({ result, number, tone }: { result: PatentResult; nu
                 {p.status === "pending" ? "Pending" : "Decided"}
               </span>
             </header>
-            <div className="pb-5">
+            <div className="py-5">
               <Facts
                 items={[
                   { label: "Decision", value: p.decisionText, wide: true },

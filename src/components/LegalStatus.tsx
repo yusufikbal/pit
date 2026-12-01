@@ -56,29 +56,45 @@ export function StatusBadge({ code, label }: { code: LegalStatusCode; label: str
 }
 
 /** Current procedural status with its basis. */
-export function LegalStatus({ status, large = false }: { status: LegalStatusT; large?: boolean }) {
+export function LegalStatus({ status, large = false, dark = false }: { status: LegalStatusT; large?: boolean; dark?: boolean }) {
   const c = statusColor(status.code);
+  // On the dark band the status colour is shown by the dot and a tinted panel; text stays light.
+  const panel = large
+    ? dark
+      ? "rounded-[10px] border border-white/10 bg-white/[0.06] px-6 py-5 backdrop-blur-sm"
+      : "rounded-[10px] bg-sand px-6 py-5"
+    : "";
   return (
-    <div className={large ? "rounded-[6px] bg-sand px-6 py-5" : ""}>
+    <div className={panel}>
       {large && (
-        <p className="flex items-center gap-2 text-[13px] text-mute">
-          <span className="size-2 rounded-full" style={{ background: c.dot }} aria-hidden />
+        <p className={`flex items-center gap-2 text-[13px] ${dark ? "text-white/55" : "text-mute"}`}>
+          <span className="relative flex size-2.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full opacity-40" style={{ background: c.dot }} />
+            <span className="relative inline-flex size-2.5 rounded-full" style={{ background: c.dot }} />
+          </span>
           Procedural status
         </p>
       )}
       {large ? (
-        <p className="mt-2 text-[24px] leading-tight font-medium tracking-[-0.01em]" style={{ color: c.text }}>
+        <p
+          className="mt-2.5 text-[26px] leading-tight font-medium tracking-[-0.01em]"
+          style={{ color: dark ? "#ffffff" : c.text }}
+        >
           {status.label}
         </p>
       ) : (
         <StatusBadge code={status.code} label={status.label} />
       )}
-      {status.detail && <p className={`mt-2 text-mute ${large ? "text-[14px]" : "text-[13px]"}`}>{status.detail}</p>}
+      {status.detail && (
+        <p className={`mt-2 ${large ? "text-[14px]" : "text-[13px]"} ${dark ? "text-white/60" : "text-mute"}`}>{status.detail}</p>
+      )}
       <details className="mt-3">
-        <summary className="cursor-pointer list-none text-[13px] font-medium text-ink/70 hover:text-ink">
-          Basis of classification{!status.verified && <span className="ml-1.5 font-normal text-mute">(not fully verified)</span>}
+        <summary
+          className={`cursor-pointer list-none text-[13px] font-medium ${dark ? "text-white/70 hover:text-white" : "text-ink/70 hover:text-ink"}`}
+        >
+          Basis of classification →{!status.verified && <span className="ml-1.5 font-normal opacity-70">(not fully verified)</span>}
         </summary>
-        <ul className="mt-2 space-y-1.5 text-left text-[13px] leading-relaxed text-mute">
+        <ul className={`mt-2 space-y-1.5 text-left text-[13px] leading-relaxed ${dark ? "text-white/60" : "text-mute"}`}>
           {status.reasoning.map((r, i) => (
             <li key={i}>{r}</li>
           ))}

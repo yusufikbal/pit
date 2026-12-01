@@ -139,7 +139,15 @@ describe("GET /api/patent", () => {
     expect(body.error.code).toBe("CREDENTIALS_MISSING");
   });
 
-  it("Demo mode serves labelled demo data; other numbers are refused", async () => {
+  it("Demo data is off by default", async () => {
+    const { GET } = await import("../../../app/api/patent/route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest("http://x/api/patent?number=EP2962690&mode=demo"));
+    expect((await res.json()).error.code).toBe("DEMO_DISABLED");
+  });
+
+  it("Demo data (when re-enabled) is labelled; other numbers are refused", async () => {
+    vi.stubEnv("PIT_DEMO_MODE", "true");
     const { GET } = await import("../../../app/api/patent/route");
     const { NextRequest } = await import("next/server");
     const ok = await (await GET(new NextRequest("http://x/api/patent?number=EP2962690B1&mode=demo"))).json();
@@ -149,6 +157,7 @@ describe("GET /api/patent", () => {
     const res = await GET(new NextRequest("http://x/api/patent?number=EP3689365&mode=demo"));
     expect(res.status).toBe(404);
     expect((await res.json()).error.code).toBe("NOT_IN_DEMO");
+    vi.unstubAllEnvs();
   });
 
   it("Demo mode can be disabled on the server", async () => {
