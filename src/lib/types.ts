@@ -171,6 +171,11 @@ export interface LegalStatus {
   detail: string | null;
   /** Raw status text published by the EPO in the Register (kept separately). */
   epoStatusText: string | null;
+  /**
+   * While an appeal is pending: the opposition outcome and the appeal status as
+   * two separate lines (shown instead of the single label).
+   */
+  breakdown?: { oppositionOutcome: string; decisionDate: ISODate | null; appealStatus: string } | null;
 }
 
 export type TimelinePhase = "grant" | "opposition" | "appeal" | "other";

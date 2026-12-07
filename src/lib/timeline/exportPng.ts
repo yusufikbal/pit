@@ -107,15 +107,19 @@ export function buildExportSvg(
   parts.push(
     `<text x="${M}" y="${y}" font-size="28" font-weight="600" fill="${navy}">${escapeXml(spacedNumber(result.patent.publicationNumber))}</text>`,
   );
+  // Pending appeal: opposition outcome and appeal status on two lines.
+  const bd = result.status.breakdown;
+  const statusLabel = bd ? `Opposition: ${bd.oppositionOutcome}` : result.status.label;
+  const statusDetail = bd ? `Appeal: ${bd.appealStatus}` : result.status.detail;
   const statusCaption =
     result.dataSource === "manual" ? "Procedural status (from manual entry)" : result.dataSource === "demo" ? "Procedural status (demo data)" : "Procedural status";
   parts.push(
-    `<rect x="${sx}" y="${y - 26}" width="3" height="${result.status.detail ? 62 : 44}" fill="${statusColor}"/>`,
+    `<rect x="${sx}" y="${y - 26}" width="3" height="${statusDetail ? 62 : 44}" fill="${statusColor}"/>`,
     `<text x="${sx + 16}" y="${y - 12}" font-size="12" fill="#78716C">${escapeXml(statusCaption)}</text>`,
-    `<text x="${sx + 16}" y="${y + 10}" font-size="19" font-weight="600" fill="${statusColor}">${escapeXml(result.status.label)}</text>`,
+    `<text x="${sx + 16}" y="${y + 10}" font-size="19" font-weight="600" fill="${statusColor}">${escapeXml(statusLabel)}</text>`,
   );
-  if (result.status.detail) {
-    for (const [k, line] of wrapText(result.status.detail, statusW - 20, 12.5).slice(0, 2).entries()) {
+  if (statusDetail) {
+    for (const [k, line] of wrapText(statusDetail, statusW - 20, 12.5).slice(0, 2).entries()) {
       parts.push(`<text x="${sx + 16}" y="${y + 30 + k * 17}" font-size="12.5" fill="#57534E">${escapeXml(line)}</text>`);
     }
   }

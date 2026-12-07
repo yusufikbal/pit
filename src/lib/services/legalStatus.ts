@@ -108,14 +108,26 @@ const OUTCOME_TEXT: Record<OppositionOutcome, string> = {
   unknown: "outcome not available",
 };
 
+/** Opposition Division outcome as a short heading, for the opposition/appeal breakdown. */
+export const OPPOSITION_OUTCOME_LABEL: Record<OppositionOutcome, string> = {
+  rejected: "Opposition rejected",
+  "maintained-amended": "Patent maintained in amended form",
+  revoked: "Patent revoked",
+  unknown: "Not available",
+};
+
+export const APPEAL_ONGOING = "Appeal proceedings ongoing";
+
 function make(
   code: LegalStatusCode,
   verified: boolean,
   reasoning: string[],
   epoStatusText: string | null,
   detail: string | null = null,
+  breakdown: LegalStatus["breakdown"] = null,
 ): LegalStatus {
   return {
+    breakdown,
     code,
     label: LEGAL_STATUS_LABELS[code],
     provenance: "pit-derived",
@@ -249,6 +261,7 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
         ],
         epoStatusText,
         "Decision under appeal not available",
+        { oppositionOutcome: OPPOSITION_OUTCOME_LABEL.unknown, decisionDate: null, appealStatus: APPEAL_ONGOING },
       );
     }
     if (input.oppositionClosedWithoutDecision) {
@@ -293,6 +306,11 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
         ],
         epoStatusText,
         `Decision under appeal: ${OUTCOME_TEXT[latestDecision.outcome]} (not final)`,
+        {
+          oppositionOutcome: OPPOSITION_OUTCOME_LABEL[latestDecision.outcome],
+          decisionDate: latestDecision.date,
+          appealStatus: APPEAL_ONGOING,
+        },
       );
     }
     if (unknown.length > 0) {

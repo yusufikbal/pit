@@ -65,6 +65,11 @@ describe("classifyLegalStatus", () => {
     expect(s.code).not.toBe("FINALLY_REVOKED");
     expect(s.reasoning.join(" ")).toMatch(/106\(1\)/);
     expect(s.detail).toMatch(/not final/);
+    expect(s.breakdown).toEqual({
+      oppositionOutcome: "Patent revoked",
+      decisionDate: revokedOD.date,
+      appealStatus: "Appeal proceedings ongoing",
+    });
   });
 
   it("OD revocation, no appeal yet, within appeal window → appeal period open", () => {
@@ -150,6 +155,16 @@ describe("classifyLegalStatus", () => {
       ],
     });
     expect(s.code).toBe("APPEAL_PENDING");
+    expect(s.breakdown?.oppositionOutcome).toBe("Patent maintained in amended form");
+  });
+
+  it("no breakdown once the appeal is decided", () => {
+    const s = classifyLegalStatus({
+      ...base,
+      odDecisions: [revokedOD],
+      appeals: [appeal({ status: "decided", decision: { date: "2024-05-01", outcome: "revoked", sourceText: null, source: null } })],
+    });
+    expect(s.breakdown ?? null).toBeNull();
   });
 
   it("board revokes patent → finally revoked", () => {
