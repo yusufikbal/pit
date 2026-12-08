@@ -16,7 +16,7 @@ const REGION_OPTIONS: { value: AppMode; label: string }[] = [
   { value: "latin", label: "PIT Latin" },
 ];
 
-/** Mode switch: PIT Europe / PIT Canada / PIT Latin, and PIT Global set apart as the premium mode. */
+/** Mode switch: PIT Global (premium, first), then PIT Europe / PIT Canada / PIT Latin. */
 export function ModeSwitch({
   mode,
   onChange,
@@ -42,6 +42,18 @@ export function ModeSwitch({
   return (
     <div className="flex flex-col items-center gap-2">
       <div role="radiogroup" aria-label="Mode" className="flex items-center gap-1.5 sm:gap-2">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={global}
+          onClick={() => onChange("global")}
+          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap text-white transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
+            global ? "pit-global-pill--on" : ""
+          }`}
+        >
+          <Globe2 className="size-3.5 text-[#F9B27A] transition-transform duration-500 group-hover:rotate-[20deg]" aria-hidden />
+          PIT Global
+        </button>
         <div className={`inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-black/[0.05]"}`}>
           {REGION_OPTIONS.map((o) => {
             const active = mode === o.value;
@@ -65,18 +77,6 @@ export function ModeSwitch({
             );
           })}
         </div>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={global}
-          onClick={() => onChange("global")}
-          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap text-white transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
-            global ? "pit-global-pill--on" : ""
-          }`}
-        >
-          <Globe2 className="size-3.5 text-[#F9B27A] transition-transform duration-500 group-hover:rotate-[20deg]" aria-hidden />
-          PIT Global
-        </button>
       </div>
       {showNote && mode === "live" && health && !health.live.configured && (
         <p className="text-[12.5px] text-mute">The EPO connection is not configured on this server yet.</p>

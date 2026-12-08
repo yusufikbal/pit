@@ -44,10 +44,6 @@ const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null
 
 const REGION_MODES: RegionId[] = ["latin", "canada"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
-const HOME_NOTE: Record<RegionId, string> = {
-  latin: "Latin American counterparts of the EP patent and their status",
-  canada: "Canadian counterparts of the EP patent and their status",
-};
 
 const RESULT_SECTIONS: NavItem[] = [
   { id: "overview", label: "Overview", number: "01" },
@@ -363,11 +359,7 @@ export function PitApp() {
               </div>
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
                 <ModeSwitch mode={appMode} onChange={changeMode} />
-                {homeMode === "global" ? (
-                  <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />
-                ) : (
-                  <p className="mt-3 h-5 text-center text-[13px] text-mute">{homeMode === "latin" || homeMode === "canada" ? HOME_NOTE[homeMode] : ""}</p>
-                )}
+                {homeMode === "global" && <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />}
               </div>
             </div>
           </section>
