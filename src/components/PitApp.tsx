@@ -45,6 +45,8 @@ const RESULT_SECTIONS: NavItem[] = [
 export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [searchKey, setSearchKey] = useState(0);
+  /** Mode chosen on the home page: the home search runs in this mode (PIT Manual opens its own page). */
+  const [homeMode, setHomeMode] = useState<"live" | "latin">("live");
   const controllerRef = useRef<AbortController | null>(null);
   const requestId = useRef(0);
 
@@ -114,8 +116,10 @@ export function PitApp() {
   const openLatin = useCallback((query: string) => {
     controllerRef.current?.abort();
     requestId.current++;
+    setHomeMode("latin");
+    setSearchKey((k) => k + 1);
     setState({ phase: "latin", query, nonce: Date.now() });
-    setUrl({ q: null, demo: null, manual: null, latin: query || "1" });
+    setUrl({ q: null, demo: null, manual: null, latin: query });
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -141,9 +145,40 @@ export function PitApp() {
   const changeMode = (m: AppMode) => {
     if (m === "manual") {
       if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "latin" ? "" : state.query);
-    } else if (m === "latin") {
-      if (state.phase !== "latin") openLatin(state.phase === "success" ? state.data.normalizedNumber : "");
-    } else if (state.phase === "manual" || state.phase === "latin") goHome();
+      return;
+    }
+    // On the home page the switch only selects the mode for the search box.
+    if (state.phase === "idle") {
+      setHomeMode(m);
+      return;
+    }
+    // Elsewhere: run the same number in the other mode, if there is one.
+    const current =
+      state.phase === "success" ? state.data.normalizedNumber : state.phase === "manual" ? "" : state.query;
+    if (m === "latin") {
+      if (state.phase === "latin") return;
+      if (current) openLatin(current);
+      else {
+        setHomeMode("latin");
+        goHome();
+      }
+    } else {
+      setHomeMode("live");
+      if (state.phase !== "latin" && state.phase !== "manual") return;
+      if (current) {
+        setSearchKey((k) => k + 1);
+        void search(current);
+      } else goHome();
+    }
+  };
+
+  /** Search in the selected mode (home page and header). */
+  const runSearch = (v: string) => {
+    if (state.phase === "latin" || (state.phase === "idle" && homeMode === "latin")) openLatin(v);
+    else {
+      setHomeMode("live");
+      void search(v);
+    }
   };
 
   // Initial state from the URL (?q=…, ?manual=1).
@@ -151,7 +186,8 @@ export function PitApp() {
     const params = new URL(window.location.href).searchParams;
     const latin = params.get("latin");
     if (latin !== null) {
-      setState({ phase: "latin", query: latin === "1" ? "" : latin, nonce: Date.now() });
+      setHomeMode("latin");
+      if (latin && latin !== "1") setState({ phase: "latin", query: latin, nonce: Date.now() });
       return;
     }
     if (params.get("manual") === "1" || params.get("mode") === "manual") {
@@ -166,9 +202,10 @@ export function PitApp() {
   }, [search]);
 
   const searched = state.phase !== "idle";
-  const initial = state.phase === "idle" || state.phase === "manual" || state.phase === "latin" ? "" : state.query;
-  const appMode: AppMode = state.phase === "manual" ? "manual" : state.phase === "latin" ? "latin" : "live";
-  const ownSearch = state.phase === "manual" || state.phase === "latin";
+  const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
+  const appMode: AppMode =
+    state.phase === "manual" ? "manual" : state.phase === "latin" || (state.phase === "idle" && homeMode === "latin") ? "latin" : "live";
+  const ownSearch = state.phase === "manual";
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -181,10 +218,13 @@ export function PitApp() {
                 <Logo height={72} showTagline />
               </div>
               <div className="pit-rise mt-12 w-full" style={{ animationDelay: "140ms" }}>
-                <PatentSearch key={searchKey} initialValue="" onSearch={(v) => void search(v)} />
+                <PatentSearch key={searchKey} initialValue="" onSearch={runSearch} />
               </div>
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
-                <ModeSwitch mode="live" onChange={changeMode} />
+                <ModeSwitch mode={appMode} onChange={changeMode} />
+                <p className="mt-3 h-5 text-center text-[13px] text-mute">
+                  {homeMode === "latin" ? "Latin American counterparts of the EP patent and their status" : ""}
+                </p>
               </div>
             </div>
           </section>
@@ -216,7 +256,7 @@ export function PitApp() {
               <div className="ml-auto flex shrink-0 items-center gap-3">
                 {!ownSearch && (
                   <div className="hidden w-[230px] lg:block">
-                    <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v)} compact />
+                    <PatentSearch key={searchKey} initialValue={initial} onSearch={runSearch} compact />
                   </div>
                 )}
                 <ModeSwitch mode={appMode} onChange={changeMode} showNote={false} />
@@ -224,7 +264,7 @@ export function PitApp() {
             </div>
             {!ownSearch && (
               <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
-                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={(v) => void search(v)} compact />
+                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={runSearch} compact />
               </div>
             )}
           </header>

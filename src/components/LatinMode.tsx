@@ -7,7 +7,6 @@ import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNum
 import type { ApiErrorBody } from "@/lib/types";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
-import { PatentSearch } from "./PatentSearch";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 
 type State =
@@ -68,20 +67,17 @@ export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQ
     <div>
       <section className="relative isolate overflow-hidden bg-ink text-white">
         <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
-        <div className="mx-auto max-w-6xl px-5 pt-14 pb-14 sm:px-8">
+        <div className="mx-auto max-w-6xl px-5 pt-12 pb-12 sm:px-8">
           <div className="pit-rise max-w-2xl">
             <p className="flex items-center gap-3 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">
               <span className="h-px w-8 bg-orange" aria-hidden />
               PIT Latin
             </p>
-            <h1 className="mt-5 text-[44px] leading-[1.05] font-medium tracking-[-0.02em]">Latin America</h1>
+            <h1 className="mt-5 text-[40px] leading-[1.05] font-medium tracking-[-0.02em]">Latin America</h1>
             <p className="mt-4 text-[15px] leading-relaxed text-white/65">
-              Enter an EP number. PIT lists the Latin American members of its patent family and their legal status, from the
-              EPO&apos;s worldwide family and legal-event data (INPADOC).
+              Latin American members of the EP patent&apos;s family and their legal status, from the EPO&apos;s worldwide family and
+              legal-event data (INPADOC).
             </p>
-          </div>
-          <div className="pit-rise mt-8 max-w-[560px]" style={{ animationDelay: "120ms" }}>
-            <PatentSearch initialValue={initialQuery} onSearch={(v) => void search(v)} />
           </div>
         </div>
       </section>
@@ -95,8 +91,7 @@ export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQ
         )}
         {state.phase === "idle" && (
           <p className="py-16 text-center text-[14px] text-mute">
-            Direct counterparts and related applications are listed per country, with the status derived from the recorded legal
-            events.
+            Enter an EP number in the search field above.
           </p>
         )}
       </div>
