@@ -18,7 +18,7 @@ export function HeroMotif() {
   return (
     <svg
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 bottom-[14%] -z-10 h-[180px] w-full"
+      className="pointer-events-none absolute inset-x-0 bottom-[5%] -z-10 h-[180px] w-full"
       viewBox="0 0 1440 180"
       preserveAspectRatio="xMidYMid slice"
     >
@@ -48,7 +48,7 @@ export function HeroMotif() {
       ))}
       {/* today */}
       <g className="pit-pop" style={{ animationDelay: "1800ms", transformOrigin: "720px 90px" }}>
-        <line x1="720" y1="40" x2="720" y2="140" stroke="#171a20" strokeOpacity="0.35" strokeDasharray="3 4" />
+        <line x1="720" y1="62" x2="720" y2="118" stroke="#171a20" strokeOpacity="0.35" strokeDasharray="3 4" />
         <rect x="714" y="84" width="12" height="12" fill="#171a20" transform="rotate(45 720 90)" />
       </g>
     </svg>

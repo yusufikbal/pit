@@ -66,7 +66,7 @@ export function ModeSwitch({
           <Pill className={`size-3.5 ${mode === "drug" ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           PIT Drug
         </button>
-        <div className={`inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-black/[0.05]"}`}>
+        <div className={`relative z-10 inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-[#F1EFEC]"}`}>
           {REGION_OPTIONS.map((o) => {
             const active = mode === o.value;
             return (

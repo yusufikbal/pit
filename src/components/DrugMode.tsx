@@ -120,7 +120,11 @@ export function RegionSwitch({ value, onChange, light = false }: { value: DrugRe
     { v: "EU", label: "EU" },
   ];
   return (
-    <div role="radiogroup" aria-label="Region" className={`inline-flex rounded-full p-1 text-[13px] ${light ? "bg-black/[0.05]" : "bg-white/10"}`}>
+    <div
+      role="radiogroup"
+      aria-label="Region"
+      className={`relative z-10 inline-flex rounded-full p-1 text-[13px] ${light ? "bg-[#F1EFEC]" : "bg-white/10"}`}
+    >
       {opts.map((o) => {
         const on = o.v === value;
         return (

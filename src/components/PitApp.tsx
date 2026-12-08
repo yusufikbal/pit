@@ -433,7 +433,7 @@ export function PitApp() {
                     <button
                       type="button"
                       onClick={() => openDrug("", undefined, true)}
-                      className="text-[13px] font-medium text-mute underline-offset-4 hover:text-ink hover:underline"
+                      className="relative z-10 rounded-full bg-white/80 px-3 py-1 text-[13px] font-medium text-mute underline-offset-4 backdrop-blur-sm hover:text-ink hover:underline"
                     >
                       Drug patent library · upload / update the Excel
                     </button>
