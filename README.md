@@ -349,6 +349,8 @@ npm run lint
 
 ## Deployment
 
+Canlı adres: **https://pitdata.vercel.app/** (Vercel, `main` dalından otomatik yayın).
+
 **Vercel:** Repoyu içe aktarın, Project Settings → Environment Variables altında `EPO_CONSUMER_KEY` ve `EPO_CONSUMER_SECRET` değerlerini girin, ardından deploy edin. API route Node.js runtime'ında çalışır.
 
 **Node sunucusu:**
