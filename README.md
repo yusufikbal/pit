@@ -184,6 +184,17 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 - **"Yürürlükte" denmez.** Yıllık ücret bilgisi INPADOC'ta yok. Her satırda ulusal ofise (INPI-BR, IMPI, SIC, INPI-AR, INAPI, INDECOPI) ve Espacenet'e doğrulama bağlantısı vardır.
 - **Kapsam (EP2922553 ile görüldü).** Brezilya için INPI işlemleri ayrıntılı geliyor; Meksika için yalnızca tescil ve devir işlemleri; Kolombiya için yalnızca yayın.
 
+### PIT Canada
+
+PIT Latin ile aynı altyapıyı kullanır (`/api/latin?number=EP…&region=canada`); yalnızca ailedeki Kanada (CA) üyelerini gösterir.
+
+- Kanada'da tescil yayını "C" türüdür (ör. CA2926129C). İşlem kaydı yoksa C yayını tescil sayılır.
+- Bağlantı: CIPO Canadian Patents Database.
+- Süre sonu: başvuru + 20 yıl (hesap). Tamamlayıcı koruma sertifikaları (CSP) dahil değildir.
+- Kanada için INPADOC işlem kapsamı canlı veriyle henüz görülmedi. İşlem yoksa durum C yayınından ya da "Published — status not available" olarak verilir.
+
+Ana sayfada mod seçilir (PIT Live / PIT Latin / PIT Canada), arama kutusu seçili modda arar. Sonuç sayfasında mod değiştirmek aynı EP numarasını diğer modda açar. Adresler: `?q=EP…`, `?latin=EP…`, `?canada=EP…`.
+
 ### Latin Amerika aile testi
 
 `/api/health?check=1&number=EP2962690&family=latin` OPS aile servisinden INPADOC genişletilmiş aileyi hukuki işlemlerle birlikte çeker. Latin Amerika üyelerini (AR, BR, CL, CO, MX, PE …) yayın ve başvuru numarası, tarihleri ve INPADOC hukuki işlemleriyle listeler. `&family=all` ek olarak tüm ülkelerin üye ve hukuki işlem sayılarını verir. Amaç, PIT Latin'i kurmadan önce Latin ülkeleri için hukuki işlem kapsamını gerçek veriyle görmektir. Büyük ailelerde yanıt birkaç MB olabilir ve kotadan düşer.

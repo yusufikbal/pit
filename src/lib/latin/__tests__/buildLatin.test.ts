@@ -108,3 +108,31 @@ describe("deriveStatus", () => {
     });
   });
 });
+
+describe("PIT Canada", () => {
+  const withCa: PatentFamily = {
+    ...family,
+    members: [
+      ...family.members,
+      member(doc("CA", "2926129", "A1", "2015-04-09"), doc("CA", "2926129", "A", "2014-09-04"), [PRIO, PCT]),
+      member(doc("CA", "2926129", "C", "2023-03-21"), doc("CA", "2926129", "A", "2014-09-04"), [PRIO, PCT]),
+    ],
+  };
+
+  it("lists only Canadian members; an issued patent (kind C) counts as grant", () => {
+    const r = buildLatinResult(withCa, "EP2922553B1", "2922553", new Date(), "canada");
+    expect(r.region).toBe("canada");
+    expect(r.countries).toEqual(["CA"]);
+    expect(r.related).toHaveLength(0);
+    expect(r.direct).toHaveLength(1);
+    const ca = r.direct[0];
+    expect(ca.publications.map((p) => p.number)).toEqual(["CA2926129A1", "CA2926129C"]);
+    expect(ca.status).toMatchObject({ code: "granted", date: "2023-03-21", basis: "grant publication CA2926129C" });
+    expect(ca.termEnd).toBe("2034-09-04");
+    expect(ca.office?.name).toBe("CIPO");
+  });
+
+  it("the Latin region does not include Canada", () => {
+    expect(buildLatinResult(withCa, "EP2922553B1", "2922553").countries).toEqual(["BR", "CO", "MX"]);
+  });
+});

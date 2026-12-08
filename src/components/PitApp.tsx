@@ -8,7 +8,8 @@ import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNum
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { ClaimsPanel } from "./ClaimsPanel";
-import { LatinMode } from "./LatinMode";
+import type { RegionId } from "@/lib/latin/buildLatin";
+import { LatinMode, REGION_COPY } from "./LatinMode";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { ErrorState } from "./ErrorState";
@@ -31,7 +32,14 @@ type State =
   | { phase: "success"; query: string; data: PatentResult }
   | { phase: "error"; query: string; error: ApiErrorBody }
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number }
-  | { phase: "latin"; query: string; nonce: number };
+  | { phase: "region"; region: RegionId; query: string; nonce: number };
+
+const REGION_MODES: RegionId[] = ["latin", "canada"];
+const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
+const HOME_NOTE: Record<RegionId, string> = {
+  latin: "Latin American counterparts of the EP patent and their status",
+  canada: "Canadian counterparts of the EP patent and their status",
+};
 
 const RESULT_SECTIONS: NavItem[] = [
   { id: "overview", label: "Overview", number: "01" },
@@ -46,7 +54,7 @@ export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [searchKey, setSearchKey] = useState(0);
   /** Mode chosen on the home page: the home search runs in this mode (PIT Manual opens its own page). */
-  const [homeMode, setHomeMode] = useState<"live" | "latin">("live");
+  const [homeMode, setHomeMode] = useState<"live" | RegionId>("live");
   const controllerRef = useRef<AbortController | null>(null);
   const requestId = useRef(0);
 
@@ -77,7 +85,7 @@ export function PitApp() {
     const id = ++requestId.current;
     // Clear previous results immediately so data from two patents never mixes.
     setState({ phase: "loading", query: input, display });
-    if (opts.push !== false) setUrl({ manual: null, demo: null, latin: null, q: display });
+    if (opts.push !== false) setUrl({ manual: null, demo: null, latin: null, canada: null, q: display });
 
     try {
       const res = await fetch(`/api/patent?number=${encodeURIComponent(input)}`, { signal: controller.signal });
@@ -109,17 +117,17 @@ export function PitApp() {
     controllerRef.current?.abort();
     requestId.current++;
     setState({ phase: "manual", query, initialCase, caseKey, nonce: Date.now() });
-    setUrl({ q: null, demo: null, latin: null, manual: "1" });
+    setUrl({ q: null, demo: null, latin: null, canada: null, manual: "1" });
     window.scrollTo({ top: 0 });
   }, []);
 
-  const openLatin = useCallback((query: string) => {
+  const openRegion = useCallback((region: RegionId, query: string) => {
     controllerRef.current?.abort();
     requestId.current++;
-    setHomeMode("latin");
+    setHomeMode(region);
     setSearchKey((k) => k + 1);
-    setState({ phase: "latin", query, nonce: Date.now() });
-    setUrl({ q: null, demo: null, manual: null, latin: query });
+    setState({ phase: "region", region, query, nonce: Date.now() });
+    setUrl({ q: null, demo: null, manual: null, latin: null, canada: null, [region]: query });
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -144,7 +152,7 @@ export function PitApp() {
 
   const changeMode = (m: AppMode) => {
     if (m === "manual") {
-      if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "latin" ? "" : state.query);
+      if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "region" ? "" : state.query);
       return;
     }
     // On the home page the switch only selects the mode for the search box.
@@ -155,16 +163,16 @@ export function PitApp() {
     // Elsewhere: run the same number in the other mode, if there is one.
     const current =
       state.phase === "success" ? state.data.normalizedNumber : state.phase === "manual" ? "" : state.query;
-    if (m === "latin") {
-      if (state.phase === "latin") return;
-      if (current) openLatin(current);
+    if (isRegion(m)) {
+      if (state.phase === "region" && state.region === m) return;
+      if (current) openRegion(m, current);
       else {
-        setHomeMode("latin");
+        setHomeMode(m);
         goHome();
       }
     } else {
       setHomeMode("live");
-      if (state.phase !== "latin" && state.phase !== "manual") return;
+      if (state.phase !== "region" && state.phase !== "manual") return;
       if (current) {
         setSearchKey((k) => k + 1);
         void search(current);
@@ -174,7 +182,8 @@ export function PitApp() {
 
   /** Search in the selected mode (home page and header). */
   const runSearch = (v: string) => {
-    if (state.phase === "latin" || (state.phase === "idle" && homeMode === "latin")) openLatin(v);
+    if (state.phase === "region") openRegion(state.region, v);
+    else if (state.phase === "idle" && homeMode !== "live") openRegion(homeMode, v);
     else {
       setHomeMode("live");
       void search(v);
@@ -184,10 +193,11 @@ export function PitApp() {
   // Initial state from the URL (?q=…, ?manual=1).
   useEffect(() => {
     const params = new URL(window.location.href).searchParams;
-    const latin = params.get("latin");
-    if (latin !== null) {
-      setHomeMode("latin");
-      if (latin && latin !== "1") setState({ phase: "latin", query: latin, nonce: Date.now() });
+    for (const region of REGION_MODES) {
+      const v = params.get(region);
+      if (v === null) continue;
+      setHomeMode(region);
+      if (v && v !== "1") setState({ phase: "region", region, query: v, nonce: Date.now() });
       return;
     }
     if (params.get("manual") === "1" || params.get("mode") === "manual") {
@@ -204,7 +214,7 @@ export function PitApp() {
   const searched = state.phase !== "idle";
   const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
   const appMode: AppMode =
-    state.phase === "manual" ? "manual" : state.phase === "latin" || (state.phase === "idle" && homeMode === "latin") ? "latin" : "live";
+    state.phase === "manual" ? "manual" : state.phase === "region" ? state.region : state.phase === "idle" ? homeMode : "live";
   const ownSearch = state.phase === "manual";
 
   return (
@@ -223,7 +233,7 @@ export function PitApp() {
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
                 <ModeSwitch mode={appMode} onChange={changeMode} />
                 <p className="mt-3 h-5 text-center text-[13px] text-mute">
-                  {homeMode === "latin" ? "Latin American counterparts of the EP patent and their status" : ""}
+                  {homeMode !== "live" ? HOME_NOTE[homeMode] : ""}
                 </p>
               </div>
             </div>
@@ -249,8 +259,8 @@ export function PitApp() {
                   <SectionNav items={RESULT_SECTIONS} />
                 ) : state.phase === "manual" ? (
                   <p className="hidden text-[14px] font-medium text-ink/70 md:block">Manual entry</p>
-                ) : state.phase === "latin" ? (
-                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Latin America</p>
+                ) : state.phase === "region" ? (
+                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">{REGION_COPY[state.region].title}</p>
                 ) : null}
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-3">
@@ -292,11 +302,12 @@ export function PitApp() {
                 />
               </div>
             )}
-            {state.phase === "latin" && (
+            {state.phase === "region" && (
               <LatinMode
+                region={state.region}
                 key={state.nonce}
                 initialQuery={state.query}
-                onQuery={(display) => setUrl({ q: null, demo: null, manual: null, latin: display })}
+                onQuery={(display) => setUrl({ q: null, demo: null, manual: null, latin: null, canada: null, [state.region]: display })}
               />
             )}
             {state.phase === "success" && (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/dates";
-import type { LatinApplication, LatinResult, LatinTone } from "@/lib/latin/buildLatin";
+import type { LatinApplication, LatinResult, LatinTone, RegionId } from "@/lib/latin/buildLatin";
 import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
 import type { ApiErrorBody } from "@/lib/types";
 import { ErrorState } from "./ErrorState";
@@ -22,8 +22,35 @@ const TONE: Record<LatinTone, { dot: string; text: string; bg: string }> = {
   neutral: { dot: "#8A8580", text: "#5E5A55", bg: "#F4F4F4" },
 };
 
-/** PIT Latin: EP number → Latin American family members with their legal status. */
-export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQuery: (display: string) => void }) {
+/** Region-specific wording (PIT Latin, PIT Canada). */
+export const REGION_COPY: Record<RegionId, { mode: string; title: string; intro: string; adjective: string; extraNote: string }> = {
+  latin: {
+    mode: "PIT Latin",
+    title: "Latin America",
+    intro: "Latin American members of the EP patent's family and their legal status",
+    adjective: "Latin American",
+    extraNote: "",
+  },
+  canada: {
+    mode: "PIT Canada",
+    title: "Canada",
+    intro: "Canadian members of the EP patent's family and their legal status",
+    adjective: "Canadian",
+    extraNote: " Certificates of supplementary protection (CSP) are not included.",
+  },
+};
+
+/** PIT Latin / PIT Canada: EP number → family members in the region with their legal status. */
+export function LatinMode({
+  region = "latin",
+  initialQuery,
+  onQuery,
+}: {
+  region?: RegionId;
+  initialQuery: string;
+  onQuery: (display: string) => void;
+}) {
+  const copy = REGION_COPY[region];
   const [state, setState] = useState<State>({ phase: "idle" });
   const ctrl = useRef<AbortController | null>(null);
 
@@ -44,7 +71,7 @@ export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQ
       setState({ phase: "loading", display });
       onQuery(display);
       try {
-        const res = await fetch(`/api/latin?number=${encodeURIComponent(input)}`, { signal: c.signal });
+        const res = await fetch(`/api/latin?number=${encodeURIComponent(input)}&region=${region}`, { signal: c.signal });
         window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
         const body = (await res.json()) as { ok: true; data: LatinResult } | { ok: false; error: ApiErrorBody };
         if (body.ok) setState({ phase: "ready", data: body.data });
@@ -54,7 +81,7 @@ export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQ
         setState({ phase: "error", query: input, error: { code: "EPO_API_UNAVAILABLE", message: "The PIT server could not be reached." } });
       }
     },
-    [onQuery],
+    [onQuery, region],
   );
 
   useEffect(() => {
@@ -71,12 +98,11 @@ export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQ
           <div className="pit-rise max-w-2xl">
             <p className="flex items-center gap-3 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">
               <span className="h-px w-8 bg-orange" aria-hidden />
-              PIT Latin
+              {copy.mode}
             </p>
-            <h1 className="mt-5 text-[40px] leading-[1.05] font-medium tracking-[-0.02em]">Latin America</h1>
+            <h1 className="mt-5 text-[40px] leading-[1.05] font-medium tracking-[-0.02em]">{copy.title}</h1>
             <p className="mt-4 text-[15px] leading-relaxed text-white/65">
-              Latin American members of the EP patent&apos;s family and their legal status, from the EPO&apos;s worldwide family and
-              legal-event data (INPADOC).
+              {copy.intro}, from the EPO&apos;s worldwide family and legal-event data (INPADOC).
             </p>
           </div>
         </div>
@@ -101,6 +127,7 @@ export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQ
 }
 
 function LatinResultView({ data }: { data: LatinResult }) {
+  const copy = REGION_COPY[data.region ?? "latin"];
   const [showRelated, setShowRelated] = useState(false);
   const none = data.direct.length + data.related.length === 0;
   return (
@@ -114,7 +141,7 @@ function LatinResultView({ data }: { data: LatinResult }) {
             </p>
           </div>
           <p className="text-[14px] text-mute">
-            {data.familySize} documents in the family · Latin America:{" "}
+            {data.familySize} documents in the family · {copy.title}:{" "}
             <span className="font-medium text-ink">{data.countries.length ? data.countries.join(", ") : "none"}</span>
           </p>
         </div>
@@ -123,9 +150,9 @@ function LatinResultView({ data }: { data: LatinResult }) {
       {none ? (
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
           <div className="rounded-[10px] bg-sand px-6 py-5">
-            <p className="text-[15px] font-medium text-ink">No Latin American member in this patent family</p>
+            <p className="text-[15px] font-medium text-ink">No {copy.adjective} member in this patent family</p>
             <p className="mt-1 text-[14px] text-mute">
-              The EPO family data lists no application from a Latin American office. A counterpart filed without a shared priority
+              The EPO family data lists no application from a {copy.adjective} office. A counterpart filed without a shared priority
               would not appear here.
             </p>
           </div>
@@ -183,8 +210,8 @@ function LatinResultView({ data }: { data: LatinResult }) {
           Source: EPO Open Patent Services, INPADOC extended family and legal events, retrieved {formatDateTime(data.retrievedAt)}.
           Status is derived by PIT from the recorded legal events and grant publications. Legal-event coverage differs by office
           and may lag behind the national registers. Renewal fees are not covered, so PIT does not state whether a patent is in
-          force. Term end = filing date + 20 years (calculated; extensions and adjustments not included). Verify at the national
-          office before relying on a status.
+          force. Term end = filing date + 20 years (calculated; extensions and adjustments not included).{copy.extraNote} Verify at
+          the national office before relying on a status.
         </p>
       </div>
     </div>

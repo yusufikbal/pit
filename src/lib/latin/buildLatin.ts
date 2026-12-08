@@ -22,6 +22,17 @@ import { addMonths, compareIso } from "../dates";
 import { LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
 import type { ISODate } from "../types";
 
+/** Regions PIT covers outside the EPO, each a set of patent authorities. */
+export const REGIONS = {
+  latin: { name: "Latin America", countries: LATIN_AMERICA },
+  canada: { name: "Canada", countries: { CA: "Canada" } as Record<string, string> },
+} as const;
+export type RegionId = keyof typeof REGIONS;
+
+/** Kind codes of a grant publication: B (most offices); C for Canadian issued patents. */
+const GRANT_KIND: Record<string, RegExp> = { CA: /^C/ };
+const isGrantKind = (country: string, kind: string | null) => !!kind && (GRANT_KIND[country] ?? /^B/).test(kind);
+
 export type LatinStatusCode =
   | "granted"
   | "grant-intended"
@@ -71,11 +82,13 @@ export interface LatinApplication {
 }
 
 export interface LatinResult {
+  /** Region searched, e.g. "latin" or "canada". */
+  region: RegionId;
   epNumber: string;
   familySize: number;
   direct: LatinApplication[];
   related: LatinApplication[];
-  /** Latin American authorities with at least one family member. */
+  /** Authorities of the region with at least one family member. */
   countries: string[];
   retrievedAt: string;
   dataSource: "epo-ops";
@@ -84,6 +97,7 @@ export interface LatinResult {
 /** National offices' own search services (linked for verification, never scraped). */
 export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
   AR: { name: "INPI Argentina", url: "https://portaltramites.inpi.gob.ar/" },
+  CA: { name: "CIPO", url: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/basic.html" },
   BR: { name: "INPI Brasil", url: "https://busca.inpi.gov.br/pePI/" },
   CL: { name: "INAPI", url: "https://www.inapi.cl/" },
   CO: { name: "SIC", url: "https://sipi.sic.gov.co/" },
@@ -126,7 +140,7 @@ function eventText(e: LegalEvent) {
 }
 
 /** Status from the events (latest status-bearing event wins), else from a grant publication. */
-export function deriveStatus(events: LegalEvent[], publications: LatinApplication["publications"]): LatinStatus {
+export function deriveStatus(events: LegalEvent[], publications: LatinApplication["publications"], country = ""): LatinStatus {
   const sorted = [...events].sort((a, b) => compareIso(a.date, b.date));
   for (let i = sorted.length - 1; i >= 0; i--) {
     const e = sorted[i];
@@ -142,7 +156,7 @@ export function deriveStatus(events: LegalEvent[], publications: LatinApplicatio
       };
     }
   }
-  const grantPub = publications.filter((p) => p.kind?.startsWith("B")).sort((a, b) => compareIso(a.date, b.date)).at(-1);
+  const grantPub = publications.filter((p) => isGrantKind(country, p.kind)).sort((a, b) => compareIso(a.date, b.date)).at(-1);
   if (grantPub) {
     return { code: "granted", ...LABEL.granted, date: grantPub.date, basis: `grant publication ${grantPub.number}`, verified: true };
   }
@@ -205,14 +219,21 @@ function displayApplication(d: DocRef | null, fallback: string): string {
   return d?.country && d.docNumber ? `${d.country} ${d.docNumber}` : fallback;
 }
 
-export function buildLatinResult(fam: PatentFamily, epNumber: string, epDocNumber: string, now = new Date()): LatinResult {
+export function buildLatinResult(
+  fam: PatentFamily,
+  epNumber: string,
+  epDocNumber: string,
+  now = new Date(),
+  region: RegionId = "latin",
+): LatinResult {
+  const countries = REGIONS[region].countries;
   const epMembers = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === epDocNumber);
 
   // Group Latin American members per national application.
   const groups = new Map<string, FamilyMember[]>();
   for (const m of fam.members) {
     const c = m.publication.country;
-    if (!c || !(c in LATIN_AMERICA)) continue;
+    if (!c || !(c in countries)) continue;
     const k = key(m.application) ?? key(m.publication) ?? `${c}?${groups.size}`;
     groups.set(k, [...(groups.get(k) ?? []), m]);
   }
@@ -237,13 +258,13 @@ export function buildLatinResult(fam: PatentFamily, epNumber: string, epDocNumbe
         return true;
       })
       .sort((a, b) => compareIso(a.date, b.date));
-    const status = deriveStatus(events, publications);
+    const status = deriveStatus(events, publications, country);
     const filingDate = members.map((m) => m.application?.date).find(Boolean) ?? null;
     const ended = ["refused", "withdrawn", "grant-cancelled"].includes(status.code);
     const relation = members.some((m) => relationOf(m, epMembers) === "direct") ? "direct" : "related";
     return {
       country,
-      countryName: LATIN_AMERICA[country],
+      countryName: countries[country],
       applicationNumber: displayApplication(first.application, publications[0]?.number ?? country),
       filingDate,
       publications,
@@ -261,6 +282,7 @@ export function buildLatinResult(fam: PatentFamily, epNumber: string, epDocNumbe
   const order = (a: LatinApplication, b: LatinApplication) =>
     a.countryName.localeCompare(b.countryName) || compareIso(a.filingDate, b.filingDate);
   return {
+    region,
     epNumber,
     familySize: fam.members.length,
     direct: apps.filter((a) => a.relation === "direct").sort(order),
