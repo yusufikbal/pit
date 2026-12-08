@@ -8,6 +8,7 @@ import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNum
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { ClaimsPanel } from "./ClaimsPanel";
+import { LatinMode } from "./LatinMode";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { ErrorState } from "./ErrorState";
@@ -29,7 +30,8 @@ type State =
   | { phase: "loading"; query: string; display: string }
   | { phase: "success"; query: string; data: PatentResult }
   | { phase: "error"; query: string; error: ApiErrorBody }
-  | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number };
+  | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number }
+  | { phase: "latin"; query: string; nonce: number };
 
 const RESULT_SECTIONS: NavItem[] = [
   { id: "overview", label: "Overview", number: "01" },
@@ -73,7 +75,7 @@ export function PitApp() {
     const id = ++requestId.current;
     // Clear previous results immediately so data from two patents never mixes.
     setState({ phase: "loading", query: input, display });
-    if (opts.push !== false) setUrl({ manual: null, demo: null, q: display });
+    if (opts.push !== false) setUrl({ manual: null, demo: null, latin: null, q: display });
 
     try {
       const res = await fetch(`/api/patent?number=${encodeURIComponent(input)}`, { signal: controller.signal });
@@ -105,7 +107,15 @@ export function PitApp() {
     controllerRef.current?.abort();
     requestId.current++;
     setState({ phase: "manual", query, initialCase, caseKey, nonce: Date.now() });
-    setUrl({ q: null, demo: null, manual: "1" });
+    setUrl({ q: null, demo: null, latin: null, manual: "1" });
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const openLatin = useCallback((query: string) => {
+    controllerRef.current?.abort();
+    requestId.current++;
+    setState({ phase: "latin", query, nonce: Date.now() });
+    setUrl({ q: null, demo: null, manual: null, latin: query || "1" });
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -130,13 +140,20 @@ export function PitApp() {
 
   const changeMode = (m: AppMode) => {
     if (m === "manual") {
-      if (state.phase !== "manual") openManual(state.phase === "idle" ? "" : state.query);
-    } else if (state.phase === "manual") goHome();
+      if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "latin" ? "" : state.query);
+    } else if (m === "latin") {
+      if (state.phase !== "latin") openLatin(state.phase === "success" ? state.data.normalizedNumber : "");
+    } else if (state.phase === "manual" || state.phase === "latin") goHome();
   };
 
   // Initial state from the URL (?q=…, ?manual=1).
   useEffect(() => {
     const params = new URL(window.location.href).searchParams;
+    const latin = params.get("latin");
+    if (latin !== null) {
+      setState({ phase: "latin", query: latin === "1" ? "" : latin, nonce: Date.now() });
+      return;
+    }
     if (params.get("manual") === "1" || params.get("mode") === "manual") {
       setState({ phase: "manual", query: "", initialCase: null, caseKey: null, nonce: Date.now() });
       return;
@@ -149,8 +166,9 @@ export function PitApp() {
   }, [search]);
 
   const searched = state.phase !== "idle";
-  const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
-  const appMode: AppMode = state.phase === "manual" ? "manual" : "live";
+  const initial = state.phase === "idle" || state.phase === "manual" || state.phase === "latin" ? "" : state.query;
+  const appMode: AppMode = state.phase === "manual" ? "manual" : state.phase === "latin" ? "latin" : "live";
+  const ownSearch = state.phase === "manual" || state.phase === "latin";
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -191,10 +209,12 @@ export function PitApp() {
                   <SectionNav items={RESULT_SECTIONS} />
                 ) : state.phase === "manual" ? (
                   <p className="hidden text-[14px] font-medium text-ink/70 md:block">Manual entry</p>
+                ) : state.phase === "latin" ? (
+                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Latin America</p>
                 ) : null}
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-3">
-                {state.phase !== "manual" && (
+                {!ownSearch && (
                   <div className="hidden w-[230px] lg:block">
                     <PatentSearch key={searchKey} initialValue={initial} onSearch={(v) => void search(v)} compact />
                   </div>
@@ -202,7 +222,7 @@ export function PitApp() {
                 <ModeSwitch mode={appMode} onChange={changeMode} showNote={false} />
               </div>
             </div>
-            {state.phase !== "manual" && (
+            {!ownSearch && (
               <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
                 <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={(v) => void search(v)} compact />
               </div>
@@ -231,6 +251,13 @@ export function PitApp() {
                   onOpenEntry={openEntry}
                 />
               </div>
+            )}
+            {state.phase === "latin" && (
+              <LatinMode
+                key={state.nonce}
+                initialQuery={state.query}
+                onQuery={(display) => setUrl({ q: null, demo: null, manual: null, latin: display })}
+              />
             )}
             {state.phase === "success" && (
               <div key={state.data.retrievedAt + state.data.normalizedNumber}>

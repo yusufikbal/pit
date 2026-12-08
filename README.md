@@ -173,7 +173,18 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 - **Hukuki uyarılar.** Durum sınıflandırmasına göre bir not gösterilir. Örnekler: hükümsüz kılınan patentte "yalnızca referans için"; değiştirilmiş haliyle sürdürülen ama B2'si henüz verilerde olmayan patentte "B1 istemleri sürdürülen metin değildir".
 - **Kanalın kontrolü:** `/api/health?check=1&number=EP2962690&claims=B1` istemleri çeker. Dil, istem sayısı, bağımsız istemler, metindeki görsel sayısı, görsel işaretlemesinin ham örnekleri, sayfa düzeni ve son yanıttaki kota başlıkları döner.
 
-### Latin Amerika aile testi (PIT Latin hazırlığı)
+### PIT Latin
+
+Üçüncü mod. EP numarası girilir; PIT, OPS aile servisinden INPADOC genişletilmiş aileyi hukuki işlemlerle birlikte çeker (`/api/latin?number=EP…`) ve Latin Amerika üyelerini gösterir.
+
+- **Başvuru bazında gruplama.** Bir başvurunun yayınları (ör. BR…A2 ve BR…B1) tek satırda birleşir. Hukuki işlemler başvuruya bağlıdır, yayına değil.
+- **Doğrudan karşılık / ilişkili başvuru.** Doğrudan karşılık: EP ile aynı rüçhanlar, aynı PCT başvurusunun ulusal aşaması ya da aynı başvuru tarihi ve ortak rüçhan. Diğerleri "Related applications" altında kapalı listelenir; farklı bir buluşu kapsayabilirler.
+- **Durum.** Durum bildiren en son INPADOC işleminden çıkarılır (İngilizce açıklamasına göre: granted, intention to grant, refused, appeal against refusal, withdrawn, lapsed, grant cancelled). İşlem yoksa B yayını tescil sayılır. Hiçbiri yoksa "Published — status not available" yazar. Hükümsüzlük ve dava kayıtları ayrı etiket olarak gösterilir.
+- **Süre sonu.** Başvuru tarihi + 20 yıl, "calculated" olarak. Süre uzatmaları ve düzeltmeleri dahil değil.
+- **"Yürürlükte" denmez.** Yıllık ücret bilgisi INPADOC'ta yok. Her satırda ulusal ofise (INPI-BR, IMPI, SIC, INPI-AR, INAPI, INDECOPI) ve Espacenet'e doğrulama bağlantısı vardır.
+- **Kapsam (EP2922553 ile görüldü).** Brezilya için INPI işlemleri ayrıntılı geliyor; Meksika için yalnızca tescil ve devir işlemleri; Kolombiya için yalnızca yayın.
+
+### Latin Amerika aile testi
 
 `/api/health?check=1&number=EP2962690&family=latin` OPS aile servisinden INPADOC genişletilmiş aileyi hukuki işlemlerle birlikte çeker. Latin Amerika üyelerini (AR, BR, CL, CO, MX, PE …) yayın ve başvuru numarası, tarihleri ve INPADOC hukuki işlemleriyle listeler. `&family=all` ek olarak tüm ülkelerin üye ve hukuki işlem sayılarını verir. Amaç, PIT Latin'i kurmadan önce Latin ülkeleri için hukuki işlem kapsamını gerçek veriyle görmektir. Büyük ailelerde yanıt birkaç MB olabilir ve kotadan düşer.
 

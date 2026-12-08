@@ -1,0 +1,272 @@
+/**
+ * PIT Latin: the Latin American members of an EP patent's INPADOC family,
+ * grouped per national application, with a status derived from the INPADOC
+ * legal events.
+ *
+ * Verified against live output for EP2922553 (BR: full INPI event stream;
+ * MX: grant events and B publications; CO: publication only).
+ *
+ * - Direct counterpart: the application has the same priorities as the EP
+ *   application, or both are national/regional phases of the same PCT
+ *   application. Related: linked in the extended family through some other
+ *   priority; it may cover different subject-matter.
+ * - Status: the latest legal event that states a status (grant, refusal,
+ *   appeal against refusal, withdrawal, lapse, cancellation). Events are read
+ *   by their English INPADOC description, so they work across offices; a
+ *   grant publication (kind B) counts as grant when no event says otherwise.
+ * - Nothing is guessed: without a status event or a grant publication the
+ *   status is "not available from the EPO data". "In force" is never stated:
+ *   renewal fees are not covered.
+ */
+import { addMonths, compareIso } from "../dates";
+import { LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
+import type { ISODate } from "../types";
+
+export type LatinStatusCode =
+  | "granted"
+  | "grant-intended"
+  | "refused"
+  | "refusal-appealed"
+  | "withdrawn"
+  | "lapsed"
+  | "grant-cancelled"
+  | "pending"
+  | "published";
+
+export type LatinTone = "positive" | "negative" | "pending" | "neutral";
+
+export interface LatinStatus {
+  code: LatinStatusCode;
+  label: string;
+  tone: LatinTone;
+  date: ISODate | null;
+  /** What the status was derived from, e.g. "INPADOC event B16A" or "grant publication MX367674B". */
+  basis: string;
+  /** True when the EPO data contains a status event or grant publication. */
+  verified: boolean;
+}
+
+export interface LatinFlag {
+  kind: "nullity" | "litigation";
+  label: string;
+  date: ISODate | null;
+}
+
+export interface LatinApplication {
+  country: string;
+  countryName: string;
+  applicationNumber: string;
+  filingDate: ISODate | null;
+  publications: { number: string; kind: string | null; date: ISODate | null }[];
+  relation: "direct" | "related";
+  status: LatinStatus;
+  flags: LatinFlag[];
+  /** Latest legal event of any kind. */
+  lastEvent: LegalEvent | null;
+  events: LegalEvent[];
+  /** Filing date + 20 years (PIT calculation; extensions/adjustments not included). Null for refused/withdrawn. */
+  termEnd: ISODate | null;
+  office: { name: string; url: string } | null;
+  espacenetUrl: string;
+}
+
+export interface LatinResult {
+  epNumber: string;
+  familySize: number;
+  direct: LatinApplication[];
+  related: LatinApplication[];
+  /** Latin American authorities with at least one family member. */
+  countries: string[];
+  retrievedAt: string;
+  dataSource: "epo-ops";
+}
+
+/** National offices' own search services (linked for verification, never scraped). */
+export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
+  AR: { name: "INPI Argentina", url: "https://portaltramites.inpi.gob.ar/" },
+  BR: { name: "INPI Brasil", url: "https://busca.inpi.gov.br/pePI/" },
+  CL: { name: "INAPI", url: "https://www.inapi.cl/" },
+  CO: { name: "SIC", url: "https://sipi.sic.gov.co/" },
+  MX: { name: "IMPI", url: "https://siga.impi.gob.mx/" },
+  PE: { name: "INDECOPI", url: "https://www.indecopi.gob.pe/" },
+};
+
+const STATUS_RULES: { re: RegExp; code: LatinStatusCode }[] = [
+  // Order matters: more specific wording first.
+  { re: /\bGRANT\b.*\bCANCEL|CANCEL.*\bGRANT\b|GRANT.*ANNUL/, code: "grant-cancelled" },
+  { re: /APPEAL AGAINST (THE )?REFUSAL|RECURSO CONTRA|APPEAL.*REJECT/, code: "refusal-appealed" },
+  { re: /INTENTION TO GRANT|ALLOWANCE/, code: "grant-intended" },
+  { re: /\bREFUS|\bREJECTED\b|\bDENIED\b|DENEGA/, code: "refused" },
+  { re: /\bLAPSE|EXPIR|EXTIN|CADUC|NON[- ]?PAYMENT|NOT PAID/, code: "lapsed" },
+  { re: /WITHDRAW|ABANDON|ARCHIV|SHELV/, code: "withdrawn" },
+  { re: /\bGRANTED\b|\bCONCESI[OÓ]N\b|\bGRANT OF (THE )?PATENT\b|\bPATENT GRANTED\b/, code: "granted" },
+];
+
+const LABEL: Record<LatinStatusCode, { label: string; tone: LatinTone }> = {
+  granted: { label: "Granted", tone: "positive" },
+  "grant-intended": { label: "Intention to grant", tone: "pending" },
+  refused: { label: "Refused", tone: "negative" },
+  "refusal-appealed": { label: "Refused — appeal pending", tone: "pending" },
+  withdrawn: { label: "Withdrawn / abandoned", tone: "negative" },
+  lapsed: { label: "Lapsed / expired", tone: "negative" },
+  "grant-cancelled": { label: "Grant cancelled", tone: "negative" },
+  pending: { label: "Application pending", tone: "pending" },
+  published: { label: "Published — status not available", tone: "neutral" },
+};
+
+const FLAG_RULES: { re: RegExp; kind: LatinFlag["kind"]; label: string }[] = [
+  { re: /NULLITY|NULIDAD|NULIDADE/, kind: "nullity", label: "Nullity proceedings recorded" },
+  { re: /LEGAL ACTION|LITIGATION|SUB JUDICE|COURT/, kind: "litigation", label: "Legal action recorded" },
+];
+
+const key = (d: DocRef | null) => (d?.country && d.docNumber ? `${d.country}${d.docNumber}`.replace(/[^A-Z0-9]/gi, "").toUpperCase() : null);
+
+function eventText(e: LegalEvent) {
+  return `${e.description ?? ""} ${e.text.join(" ")}`.toUpperCase();
+}
+
+/** Status from the events (latest status-bearing event wins), else from a grant publication. */
+export function deriveStatus(events: LegalEvent[], publications: LatinApplication["publications"]): LatinStatus {
+  const sorted = [...events].sort((a, b) => compareIso(a.date, b.date));
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const e = sorted[i];
+    const desc = (e.description ?? "").toUpperCase();
+    const rule = STATUS_RULES.find((r) => r.re.test(desc));
+    if (rule) {
+      return {
+        code: rule.code,
+        ...LABEL[rule.code],
+        date: e.date,
+        basis: `INPADOC event ${e.code}${e.description ? ` "${e.description}"` : ""}`,
+        verified: true,
+      };
+    }
+  }
+  const grantPub = publications.filter((p) => p.kind?.startsWith("B")).sort((a, b) => compareIso(a.date, b.date)).at(-1);
+  if (grantPub) {
+    return { code: "granted", ...LABEL.granted, date: grantPub.date, basis: `grant publication ${grantPub.number}`, verified: true };
+  }
+  if (sorted.length) {
+    return {
+      code: "pending",
+      ...LABEL.pending,
+      date: sorted.at(-1)!.date,
+      basis: "Legal events recorded, none of them decides the application",
+      verified: false,
+    };
+  }
+  return {
+    code: "published",
+    ...LABEL.published,
+    date: null,
+    basis: "No legal events for this application in the EPO data",
+    verified: false,
+  };
+}
+
+function flagsOf(events: LegalEvent[]): LatinFlag[] {
+  const out: LatinFlag[] = [];
+  for (const rule of FLAG_RULES) {
+    const hits = events.filter((e) => rule.re.test(eventText(e))).sort((a, b) => compareIso(a.date, b.date));
+    if (hits.length) out.push({ kind: rule.kind, label: rule.label, date: hits.at(-1)!.date });
+  }
+  return out;
+}
+
+/** Priorities that link a member to others (the application itself counts when it claims no priority). */
+function prioritySet(m: FamilyMember): Set<string> {
+  const s = new Set(m.priorities.map(key).filter((k): k is string => !!k));
+  if (s.size === 0) {
+    const own = key(m.application);
+    if (own) s.add(own);
+  }
+  return s;
+}
+
+const isPct = (k: string) => k.startsWith("WO");
+
+function relationOf(member: FamilyMember, ep: FamilyMember[]): "direct" | "related" {
+  if (!ep.length) return "related";
+  const mine = prioritySet(member);
+  for (const e of ep) {
+    const theirs = prioritySet(e);
+    const same = mine.size > 0 && mine.size === theirs.size && [...mine].every((k) => theirs.has(k));
+    if (same) return "direct";
+    // National / regional phases of the same PCT application.
+    if ([...mine].some((k) => isPct(k) && theirs.has(k))) return "direct";
+    // Same filing date as the EP (PCT international filing date) and a shared priority.
+    const sameFiling = member.application?.date && member.application.date === e.application?.date;
+    if (sameFiling && [...mine].some((k) => theirs.has(k))) return "direct";
+  }
+  return "related";
+}
+
+function displayApplication(d: DocRef | null, fallback: string): string {
+  return d?.country && d.docNumber ? `${d.country} ${d.docNumber}` : fallback;
+}
+
+export function buildLatinResult(fam: PatentFamily, epNumber: string, epDocNumber: string, now = new Date()): LatinResult {
+  const epMembers = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === epDocNumber);
+
+  // Group Latin American members per national application.
+  const groups = new Map<string, FamilyMember[]>();
+  for (const m of fam.members) {
+    const c = m.publication.country;
+    if (!c || !(c in LATIN_AMERICA)) continue;
+    const k = key(m.application) ?? key(m.publication) ?? `${c}?${groups.size}`;
+    groups.set(k, [...(groups.get(k) ?? []), m]);
+  }
+
+  const apps: LatinApplication[] = [...groups.values()].map((members) => {
+    const first = members[0];
+    const country = first.publication.country as string;
+    const publications = members
+      .map((m) => ({
+        number: `${m.publication.country}${m.publication.docNumber}${m.publication.kind ?? ""}`,
+        kind: m.publication.kind,
+        date: m.publication.date,
+      }))
+      .sort((a, b) => compareIso(a.date, b.date));
+    const seen = new Set<string>();
+    const events = members
+      .flatMap((m) => m.legal)
+      .filter((e) => {
+        const k = `${e.code}|${e.date}|${e.description}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .sort((a, b) => compareIso(a.date, b.date));
+    const status = deriveStatus(events, publications);
+    const filingDate = members.map((m) => m.application?.date).find(Boolean) ?? null;
+    const ended = ["refused", "withdrawn", "grant-cancelled"].includes(status.code);
+    const relation = members.some((m) => relationOf(m, epMembers) === "direct") ? "direct" : "related";
+    return {
+      country,
+      countryName: LATIN_AMERICA[country],
+      applicationNumber: displayApplication(first.application, publications[0]?.number ?? country),
+      filingDate,
+      publications,
+      relation,
+      status,
+      flags: flagsOf(events),
+      lastEvent: events.at(-1) ?? null,
+      events,
+      termEnd: filingDate && !ended ? addMonths(filingDate, 240) : null,
+      office: NATIONAL_OFFICE[country] ?? null,
+      espacenetUrl: `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(publications.at(-1)?.number ?? "")}`,
+    };
+  });
+
+  const order = (a: LatinApplication, b: LatinApplication) =>
+    a.countryName.localeCompare(b.countryName) || compareIso(a.filingDate, b.filingDate);
+  return {
+    epNumber,
+    familySize: fam.members.length,
+    direct: apps.filter((a) => a.relation === "direct").sort(order),
+    related: apps.filter((a) => a.relation === "related").sort(order),
+    countries: [...new Set(apps.map((a) => a.country))].sort(),
+    retrievedAt: now.toISOString(),
+    dataSource: "epo-ops",
+  };
+}

@@ -1,0 +1,307 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatDate, formatDateTime } from "@/lib/dates";
+import type { LatinApplication, LatinResult, LatinTone } from "@/lib/latin/buildLatin";
+import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import type { ApiErrorBody } from "@/lib/types";
+import { ErrorState } from "./ErrorState";
+import { LoadingState } from "./LoadingState";
+import { PatentSearch } from "./PatentSearch";
+import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
+
+type State =
+  | { phase: "idle" }
+  | { phase: "loading"; display: string }
+  | { phase: "ready"; data: LatinResult }
+  | { phase: "error"; query: string; error: ApiErrorBody };
+
+const TONE: Record<LatinTone, { dot: string; text: string; bg: string }> = {
+  positive: { dot: "#2E7D4F", text: "#256B42", bg: "#F3FAF5" },
+  negative: { dot: "#B83A3A", text: "#A12F2F", bg: "#FDF4F4" },
+  pending: { dot: "#F07F22", text: "#B8540B", bg: "#FFF6EE" },
+  neutral: { dot: "#8A8580", text: "#5E5A55", bg: "#F4F4F4" },
+};
+
+/** PIT Latin: EP number → Latin American family members with their legal status. */
+export function LatinMode({ initialQuery, onQuery }: { initialQuery: string; onQuery: (display: string) => void }) {
+  const [state, setState] = useState<State>({ phase: "idle" });
+  const ctrl = useRef<AbortController | null>(null);
+
+  const search = useCallback(
+    async (input: string) => {
+      let display = input;
+      try {
+        display = normalizePatentNumber(input).display;
+      } catch (e) {
+        if (e instanceof InvalidPatentNumberError) {
+          setState({ phase: "error", query: input, error: { code: "INVALID_PATENT_NUMBER", message: e.message } });
+          return;
+        }
+      }
+      ctrl.current?.abort();
+      const c = new AbortController();
+      ctrl.current = c;
+      setState({ phase: "loading", display });
+      onQuery(display);
+      try {
+        const res = await fetch(`/api/latin?number=${encodeURIComponent(input)}`, { signal: c.signal });
+        window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
+        const body = (await res.json()) as { ok: true; data: LatinResult } | { ok: false; error: ApiErrorBody };
+        if (body.ok) setState({ phase: "ready", data: body.data });
+        else setState({ phase: "error", query: input, error: body.error });
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+        setState({ phase: "error", query: input, error: { code: "EPO_API_UNAVAILABLE", message: "The PIT server could not be reached." } });
+      }
+    },
+    [onQuery],
+  );
+
+  useEffect(() => {
+    if (initialQuery) void search(initialQuery);
+    return () => ctrl.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on mount
+  }, []);
+
+  return (
+    <div>
+      <section className="relative isolate overflow-hidden bg-ink text-white">
+        <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+        <div className="mx-auto max-w-6xl px-5 pt-14 pb-14 sm:px-8">
+          <div className="pit-rise max-w-2xl">
+            <p className="flex items-center gap-3 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">
+              <span className="h-px w-8 bg-orange" aria-hidden />
+              PIT Latin
+            </p>
+            <h1 className="mt-5 text-[44px] leading-[1.05] font-medium tracking-[-0.02em]">Latin America</h1>
+            <p className="mt-4 text-[15px] leading-relaxed text-white/65">
+              Enter an EP number. PIT lists the Latin American members of its patent family and their legal status, from the
+              EPO&apos;s worldwide family and legal-event data (INPADOC).
+            </p>
+          </div>
+          <div className="pit-rise mt-8 max-w-[560px]" style={{ animationDelay: "120ms" }}>
+            <PatentSearch initialValue={initialQuery} onSearch={(v) => void search(v)} />
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        {state.phase === "loading" && <LoadingState number={state.display} />}
+        {state.phase === "error" && (
+          <div className="py-20">
+            <ErrorState error={state.error} onRetry={() => void search(state.query)} />
+          </div>
+        )}
+        {state.phase === "idle" && (
+          <p className="py-16 text-center text-[14px] text-mute">
+            Direct counterparts and related applications are listed per country, with the status derived from the recorded legal
+            events.
+          </p>
+        )}
+      </div>
+      {state.phase === "ready" && <LatinResultView data={state.data} />}
+    </div>
+  );
+}
+
+function LatinResultView({ data }: { data: LatinResult }) {
+  const [showRelated, setShowRelated] = useState(false);
+  const none = data.direct.length + data.related.length === 0;
+  return (
+    <div className="pit-rise">
+      <div className="mx-auto max-w-6xl px-5 pt-12 sm:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b border-line pb-6">
+          <div>
+            <p className="text-[13px] text-mute">Patent family of</p>
+            <p className="mt-1 text-[34px] leading-tight font-medium tracking-[-0.015em] text-ink tabular">
+              {data.epNumber.replace(/^EP(\d{7})([AB]\d)?$/, (_m, n, k) => `EP ${n}${k ? ` ${k}` : ""}`)}
+            </p>
+          </div>
+          <p className="text-[14px] text-mute">
+            {data.familySize} documents in the family · Latin America:{" "}
+            <span className="font-medium text-ink">{data.countries.length ? data.countries.join(", ") : "none"}</span>
+          </p>
+        </div>
+      </div>
+
+      {none ? (
+        <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+          <div className="rounded-[10px] bg-sand px-6 py-5">
+            <p className="text-[15px] font-medium text-ink">No Latin American member in this patent family</p>
+            <p className="mt-1 text-[14px] text-mute">
+              The EPO family data lists no application from a Latin American office. A counterpart filed without a shared priority
+              would not appear here.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <section className="mx-auto max-w-6xl px-5 pt-10 sm:px-8" aria-labelledby="latin-direct">
+            <h2 id="latin-direct" className="text-[22px] font-medium text-ink">
+              Direct counterparts <span className="text-mute">({data.direct.length})</span>
+            </h2>
+            <p className="mt-1 text-[14px] text-mute">Same priorities as the EP patent, or national phases of the same PCT application.</p>
+            <div className="mt-5 space-y-4">
+              {data.direct.length ? (
+                data.direct.map((a) => <ApplicationCard key={a.applicationNumber} a={a} />)
+              ) : (
+                <p className="rounded-[10px] bg-sand px-6 py-4 text-[14px] text-mute">No direct counterpart found in the family data.</p>
+              )}
+            </div>
+          </section>
+
+          {data.related.length > 0 && (
+            <section className="mx-auto max-w-6xl px-5 pt-10 sm:px-8" aria-labelledby="latin-related">
+              <button
+                type="button"
+                onClick={() => setShowRelated((x) => !x)}
+                aria-expanded={showRelated}
+                className="group flex w-full items-center justify-between gap-4 rounded-[10px] border border-line px-5 py-4 text-left transition-colors hover:border-ink/30"
+              >
+                <span>
+                  <span id="latin-related" className="block text-[18px] font-medium text-ink">
+                    Related applications <span className="text-mute">({data.related.length})</span>
+                  </span>
+                  <span className="mt-0.5 block text-[13.5px] text-mute">
+                    Linked through a different priority. They may cover different subject-matter from the EP patent.
+                  </span>
+                </span>
+                <span aria-hidden className={`text-[14px] text-ink transition-transform duration-300 ${showRelated ? "rotate-180" : ""}`}>
+                  ▼
+                </span>
+              </button>
+              {showRelated && (
+                <div className="mt-4 space-y-4">
+                  {data.related.map((a) => (
+                    <ApplicationCard key={a.applicationNumber} a={a} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      <div className="mx-auto max-w-6xl px-5 pt-10 pb-4 sm:px-8">
+        <p className="max-w-4xl text-[12.5px] leading-relaxed text-mute">
+          Source: EPO Open Patent Services, INPADOC extended family and legal events, retrieved {formatDateTime(data.retrievedAt)}.
+          Status is derived by PIT from the recorded legal events and grant publications. Legal-event coverage differs by office
+          and may lag behind the national registers. Renewal fees are not covered, so PIT does not state whether a patent is in
+          force. Term end = filing date + 20 years (calculated; extensions and adjustments not included). Verify at the national
+          office before relying on a status.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ApplicationCard({ a }: { a: LatinApplication }) {
+  const [open, setOpen] = useState(false);
+  const t = TONE[a.status.tone];
+  return (
+    <article className="overflow-hidden rounded-[10px] border border-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className="grid gap-x-8 gap-y-4 px-5 py-5 sm:px-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)]">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[13px] text-mute">
+            <span className="rounded-[4px] bg-ink px-1.5 py-0.5 text-[11.5px] font-semibold tracking-[0.06em] text-white">{a.country}</span>
+            {a.countryName}
+          </p>
+          <p className="mt-2 text-[20px] font-medium tracking-[-0.01em] text-ink tabular">{a.applicationNumber}</p>
+          <p className="mt-0.5 text-[13.5px] text-mute">
+            Filed {formatDate(a.filingDate)}
+            {a.publications.length > 0 && ` · ${a.publications.map((p) => p.number).join(", ")}`}
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <p
+            className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[14.5px] font-medium"
+            style={{ background: t.bg, color: t.text }}
+          >
+            <span className="size-2 rounded-full" style={{ background: t.dot }} aria-hidden />
+            {a.status.label}
+            {a.status.date && <span className="font-normal opacity-80">· {formatDate(a.status.date)}</span>}
+          </p>
+          {a.flags.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {a.flags.map((f) => (
+                <li
+                  key={f.kind}
+                  className="rounded-full border border-[#B83A3A]/40 px-2.5 py-0.5 text-[12.5px] font-medium text-[#A12F2F]"
+                >
+                  {f.label}
+                  {f.date && ` · ${formatDate(f.date)}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[12.5px] text-mute">
+            {a.status.verified ? "Based on " : ""}
+            {a.status.basis}
+          </p>
+        </div>
+
+        <div className="min-w-0 text-[13.5px] md:text-right">
+          {a.termEnd && (
+            <p className="text-ink">
+              Term end <span className="font-medium tabular">{formatDate(a.termEnd)}</span>
+              <span className="block text-[12px] text-mute">calculated: filing + 20 years</span>
+            </p>
+          )}
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 md:justify-end">
+            {a.office && (
+              <a href={a.office.url} target="_blank" rel="noopener noreferrer" className="font-medium text-orange-text underline-offset-4 hover:underline">
+                Verify at {a.office.name} ↗
+              </a>
+            )}
+            <a href={a.espacenetUrl} target="_blank" rel="noopener noreferrer" className="text-mute underline-offset-4 hover:text-ink hover:underline">
+              Espacenet ↗
+            </a>
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        disabled={a.events.length === 0}
+        className="flex w-full items-center justify-between border-t border-line bg-sand/60 px-5 py-2.5 text-left text-[13px] font-medium text-ink transition-colors enabled:hover:bg-sand disabled:cursor-default disabled:text-mute sm:px-6"
+      >
+        <span>
+          {a.events.length ? `Legal events (${a.events.length})` : "No legal events in the EPO data"}
+          {a.lastEvent && !open && (
+            <span className="ml-2 font-normal text-mute">
+              latest {formatDate(a.lastEvent.date)} · {a.lastEvent.code}
+            </span>
+          )}
+        </span>
+        {a.events.length > 0 && <span aria-hidden className={`transition-transform ${open ? "rotate-180" : ""}`}>▼</span>}
+      </button>
+      {open && (
+        <ol className="divide-y divide-line border-t border-line px-5 sm:px-6">
+          {[...a.events].reverse().map((e, i) => {
+            const free = e.text
+              .map((l) => /Free Format Text\s+(.*)$/i.exec(l)?.[1]?.trim())
+              .filter((x): x is string => !!x);
+            return (
+              <li key={`${e.code}-${e.date}-${i}`} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 py-2.5 text-[13.5px] sm:grid-cols-[100px_60px_1fr]">
+                <span className="text-mute tabular">{formatDate(e.date)}</span>
+                <span className="font-medium text-ink">{e.code}</span>
+                <span className="col-span-2 min-w-0 text-ink sm:col-span-1">
+                  {e.description ?? "—"}
+                  {free.map((f, k) => (
+                    <span key={k} className="mt-1 block text-[12.5px] break-words text-mute">
+                      {f}
+                    </span>
+                  ))}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </article>
+  );
+}
