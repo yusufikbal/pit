@@ -347,6 +347,21 @@ npm run lint
 
 ---
 
+## Erişim ve güvenlik
+
+PIT özel bir uygulamadır; her sayfa ve her API çağrısı oturum açmayı gerektirir.
+
+- **Giriş:** `/login`, kullanıcı adı ve şifre. Kullanıcı bilgileri yalnızca sunucu ortam değişkenlerinde durur: `PIT_AUTH_USER`, `PIT_AUTH_PASSWORD_HASH` (scrypt özeti; şifrenin kendisi hiçbir yerde saklanmaz) ve `PIT_SESSION_SECRET`. Üretme komutları `.env.example` içinde. Bu üç değer yoksa site tamamen kapalı kalır.
+- **Oturum:** HMAC-SHA256 ile imzalı, `HttpOnly`, `Secure`, `SameSite=Lax` ve `__Host-` önekli çerez. "Keep me signed in" seçilirse 30 gün, seçilmezse tarayıcı kapanana kadar (en çok 12 saat). Tarayıcının şifre kaydetme özelliği de çalışır (`autocomplete` işaretleri). `PIT_SESSION_SECRET` değiştirilirse tüm cihazlarda oturum kapanır.
+- **Kaba kuvvet koruması:** IP ve kullanıcı adı başına 15 dakikada en çok 5 hatalı deneme; sonra kilit. Her deneme scrypt nedeniyle yavaştır. Yanlış kullanıcı adı ile yanlış şifre aynı mesajı ve aynı süreyi verir.
+- **Diğer önlemler:**
+  - giriş ve çıkışta aynı-kaynak (Origin) kontrolü;
+  - açık yönlendirmeye karşı `next` parametresi denetimi;
+  - güvenlik başlıkları: HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`, sınırlı CSP;
+  - arama motorlarına kapalı: `noindex` ve `robots.txt`;
+  - API yanıtları paylaşılan önbelleğe girmez.
+- **Sınır:** Deneme sınırı sunucu örneği başına bellekte tutulur. Çok örnekli dağıtımda paylaşılan bir depoya (KV) taşınmalıdır.
+
 ## Deployment
 
 Canlı adres: **https://pitdata.vercel.app/** (Vercel, `main` dalından otomatik yayın).

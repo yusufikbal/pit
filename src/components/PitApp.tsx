@@ -27,6 +27,7 @@ import { PatentOverview } from "./PatentOverview";
 import { PatentSearch } from "./PatentSearch";
 import { ResultDeadlines } from "./ResultDeadlines";
 import { SectionNav, type NavItem } from "./SectionNav";
+import { SessionWatcher } from "./SessionWatcher";
 
 type State =
   | { phase: "idle" }
@@ -346,6 +347,7 @@ export function PitApp() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
+      <SessionWatcher />
       {!searched ? (
         <>
           <section className="relative isolate flex min-h-[100svh] flex-col items-center overflow-hidden bg-[linear-gradient(180deg,#ffffff_0%,#ffffff_45%,#fff6ee_100%)] px-5">

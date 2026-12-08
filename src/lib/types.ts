@@ -328,6 +328,7 @@ export type ApiErrorCode =
   | "NOT_IN_DEMO"
   | "DEMO_DISABLED"
   | "CLAIMS_NOT_AVAILABLE"
+  | "AUTH_REQUIRED"
   | "TIMEOUT"
   | "INTERNAL_ERROR";
 

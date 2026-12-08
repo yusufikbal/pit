@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(new Uint8Array(img.body), {
       headers: {
         "Content-Type": img.type,
-        "Cache-Control": "public, max-age=86400, immutable",
+        "Cache-Control": "private, max-age=86400, immutable",
         "Content-Disposition": `inline; filename="EP${num.number}${kind}-p${page}.${format}"`,
       },
     });

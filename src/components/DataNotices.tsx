@@ -1,3 +1,4 @@
+import { signOut } from "./SessionWatcher";
 import { UsageMeter } from "./UsageMeter";
 import { formatDateTime } from "@/lib/dates";
 import type { PatentResult } from "@/lib/types";
@@ -48,6 +49,15 @@ export function SiteFooter() {
             PIT Manual
           </a>{" "}
           — enter the dates yourself and get the opposition and appeal time limits.
+        </p>
+        <p className="mt-4">
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="text-[12.5px] font-medium text-ink/60 underline-offset-4 hover:text-ink hover:underline"
+          >
+            Sign out
+          </button>
         </p>
       </div>
     </footer>
