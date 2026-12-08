@@ -40,14 +40,14 @@ type State =
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number }
   | { phase: "region"; region: RegionId; query: string; nonce: number; initialData?: LatinResult | null }
   | { phase: "global"; query: string; regions: GlobalRegion[]; nonce: number; initialData?: GlobalResult | null }
-  | { phase: "drug"; query: string; nonce: number };
+  | { phase: "drug"; query: string; nonce: number; openLibrary?: boolean };
 
 const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU"];
 
 const ALL_GLOBAL: GlobalRegion[] = ["europe", "canada", "latin"];
 const GLOBAL_KEY = "pit.global.regions.v1";
 /** URL parameters owned by the modes; cleared when switching. */
-const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null, drug: null, region: null };
+const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null, drug: null, region: null, library: null };
 
 const REGION_MODES: RegionId[] = ["latin", "canada"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
@@ -201,7 +201,7 @@ export function PitApp() {
   }, []);
 
   const openDrug = useCallback(
-    (query: string, region?: DrugRegion) => {
+    (query: string, region?: DrugRegion, openLibrary = false) => {
       controllerRef.current?.abort();
       requestId.current++;
       setHomeMode("drug");
@@ -210,8 +210,8 @@ export function PitApp() {
       setFromDrug(null);
       if (region) setDrugRegion(region);
       const r = region ?? drugRegion;
-      setState({ phase: "drug", query: query.trim(), nonce: Date.now() });
-      setUrl({ ...CLEAR_URL, drug: query.trim() || "1", region: r === "ALL" ? null : r });
+      setState({ phase: "drug", query: query.trim(), nonce: Date.now(), openLibrary });
+      setUrl({ ...CLEAR_URL, drug: query.trim() || "1", region: r === "ALL" ? null : r, library: openLibrary ? "1" : null });
       window.scrollTo({ top: 0 });
     },
     [drugRegion],
@@ -349,7 +349,7 @@ export function PitApp() {
       const region = rg && DRUG_REGIONS.includes(rg) ? rg : "ALL";
       setHomeMode("drug");
       setDrugRegion(region);
-      setState({ phase: "drug", query: d === "1" ? "" : d, nonce: Date.now() });
+      setState({ phase: "drug", query: d === "1" ? "" : d, nonce: Date.now(), openLibrary: params.get("library") === "1" });
       return;
     }
     const g = params.get("global");
@@ -428,8 +428,15 @@ export function PitApp() {
                 <ModeSwitch mode={appMode} onChange={changeMode} />
                 {homeMode === "global" && <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />}
                 {homeMode === "drug" && (
-                  <div className="pit-fade-down mt-4 flex justify-center">
+                  <div className="pit-fade-down mt-4 flex flex-col items-center gap-3">
                     <RegionSwitch value={drugRegion} onChange={setDrugRegion} light />
+                    <button
+                      type="button"
+                      onClick={() => openDrug("", undefined, true)}
+                      className="text-[13px] font-medium text-mute underline-offset-4 hover:text-ink hover:underline"
+                    >
+                      Drug patent library · upload / update the Excel
+                    </button>
                   </div>
                 )}
               </div>
@@ -556,6 +563,7 @@ export function PitApp() {
               <DrugMode
                 key={state.nonce}
                 query={state.query}
+                openLibrary={state.openLibrary}
                 region={drugRegion}
                 onRegion={(r) => {
                   setDrugRegion(r);

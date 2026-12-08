@@ -25,14 +25,17 @@ export function DrugMode({
   region,
   onRegion,
   onOpenEp,
+  openLibrary = false,
 }: {
   query: string;
+  /** Open the library panel (upload / update the Excel). */
+  openLibrary?: boolean;
   region: DrugRegion;
   onRegion: (r: DrugRegion) => void;
   onOpenEp: (ep: string) => void;
 }) {
   const lib = useLibrary();
-  const [showPanel, setShowPanel] = useState(false);
+  const [showPanel, setShowPanel] = useState(openLibrary || !query);
   const today = todayIso();
   const hits = useMemo(() => (lib.library && query ? searchLibrary(lib.library.records, query) : []), [lib.library, query]);
   const groups = useMemo(() => {
@@ -52,7 +55,7 @@ export function DrugMode({
               <Pill className="size-4" aria-hidden />
               PIT Drug Search
             </p>
-            <h1 className="mt-4 text-[40px] leading-[1.05] font-medium tracking-[-0.02em]">{query || "Drug patents"}</h1>
+            <h1 className="mt-4 text-[40px] leading-[1.05] font-medium tracking-[-0.02em]">{query || "Drug patent library"}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <RegionSwitch value={region} onChange={onRegion} />
@@ -74,6 +77,8 @@ export function DrugMode({
             <LibraryPanel
               meta={lib.library?.meta ?? null}
               storageReady={!!lib.storage}
+              storageProblem={lib.storageProblem}
+              checking={lib.loading}
               onPublished={() => {
                 setShowPanel(true);
                 void lib.reload();

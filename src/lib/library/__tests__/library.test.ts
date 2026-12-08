@@ -232,3 +232,21 @@ describe("buildLibrary and upload", () => {
     expect(again.data.diff).toEqual({ added: [], removed: [], changed: [] });
   });
 });
+
+describe("library storage credentials", () => {
+  it("accepts a read-write token, an OIDC store id, or a custom prefix", async () => {
+    const { blobAuth, storageMode } = await import("../store");
+    const keep = { ...process.env };
+    for (const k of Object.keys(process.env)) if (/BLOB|_READ_WRITE_TOKEN$|_STORE_ID$/.test(k)) delete process.env[k];
+    expect(blobAuth()).toBeNull();
+    process.env.BLOB_STORE_ID = "store_abc";
+    expect(blobAuth()).toEqual({ storeId: "store_abc" });
+    expect(storageMode()).toBe("blob");
+    delete process.env.BLOB_STORE_ID;
+    process.env.PIT_LIBRARY_READ_WRITE_TOKEN = "vercel_blob_rw_xyz_123";
+    expect(blobAuth()).toEqual({ token: "vercel_blob_rw_xyz_123" });
+    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_main";
+    expect(blobAuth()).toEqual({ token: "vercel_blob_rw_main" });
+    process.env = keep;
+  });
+});

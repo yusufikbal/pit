@@ -50,6 +50,13 @@ export function SiteFooter() {
           </a>{" "}
           — enter the dates yourself and get the opposition and appeal time limits.
         </p>
+        <p className="mt-2 text-[12px] text-black/40">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load: PIT reads the mode from the URL on start */}
+          <a href="/?drug=1&library=1" className="font-medium text-ink/60 underline-offset-4 hover:text-ink hover:underline">
+            Drug patent library
+          </a>{" "}
+          — upload or update the library Excel.
+        </p>
         <p className="mt-4">
           <button
             type="button"

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin, sessionCookieName } from "@/lib/auth/config";
 import { sessionSecret, verifySession } from "@/lib/auth/session";
 import { buildLibrary } from "@/lib/library/build";
-import { loadLibrary, saveLibrary, storageMode } from "@/lib/library/store";
+import { loadLibrary, saveLibrary, storageMode, storageProblem } from "@/lib/library/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const secret = sessionSecret();
   const session = secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
   if (!session) return fail(401, "Sign in to update the library.");
-  if (!storageMode()) return fail(503, "Library storage is not set up on this server.");
+  if (!storageMode()) return fail(503, storageProblem() ?? "Library storage is not set up on this server.");
 
   const mode = req.nextUrl.searchParams.get("mode") === "publish" ? "publish" : "preview";
   let file: File | null = null;
@@ -36,7 +36,13 @@ export async function POST(req: NextRequest) {
   if (!/\.xlsx$/i.test(file.name)) return fail(400, "Only .xlsx files are accepted.");
   if (file.size > 4 * 1024 * 1024) return fail(413, "The file is larger than 4 MB.");
 
-  const current = await loadLibrary();
+  let current;
+  try {
+    current = await loadLibrary();
+  } catch (e) {
+    console.error("[PIT] library load failed", e);
+    return fail(502, `The library storage answered: ${(e as Error).message}`);
+  }
   const result = buildLibrary(new Uint8Array(await file.arrayBuffer()), { fileName: file.name, user: session.u }, current);
   if (!result.ok || !result.library) {
     return fail(422, result.errors.join(" "), { warnings: result.warnings });
@@ -53,7 +59,7 @@ export async function POST(req: NextRequest) {
       await saveLibrary(result.library);
     } catch (e) {
       console.error("[PIT] library save failed", e);
-      return fail(500, "The library could not be saved.");
+      return fail(502, `The library could not be saved. The storage answered: ${(e as Error).message}`);
     }
   }
   return NextResponse.json({ ok: true, mode, data: summary }, { headers: NO_STORE });

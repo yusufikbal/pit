@@ -17,10 +17,34 @@ const PREVIOUS = "pit-library/library.previous.json";
 
 export type StorageMode = "blob" | "file" | null;
 
+/**
+ * Vercel Blob credentials. Connecting a store adds either a read-write token
+ * (BLOB_READ_WRITE_TOKEN) or a store id for OIDC sign-in (BLOB_STORE_ID; the
+ * token then comes from Vercel at run time). A custom prefix chosen when
+ * connecting (e.g. PIT_LIBRARY_READ_WRITE_TOKEN) is recognised as well.
+ */
+export function blobAuth(): { token: string } | { storeId: string } | null {
+  const env = process.env;
+  const token =
+    env.BLOB_READ_WRITE_TOKEN?.trim() ||
+    Object.entries(env).find(([k, v]) => /_READ_WRITE_TOKEN$/.test(k) && v?.trim().startsWith("vercel_blob_rw_"))?.[1]?.trim();
+  if (token) return { token };
+  const storeId =
+    env.BLOB_STORE_ID?.trim() || Object.entries(env).find(([k, v]) => /_STORE_ID$/.test(k) && /^store_/i.test(v?.trim() ?? ""))?.[1]?.trim();
+  if (storeId) return { storeId };
+  return null;
+}
+
 export function storageMode(): StorageMode {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return "blob";
+  if (blobAuth()) return "blob";
   if (process.env.NODE_ENV !== "production") return "file";
   return null;
+}
+
+/** Why the library cannot be stored (names only, never values). */
+export function storageProblem(): string | null {
+  if (storageMode()) return null;
+  return "No Vercel Blob store is connected to this project (BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID not found).";
 }
 
 const localPath = (name: string) => path.join(process.env.PIT_LIBRARY_DIR || path.join(process.cwd(), ".data"), path.basename(name));
@@ -31,7 +55,7 @@ const CACHE_MS = 30_000;
 async function readRaw(name: string): Promise<string | null> {
   const mode = storageMode();
   if (mode === "blob") {
-    const res = await get(name, { access: "private", useCache: false });
+    const res = await get(name, { access: "private", useCache: false, ...blobAuth() });
     if (!res || res.statusCode !== 200) return null;
     return await new Response(res.stream).text();
   }
@@ -54,6 +78,7 @@ async function writeRaw(name: string, body: string): Promise<void> {
       allowOverwrite: true,
       contentType: "application/json",
       cacheControlMaxAge: 60,
+      ...blobAuth(),
     });
     return;
   }

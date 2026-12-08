@@ -52,7 +52,20 @@ function List({ label, items, tone }: { label: string; items: string[]; tone: st
 }
 
 /** Upload a new version of the drug patent library (.xlsx): check first, then publish. */
-export function LibraryPanel({ meta, storageReady, onPublished }: { meta: LibraryMeta | null; storageReady: boolean; onPublished: () => void }) {
+export function LibraryPanel({
+  meta,
+  storageReady,
+  storageProblem,
+  checking = false,
+  onPublished,
+}: {
+  /** The library and storage state are still being loaded. */
+  checking?: boolean;
+  meta: LibraryMeta | null;
+  storageReady: boolean;
+  storageProblem?: string | null;
+  onPublished: () => void;
+}) {
   const [step, setStep] = useState<Step>({ s: "idle" });
   const input = useRef<HTMLInputElement>(null);
 
@@ -86,11 +99,13 @@ export function LibraryPanel({ meta, storageReady, onPublished }: { meta: Librar
     <section aria-label="Library" className="rounded-[10px] border border-line bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[15px] font-medium text-ink">Patent library</p>
+          <p className="text-[15px] font-medium text-ink">Drug patent library</p>
           <p className="mt-0.5 text-[13px] text-mute">
-            {meta
+            {checking
+              ? "Loading…"
+              : meta
               ? `Version ${meta.version} · ${meta.records} records · ${meta.patents} patents · ${meta.fileName} · ${formatDateTime(meta.updatedAt)} · ${meta.updatedBy}`
-              : "No library uploaded yet."}
+              : "No library uploaded yet. Upload the library Excel once; it covers all molecules."}
           </p>
         </div>
         <label
@@ -113,8 +128,10 @@ export function LibraryPanel({ meta, storageReady, onPublished }: { meta: Librar
         </label>
       </div>
 
-      {!storageReady && (
-        <p className="mt-3 text-[13px] text-[#B8540B]">Library storage is not set up on this server.</p>
+      {!checking && (!storageReady || storageProblem) && (
+        <p className="mt-3 rounded-[8px] bg-[#FFF6EE] px-3.5 py-2.5 text-[13px] text-[#B8540B]">
+          {storageProblem ?? "Library storage is not set up on this server."}
+        </p>
       )}
       {step.s === "checking" && <p className="mt-4 text-[13.5px] text-mute">Checking the file…</p>}
       {step.s === "error" && (
