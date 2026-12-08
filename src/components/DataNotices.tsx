@@ -43,6 +43,7 @@ export function SiteFooter() {
         <UsageMeter />
         <p className="mt-4 text-[12px] text-black/40">
           No EPO data at hand?{" "}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load: PIT reads the mode from the URL on start */}
           <a href="/?manual=1" className="font-medium text-ink/60 underline-offset-4 hover:text-ink hover:underline">
             PIT Manual
           </a>{" "}
