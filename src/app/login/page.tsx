@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/LoginForm";
-import { authConfig } from "@/lib/auth/config";
+import { authConfigProblems } from "@/lib/auth/config";
 
 export const metadata: Metadata = {
   title: "Sign in — PIT",
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function LoginPage() {
-  return <LoginForm configured={!!authConfig()} />;
+  return <LoginForm problems={authConfigProblems()} />;
 }

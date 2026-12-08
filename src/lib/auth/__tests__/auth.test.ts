@@ -156,3 +156,20 @@ describe("middleware", () => {
     expect((await middleware(req("/", token))).status).toBe(307);
   });
 });
+
+describe("authConfigProblems", () => {
+  it("names what is missing or malformed, never the values", async () => {
+    const { authConfigProblems } = await import("../config");
+    expect(authConfigProblems()).toEqual([]);
+    process.env.PIT_AUTH_PASSWORD_HASH = '"scrypt$1$2"';
+    process.env.PIT_SESSION_SECRET = "xyzw";
+    delete process.env.PIT_AUTH_USER;
+    const p = authConfigProblems();
+    expect(p).toEqual([
+      "PIT_AUTH_USER is not set",
+      "PIT_AUTH_PASSWORD_HASH has an unexpected format (paste it without quotes or spaces)",
+      "PIT_SESSION_SECRET is shorter than 32 characters",
+    ]);
+    expect(p.join(" ")).not.toContain("xyzw");
+  });
+});

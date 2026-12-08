@@ -19,6 +19,23 @@ export function authConfig(): { user: string; hash: string; secret: string } | n
   return user && hash && secret ? { user, hash, secret } : null;
 }
 
+/**
+ * Which sign-in settings are missing or unusable (names only, never values),
+ * so the sign-in page can say what to fix.
+ */
+export function authConfigProblems(): string[] {
+  const problems: string[] = [];
+  if (!process.env.PIT_AUTH_USER?.trim()) problems.push("PIT_AUTH_USER is not set");
+  const hash = process.env.PIT_AUTH_PASSWORD_HASH?.trim();
+  if (!hash) problems.push("PIT_AUTH_PASSWORD_HASH is not set");
+  else if (!/^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/.test(hash))
+    problems.push("PIT_AUTH_PASSWORD_HASH has an unexpected format (paste it without quotes or spaces)");
+  const secret = process.env.PIT_SESSION_SECRET?.trim();
+  if (!secret) problems.push("PIT_SESSION_SECRET is not set");
+  else if (secret.length < 32) problems.push("PIT_SESSION_SECRET is shorter than 32 characters");
+  return problems;
+}
+
 /** Same-origin check for state-changing requests (login, logout). */
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
