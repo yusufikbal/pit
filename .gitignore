@@ -42,3 +42,6 @@ next-env.d.ts
 
 # allow the example env file
 !.env.example
+
+# PIT drug library (local development storage; never commit)
+/.data/

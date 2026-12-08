@@ -1,17 +1,33 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 interface PatentSearchProps {
   initialValue?: string;
   onSearch: (value: string) => void;
   compact?: boolean;
   disabled?: boolean;
+  /** Placeholder / label for other kinds of search (e.g. active ingredient). */
+  placeholder?: string;
+  label?: string;
+  /** Suggestions shown while typing (native datalist). */
+  suggestions?: string[];
+  onType?: (value: string) => void;
 }
 
-export function PatentSearch({ initialValue = "", onSearch, compact = false, disabled = false }: PatentSearchProps) {
+export function PatentSearch({
+  initialValue = "",
+  onSearch,
+  compact = false,
+  disabled = false,
+  placeholder = "Enter an EP patent number",
+  label = "EP patent number",
+  suggestions,
+  onType,
+}: PatentSearchProps) {
   const [value, setValue] = useState(initialValue);
+  const listId = useId();
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -19,7 +35,7 @@ export function PatentSearch({ initialValue = "", onSearch, compact = false, dis
   };
 
   return (
-    <form role="search" onSubmit={submit} className="w-full" aria-label="Search European patent">
+    <form role="search" onSubmit={submit} className="w-full" aria-label={`Search: ${label}`}>
       <div
         className={`relative flex items-center transition-[box-shadow,background-color] ${
           compact
@@ -34,9 +50,13 @@ export function PatentSearch({ initialValue = "", onSearch, compact = false, dis
           spellCheck={false}
           autoFocus={!compact}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Enter an EP patent number"
-          aria-label="EP patent number"
+          onChange={(e) => {
+            setValue(e.target.value);
+            onType?.(e.target.value);
+          }}
+          placeholder={placeholder}
+          aria-label={label}
+          list={suggestions ? listId : undefined}
           className={`h-full w-full bg-transparent pr-12 text-stone-900 outline-none placeholder:text-mute tabular ${
             compact ? "pl-3.5 text-[14px]" : "pl-6 text-[17px]"
           }`}
@@ -52,6 +72,13 @@ export function PatentSearch({ initialValue = "", onSearch, compact = false, dis
           <Search className={compact ? "size-[17px]" : "size-5"} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
+      {suggestions && (
+        <datalist id={listId}>
+          {suggestions.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      )}
     </form>
   );
 }

@@ -11,6 +11,9 @@ import { ClaimsPanel } from "./ClaimsPanel";
 import type { LatinResult, RegionId } from "@/lib/latin/buildLatin";
 import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
 import { GLOBAL_REGION_LABEL, GlobalMode } from "./GlobalMode";
+import { DrugMode, RegionSwitch, type DrugRegion } from "./DrugMode";
+import { useLibrary } from "./useLibrary";
+import { suggest } from "@/lib/library/search";
 import { LatinMode, REGION_COPY } from "./LatinMode";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
@@ -36,12 +39,15 @@ type State =
   | { phase: "error"; query: string; error: ApiErrorBody }
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number }
   | { phase: "region"; region: RegionId; query: string; nonce: number; initialData?: LatinResult | null }
-  | { phase: "global"; query: string; regions: GlobalRegion[]; nonce: number; initialData?: GlobalResult | null };
+  | { phase: "global"; query: string; regions: GlobalRegion[]; nonce: number; initialData?: GlobalResult | null }
+  | { phase: "drug"; query: string; nonce: number };
+
+const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU"];
 
 const ALL_GLOBAL: GlobalRegion[] = ["europe", "canada", "latin"];
 const GLOBAL_KEY = "pit.global.regions.v1";
 /** URL parameters owned by the modes; cleared when switching. */
-const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null };
+const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null, drug: null, region: null };
 
 const REGION_MODES: RegionId[] = ["latin", "canada"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
@@ -59,7 +65,14 @@ export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [searchKey, setSearchKey] = useState(0);
   /** Mode chosen on the home page: the home search runs in this mode (PIT Manual opens its own page). */
-  const [homeMode, setHomeMode] = useState<"live" | RegionId | "global">("live");
+  const [homeMode, setHomeMode] = useState<"live" | RegionId | "global" | "drug">("live");
+  /** PIT Drug Search: Global (TR + EU), TR or EU. */
+  const [drugRegion, setDrugRegion] = useState<DrugRegion>("ALL");
+  /** Drug Search the current page was opened from (for the way back). */
+  const [fromDrug, setFromDrug] = useState<string | null>(null);
+  const drugLib = useLibrary(homeMode === "drug");
+  const [drugTyped, setDrugTyped] = useState("");
+  const drugSuggestions = drugLib.library ? suggest(drugLib.library.records, drugTyped, 10) : [];
   /** Regions ticked for PIT Global (remembered in this browser). */
   const [globalRegions, setGlobalRegions] = useState<GlobalRegion[]>(ALL_GLOBAL);
   /** Last PIT Global summary, to go back to it without a new request. */
@@ -187,6 +200,23 @@ export function PitApp() {
     window.scrollTo({ top: 0 });
   }, []);
 
+  const openDrug = useCallback(
+    (query: string, region?: DrugRegion) => {
+      controllerRef.current?.abort();
+      requestId.current++;
+      setHomeMode("drug");
+      setSearchKey((k) => k + 1);
+      setFromGlobal(null);
+      setFromDrug(null);
+      if (region) setDrugRegion(region);
+      const r = region ?? drugRegion;
+      setState({ phase: "drug", query: query.trim(), nonce: Date.now() });
+      setUrl({ ...CLEAR_URL, drug: query.trim() || "1", region: r === "ALL" ? null : r });
+      window.scrollTo({ top: 0 });
+    },
+    [drugRegion],
+  );
+
   /** From the PIT Global summary to one region's page, with the data already retrieved. */
   const openFromGlobal = useCallback(
     (region: GlobalRegion, data: GlobalResult) => {
@@ -222,6 +252,7 @@ export function PitApp() {
     requestId.current++;
     setState({ phase: "idle" });
     setFromGlobal(null);
+    setFromDrug(null);
     setSearchKey((k) => k + 1);
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
@@ -243,6 +274,11 @@ export function PitApp() {
       if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "region" || state.phase === "global" ? "" : state.query);
       return;
     }
+    if (m === "drug") {
+      if (state.phase === "idle") setHomeMode("drug");
+      else if (state.phase !== "drug") openDrug("");
+      return;
+    }
     // On the home page the switch only selects the mode for the search box.
     if (state.phase === "idle") {
       setHomeMode(m);
@@ -250,7 +286,7 @@ export function PitApp() {
     }
     // Elsewhere: run the same number in the other mode, if there is one.
     const current =
-      state.phase === "success" ? state.data.normalizedNumber : state.phase === "manual" ? "" : state.query;
+      state.phase === "success" ? state.data.normalizedNumber : state.phase === "manual" || state.phase === "drug" ? "" : state.query;
     if (m === "global") {
       if (state.phase === "global") return;
       if (current) openGlobal(current, globalRegions);
@@ -279,7 +315,7 @@ export function PitApp() {
       }
     } else {
       setHomeMode("live");
-      if (state.phase !== "region" && state.phase !== "manual" && state.phase !== "global") return;
+      if (state.phase !== "region" && state.phase !== "manual" && state.phase !== "global" && state.phase !== "drug") return;
       if (current) {
         setSearchKey((k) => k + 1);
         void search(current);
@@ -289,9 +325,14 @@ export function PitApp() {
 
   /** Search in the selected mode (home page and header). */
   const runSearch = (v: string) => {
+    if (state.phase === "drug" || (state.phase === "idle" && homeMode === "drug")) {
+      openDrug(v);
+      return;
+    }
+    setFromDrug(null);
     if (state.phase === "global" || (state.phase === "idle" && homeMode === "global")) openGlobal(v, globalRegions);
     else if (state.phase === "region") openRegion(state.region, v);
-    else if (state.phase === "idle" && homeMode !== "live" && homeMode !== "global") openRegion(homeMode, v);
+    else if (state.phase === "idle" && (homeMode === "latin" || homeMode === "canada")) openRegion(homeMode, v);
     else {
       setHomeMode("live");
       setFromGlobal(null);
@@ -302,6 +343,15 @@ export function PitApp() {
   // Initial state from the URL (?q=…, ?manual=1).
   useEffect(() => {
     const params = new URL(window.location.href).searchParams;
+    const d = params.get("drug");
+    if (d !== null) {
+      const rg = params.get("region") as DrugRegion | null;
+      const region = rg && DRUG_REGIONS.includes(rg) ? rg : "ALL";
+      setHomeMode("drug");
+      setDrugRegion(region);
+      setState({ phase: "drug", query: d === "1" ? "" : d, nonce: Date.now() });
+      return;
+    }
     const g = params.get("global");
     if (g !== null) {
       const regs = (params.get("regions") ?? "").split(",").filter((r): r is GlobalRegion => (ALL_GLOBAL as string[]).includes(r));
@@ -338,9 +388,12 @@ export function PitApp() {
         ? state.region
         : state.phase === "global"
           ? "global"
+          : state.phase === "drug"
+            ? "drug"
           : state.phase === "idle"
             ? homeMode
             : "live";
+  const backToDrug = fromDrug !== null && ["success", "loading", "error"].includes(state.phase) ? fromDrug : null;
   const backToGlobal =
     fromGlobal && globalCache.current && (state.phase === "success" || state.phase === "region") ? globalCache.current : null;
   const ownSearch = state.phase === "manual";
@@ -357,11 +410,28 @@ export function PitApp() {
                 <Logo height={72} showTagline />
               </div>
               <div className="pit-rise mt-12 w-full" style={{ animationDelay: "140ms" }}>
-                <PatentSearch key={searchKey} initialValue="" onSearch={runSearch} />
+                {homeMode === "drug" ? (
+                  <PatentSearch
+                    key={`drug-${searchKey}`}
+                    initialValue=""
+                    onSearch={runSearch}
+                    placeholder="Enter an active ingredient or combination"
+                    label="Active ingredient or combination"
+                    suggestions={drugSuggestions}
+                    onType={setDrugTyped}
+                  />
+                ) : (
+                  <PatentSearch key={searchKey} initialValue="" onSearch={runSearch} />
+                )}
               </div>
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
                 <ModeSwitch mode={appMode} onChange={changeMode} />
                 {homeMode === "global" && <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />}
+                {homeMode === "drug" && (
+                  <div className="pit-fade-down mt-4 flex justify-center">
+                    <RegionSwitch value={drugRegion} onChange={setDrugRegion} light />
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -390,12 +460,18 @@ export function PitApp() {
                   <p className="hidden text-[14px] font-medium text-ink/70 md:block">{REGION_COPY[state.region].title}</p>
                 ) : state.phase === "global" ? (
                   <p className="hidden text-[14px] font-medium text-ink/70 md:block">Global summary</p>
+                ) : state.phase === "drug" ? (
+                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Drug Search</p>
                 ) : null}
               </div>
-              <div className="ml-auto flex shrink-0 items-center gap-3">
+              <div className="ml-auto flex max-w-full min-w-0 items-center gap-3 md:shrink-0">
                 {!ownSearch && (
                   <div className="hidden w-[230px] lg:block">
-                    <PatentSearch key={searchKey} initialValue={initial} onSearch={runSearch} compact />
+                    <PatentSearch key={searchKey} initialValue={initial} onSearch={runSearch} compact
+                      {...(state.phase === "drug"
+                        ? { placeholder: "Active ingredient", label: "Active ingredient or combination", suggestions: drugSuggestions, onType: setDrugTyped }
+                        : {})}
+                    />
                   </div>
                 )}
                 <ModeSwitch mode={appMode} onChange={changeMode} showNote={false} />
@@ -403,7 +479,24 @@ export function PitApp() {
             </div>
             {!ownSearch && (
               <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
-                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={runSearch} compact />
+                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={runSearch} compact
+                      {...(state.phase === "drug"
+                        ? { placeholder: "Active ingredient", label: "Active ingredient or combination", suggestions: drugSuggestions, onType: setDrugTyped }
+                        : {})}
+                    />
+              </div>
+            )}
+            {backToDrug !== null && (
+              <div className="border-t border-black/[0.06] bg-[#0E1015] text-white">
+                <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 text-[13px] sm:px-8">
+                  <span className="text-white/60">
+                    Opened from <span className="font-semibold text-[#F9C98F]">PIT Drug Search</span>
+                    {backToDrug ? ` · ${backToDrug}` : ""}
+                  </span>
+                  <button type="button" onClick={() => openDrug(backToDrug)} className="font-medium text-white underline-offset-4 hover:underline">
+                    ← Back to Drug Search
+                  </button>
+                </div>
               </div>
             )}
             {backToGlobal && (
@@ -456,6 +549,24 @@ export function PitApp() {
                 onQuery={(display) => {
                   setFromGlobal(null);
                   setUrl({ ...CLEAR_URL, [state.region]: display });
+                }}
+              />
+            )}
+            {state.phase === "drug" && (
+              <DrugMode
+                key={state.nonce}
+                query={state.query}
+                region={drugRegion}
+                onRegion={(r) => {
+                  setDrugRegion(r);
+                  setUrl({ region: r === "ALL" ? null : r });
+                }}
+                onOpenEp={(ep) => {
+                  const q = state.query;
+                  setHomeMode("live");
+                  setSearchKey((k) => k + 1);
+                  setFromDrug(q);
+                  void search(ep);
                 }}
               />
             )}

@@ -1,0 +1,87 @@
+import "server-only";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { get, put } from "@vercel/blob";
+import type { Library } from "./model";
+
+/**
+ * Where the drug library is kept:
+ *  - Vercel Blob, private store (BLOB_READ_WRITE_TOKEN set by connecting a
+ *    Blob store to the project). Private blobs are only readable with the
+ *    store token, i.e. through this server.
+ *  - Local file .data/library.json during development (git-ignored).
+ * The previous version is kept next to the current one.
+ */
+const CURRENT = "pit-library/library.json";
+const PREVIOUS = "pit-library/library.previous.json";
+
+export type StorageMode = "blob" | "file" | null;
+
+export function storageMode(): StorageMode {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return "blob";
+  if (process.env.NODE_ENV !== "production") return "file";
+  return null;
+}
+
+const localPath = (name: string) => path.join(process.env.PIT_LIBRARY_DIR || path.join(process.cwd(), ".data"), path.basename(name));
+
+let cache: { at: number; lib: Library | null } | null = null;
+const CACHE_MS = 30_000;
+
+async function readRaw(name: string): Promise<string | null> {
+  const mode = storageMode();
+  if (mode === "blob") {
+    const res = await get(name, { access: "private", useCache: false });
+    if (!res || res.statusCode !== 200) return null;
+    return await new Response(res.stream).text();
+  }
+  if (mode === "file") {
+    try {
+      return await fs.readFile(localPath(name), "utf8");
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function writeRaw(name: string, body: string): Promise<void> {
+  const mode = storageMode();
+  if (mode === "blob") {
+    await put(name, body, {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+      cacheControlMaxAge: 60,
+    });
+    return;
+  }
+  if (mode === "file") {
+    await fs.mkdir(path.dirname(localPath(name)), { recursive: true });
+    await fs.writeFile(localPath(name), body, "utf8");
+    return;
+  }
+  throw new Error("Library storage is not configured.");
+}
+
+export async function loadLibrary(): Promise<Library | null> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.lib;
+  const raw = await readRaw(CURRENT);
+  const lib = raw ? (JSON.parse(raw) as Library) : null;
+  cache = { at: Date.now(), lib };
+  return lib;
+}
+
+/** Saves a new version; the current one becomes the previous version. */
+export async function saveLibrary(lib: Library): Promise<void> {
+  const current = await readRaw(CURRENT);
+  if (current) await writeRaw(PREVIOUS, current);
+  await writeRaw(CURRENT, JSON.stringify(lib));
+  cache = { at: Date.now(), lib };
+}
+
+/** Test helper. */
+export function clearLibraryCache() {
+  cache = null;
+}

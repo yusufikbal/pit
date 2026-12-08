@@ -184,6 +184,31 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 - **"Yürürlükte" denmez.** Yıllık ücret bilgisi INPADOC'ta yok. Her satırda ulusal ofise (INPI-BR, IMPI, SIC, INPI-AR, INAPI, INDECOPI) ve Espacenet'e doğrulama bağlantısı vardır.
 - **Kapsam (EP2922553 ile görüldü).** Brezilya için INPI işlemleri ayrıntılı geliyor; Meksika için yalnızca tescil ve devir işlemleri; Kolombiya için yalnızca yayın.
 
+### PIT Drug Search
+
+Etken madde veya kombinasyon girilir; ilaç patent kütüphanesindeki kayıtlar TR ve EU için gösterilir.
+
+- **Arama:** "Dolutegravir", "Abacavir + Dolutegravir", "dolutegravir, lamivudine". Sonuçlar üç grupta gelir:
+  - **Exact match:** aynı etken maddeler.
+  - **Combinations:** sorulan maddelerin hepsini içeren kombinasyonlar.
+  - **Single ingredients:** sorulan maddelerin tek başına kayıtları.
+
+  Tuz ve form kelimeleri yok sayılır (besylate, sodium, tablet, gel…). Yalnızca ek farkları (Lamivudin/Lamivudine) ve aynı başlangıçlı tek harf hataları tolere edilir. Aynı sınıftaki farklı ilaçlar (Empagliflozin/Dapagliflozin, Losartan/Valsartan) asla eşleşmez. EP/TR/WO numarasıyla arama o patenti anan kayıtları bulur. Eşleşme yoksa başlık ve notlarda metin araması yapılır (ör. ürün adı).
+- **Bölge:** Global (TR + EU), TR veya EU.
+- **Kayıt kartı:**
+  - TR/EU molekül patenti ve veri koruması. Geçmiş tarihler "ended" olarak gösterilir.
+  - "Status" sütununda devam eden en geç koruma tarihi ("Until …") ya da "Not running".
+  - En erken lansman tarihi.
+  - Patent tablosu: EP/TR/WO numarası, TR durumu ("Valid in TR", "May be validated in TR", "Not valid in TR", "Expired in TR", "TR status not stated"), bitiş, SPC, Revoked / Revoked · under appeal / Withdrawn / Not valid ve konu.
+  - Patent içermeyen notlar ve tek tıkla orijinal metin.
+- **PIT Europe bağlantısı:** EP numarası PIT Europe'ta Register kaydını açar; üstteki şeritle Drug Search'e dönülür.
+- **Kütüphane (Library):** Drug Search sayfasındaki "Library" düğmesi.
+  - "Upload Excel" ile .xlsx (en çok 4 MB) yüklenir. Dosya önce kontrol edilir: kayıt ve patent sayısı, eklenen/çıkarılan/değişen kayıtlar, uyarılar. "Publish" ile yayımlanır.
+  - Her yayın bir sürüm numarası, yükleyen kullanıcı ve dosya adıyla saklanır; bir önceki sürüm yedek olarak tutulur.
+  - Beklenen sütunlar: Title, Molekül Patenti (TR), Veri Koruma (TR), Molekül Patenti (EU), Veri Koruma (EU), Açıklama (zorunlu); Earliest Launch Date, Rapor Türü, Rapor Tarihi (isteğe bağlı). Sütun sırası önemli değildir.
+- **Saklama:** Vercel Blob, private store (`BLOB_READ_WRITE_TOKEN`). Kütüphane yalnızca oturum açmış kullanıcılara sunucu üzerinden verilir; dosya repoya girmez. Yerelde `.data/` kullanılır (git dışında).
+- **Notların okunması:** Açıklama satırları `[TR durumu –] [TR no –] EP no (yıl[ - SPC]): konu` kalıbıyla okunur. Yazım farkları da tanınır: "Possbly", "vald", "TR: 2028, EU: 2033", "ve" ile ayrılmış patentler, "Hükümsüz kılındı, temyizde". Notta TR durumu yazmıyorsa tahmin edilmez; "TR status not stated" gösterilir.
+
 ### PIT Global
 
 Premium özet modu. Ana sayfada **PIT Global** seçilince altında bölge seçimi çıkar: Europe, Canada, Latin America (en az biri; seçim tarayıcıda hatırlanır). EP numarası aranınca `/api/global?number=EP…&regions=europe,canada,latin` tek istekte:

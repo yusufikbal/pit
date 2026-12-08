@@ -14,7 +14,9 @@
   "dependencies": {
     "@fontsource/courier-prime": "^5.3.0",
     "@fontsource/hanken-grotesk": "^5.3.0",
+    "@vercel/blob": "^2.9.0",
     "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.84.0",
     "next": "15.5.29",
     "pngjs": "^7.0.0",

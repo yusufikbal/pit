@@ -1,10 +1,10 @@
 "use client";
 
-import { Globe2 } from "lucide-react";
+import { Globe2, Pill } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /** "live" is PIT Europe (European Patent Register). PIT Manual is reached from the page footer. */
-export type AppMode = "live" | "manual" | "latin" | "canada" | "global";
+export type AppMode = "live" | "manual" | "latin" | "canada" | "global" | "drug";
 
 interface Health {
   live: { configured: boolean };
@@ -16,7 +16,7 @@ const REGION_OPTIONS: { value: AppMode; label: string }[] = [
   { value: "latin", label: "PIT Latin" },
 ];
 
-/** Mode switch: PIT Global (premium, first), then PIT Europe / PIT Canada / PIT Latin. */
+/** Mode switch: PIT Global (premium, first), PIT Drug, then PIT Europe / PIT Canada / PIT Latin. */
 export function ModeSwitch({
   mode,
   onChange,
@@ -41,7 +41,7 @@ export function ModeSwitch({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div role="radiogroup" aria-label="Mode" className="flex items-center gap-1.5 sm:gap-2">
+      <div role="radiogroup" aria-label="Mode" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
         <button
           type="button"
           role="radio"
@@ -53,6 +53,18 @@ export function ModeSwitch({
         >
           <Globe2 className="size-3.5 text-[#F9B27A] transition-transform duration-500 group-hover:rotate-[20deg]" aria-hidden />
           PIT Global
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === "drug"}
+          onClick={() => onChange("drug")}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-[6px] text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
+            mode === "drug" ? "border-ink bg-ink text-white" : "border-black/15 bg-white text-ink hover:border-ink/40"
+          }`}
+        >
+          <Pill className={`size-3.5 ${mode === "drug" ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
+          PIT Drug
         </button>
         <div className={`inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-black/[0.05]"}`}>
           {REGION_OPTIONS.map((o) => {
