@@ -270,8 +270,8 @@ function ApplicationCard({ a }: { a: LatinApplication }) {
         <div className="min-w-0 text-[13.5px] md:text-right">
           {a.termEnd && (
             <p className="text-ink">
-              Term end <span className="font-medium tabular">{formatDate(a.termEnd)}</span>
-              <span className="block text-[12px] text-mute">calculated: filing + 20 years</span>
+              Max. term <span className="font-medium tabular">{formatDate(a.termEnd)}</span>
+              <span className="block text-[12px] text-mute">calculated: filing + 20 years, if kept in force</span>
             </p>
           )}
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 md:justify-end">
@@ -299,6 +299,7 @@ function ApplicationCard({ a }: { a: LatinApplication }) {
           {a.lastEvent && !open && (
             <span className="ml-2 font-normal text-mute">
               latest {formatDate(a.lastEvent.date)} · {a.lastEvent.code}
+              {a.lastEvent.description ? ` ${a.lastEvent.description.toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}` : ""}
             </span>
           )}
         </span>

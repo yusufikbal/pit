@@ -20,9 +20,9 @@ export const dynamic = "force-dynamic";
  *                              (EP2962690 or ?number=EPnnnnnnn) + parse summary.
  *   &claims=B1                → also retrieves the claims of that publication
  *                              (OPS published-data full text) and summarises them.
- *   &family=latin             → INPADOC family with legal events; lists the Latin
- *                              American members and their legal events (coverage test
- *                              for PIT Latin). &family=all also lists every country.
+ *   &family=latin|canada      → INPADOC family with legal events; lists the Latin
+ *                              American (or Canadian) members and their legal events.
+ *                              &family=all also lists every country.
  * Never returns credentials or tokens.
  */
 export async function GET(req: NextRequest) {
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
     }
     const familyMode = req.nextUrl.searchParams.get("family");
     let family: Record<string, unknown> | undefined;
-    if (familyMode === "latin" || familyMode === "all") {
+    if (familyMode === "latin" || familyMode === "canada" || familyMode === "all") {
       const t0 = Date.now();
       try {
         const fam = await getFamilyWithLegal(normalizePatentNumber(number));
@@ -98,13 +98,14 @@ export async function GET(req: NextRequest) {
           e.legalEvents += m.legal.length;
           if (m.legal.length) e.withLegalEvents++;
         }
-        const latin = fam.members.filter(isLatin);
+        const regionOf = (c: string | null) => (familyMode === "canada" ? c === "CA" : !!c && c in LATIN_AMERICA);
+        const latin = fam.members.filter((m) => (familyMode === "canada" ? regionOf(m.publication.country) : isLatin(m)));
         family = {
           ok: true,
           ms: Date.now() - t0,
           familyMembers: fam.members.length,
           totalResultCount: fam.totalResultCount,
-          latinCountriesFound: [...new Set(latin.map((m) => m.publication.country as string))].map((c) => `${c} ${LATIN_AMERICA[c]}`),
+          latinCountriesFound: [...new Set(latin.map((m) => m.publication.country as string))].map((c) => `${c} ${LATIN_AMERICA[c] ?? (c === "CA" ? "Canada" : "")}`),
           latinMembers: latin.map((m) => ({
             publication: `${m.publication.country}${m.publication.docNumber}${m.publication.kind ?? ""}`,
             published: m.publication.date,

@@ -101,9 +101,9 @@ describe("deriveStatus", () => {
     expect(deriveStatus([], [{ number: "MX384555B", kind: "B", date: "2025-03-14" }])).toMatchObject({ code: "granted", basis: "grant publication MX384555B" });
   });
 
-  it("events without a decision → pending, not verified", () => {
+  it("events without a decision → status not determined, not verified", () => {
     expect(deriveStatus([ev("2022-07-12", "B06A", "PATENT APPLICATION PROCEDURE SUSPENDED [CHAPTER 6.1 PATENT GAZETTE]")], [])).toMatchObject({
-      code: "pending",
+      code: "undetermined",
       verified: false,
     });
   });
@@ -134,5 +134,36 @@ describe("PIT Canada", () => {
 
   it("the Latin region does not include Canada", () => {
     expect(buildLatinResult(withCa, "EP2922553B1", "2922553").countries).toEqual(["BR", "CO", "MX"]);
+  });
+});
+
+describe("Canadian events (CA3023355: CIPO 'Deemed Abandoned and Beyond the Period of Reinstatement')", () => {
+  it("FZDE counts as abandoned even when its description is unknown; no term end; CIPO page linked", () => {
+    const fam: PatentFamily = {
+      ...family,
+      members: [
+        ...family.members,
+        member(doc("CA", "3023355", "A1", "2019-01-03"), doc("CA", "3023355", "A", "2018-06-28"), [doc("IN", "201621022071", "A", "2016-06-28")], [
+          ev("2018-11-07", "EEER", "EXAMINATION REQUEST"),
+          ev("2022-08-11", "FZDE", ""),
+        ]),
+      ],
+    };
+    const r = buildLatinResult(fam, "EP2922553B1", "2922553", new Date(), "canada");
+    const ca = [...r.direct, ...r.related].find((a) => a.applicationNumber === "CA 3023355")!;
+    expect(ca.status).toMatchObject({ code: "withdrawn", label: "Withdrawn / abandoned", date: "2022-08-11", verified: true });
+    expect(ca.termEnd).toBeNull();
+    expect(ca.office?.url).toBe("https://www.ic.gc.ca/opic-cipo/cpd/eng/patent/3023355/summary.html");
+  });
+
+  it.each([
+    ["DEEMED ABANDONED AND BEYOND THE PERIOD OF REINSTATEMENT", "withdrawn"],
+    ["DISCONTINUED", "withdrawn"],
+    ["DEAD APPLICATION", "withdrawn"],
+    ["LAPSED - FEES NOT PAID", "lapsed"],
+    ["EXPIRED", "lapsed"],
+    ["DISCONTINUED APPLICATION REINSTATED", "undetermined"],
+  ])("%s → %s", (description, code) => {
+    expect(deriveStatus([ev("2022-08-11", "X", description)], [], "CA").code).toBe(code);
   });
 });

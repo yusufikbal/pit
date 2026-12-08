@@ -21,7 +21,7 @@ export function Logo({ height = 48, showTagline = false, className = "" }: LogoP
       />
       {showTagline && (
         <span className="mt-3 text-[13px] font-medium tracking-[0.06em] text-stone-500">
-          Patent İtiraz Takip
+          Patent Intelligence &amp; Tracking
         </span>
       )}
     </div>

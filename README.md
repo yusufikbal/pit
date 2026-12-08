@@ -179,8 +179,8 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 
 - **Başvuru bazında gruplama.** Bir başvurunun yayınları (ör. BR…A2 ve BR…B1) tek satırda birleşir. Hukuki işlemler başvuruya bağlıdır, yayına değil.
 - **Doğrudan karşılık / ilişkili başvuru.** Doğrudan karşılık: EP ile aynı rüçhanlar, aynı PCT başvurusunun ulusal aşaması ya da aynı başvuru tarihi ve ortak rüçhan. Diğerleri "Related applications" altında kapalı listelenir; farklı bir buluşu kapsayabilirler.
-- **Durum.** Durum bildiren en son INPADOC işleminden çıkarılır (İngilizce açıklamasına göre: granted, intention to grant, refused, appeal against refusal, withdrawn, lapsed, grant cancelled). İşlem yoksa B yayını tescil sayılır. Hiçbiri yoksa "Published — status not available" yazar. Hükümsüzlük ve dava kayıtları ayrı etiket olarak gösterilir.
-- **Süre sonu.** Başvuru tarihi + 20 yıl, "calculated" olarak. Süre uzatmaları ve düzeltmeleri dahil değil.
+- **Durum.** Durum bildiren en son INPADOC işleminden çıkarılır (İngilizce açıklamasına göre: granted, intention to grant, refused, appeal against refusal, withdrawn/abandoned/discontinued, lapsed/expired, grant cancelled). Açıklaması tanınmayan bazı ofis kodları ayrıca eşlenir: CA FZDE = abandoned, CIPO kaydıyla doğrulandı (CA3023355). İşlem yoksa B yayını (Kanada'da C) tescil sayılır. İşlemler var ama hiçbiri durum bildirmiyorsa "Status not determined" yazar; "pending" denmez. Hiçbiri yoksa "Published — status not available" yazar. Hükümsüzlük ve dava kayıtları ayrı etiket olarak gösterilir.
+- **Azami süre.** Başvuru tarihi + 20 yıl, "calculated" olarak; reddedilmiş, terk edilmiş, düşmüş veya iptal edilmiş başvurularda gösterilmez. Süre uzatmaları ve düzeltmeleri dahil değil.
 - **"Yürürlükte" denmez.** Yıllık ücret bilgisi INPADOC'ta yok. Her satırda ulusal ofise (INPI-BR, IMPI, SIC, INPI-AR, INAPI, INDECOPI) ve Espacenet'e doğrulama bağlantısı vardır.
 - **Kapsam (EP2922553 ile görüldü).** Brezilya için INPI işlemleri ayrıntılı geliyor; Meksika için yalnızca tescil ve devir işlemleri; Kolombiya için yalnızca yayın.
 

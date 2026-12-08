@@ -41,7 +41,7 @@ export type LatinStatusCode =
   | "withdrawn"
   | "lapsed"
   | "grant-cancelled"
-  | "pending"
+  | "undetermined"
   | "published";
 
 export type LatinTone = "positive" | "negative" | "pending" | "neutral";
@@ -105,14 +105,31 @@ export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
   PE: { name: "INDECOPI", url: "https://www.indecopi.gob.pe/" },
 };
 
+/**
+ * Office link for one application. Canada: the application's own page in the
+ * Canadian Patents Database (the application number is also the patent number).
+ * Elsewhere: the office's search service.
+ */
+export function officeLink(country: string, docNumber: string | null): { name: string; url: string } | null {
+  const office = NATIONAL_OFFICE[country];
+  if (!office) return null;
+  const digits = docNumber?.replace(/\D/g, "");
+  if (country === "CA" && digits) {
+    return { name: office.name, url: `https://www.ic.gc.ca/opic-cipo/cpd/eng/patent/${digits}/summary.html` };
+  }
+  return office;
+}
+
 const STATUS_RULES: { re: RegExp; code: LatinStatusCode }[] = [
   // Order matters: more specific wording first.
   { re: /\bGRANT\b.*\bCANCEL|CANCEL.*\bGRANT\b|GRANT.*ANNUL/, code: "grant-cancelled" },
   { re: /APPEAL AGAINST (THE )?REFUSAL|RECURSO CONTRA|APPEAL.*REJECT/, code: "refusal-appealed" },
   { re: /INTENTION TO GRANT|ALLOWANCE/, code: "grant-intended" },
-  { re: /\bREFUS|\bREJECTED\b|\bDENIED\b|DENEGA/, code: "refused" },
-  { re: /\bLAPSE|EXPIR|EXTIN|CADUC|NON[- ]?PAYMENT|NOT PAID/, code: "lapsed" },
-  { re: /WITHDRAW|ABANDON|ARCHIV|SHELV/, code: "withdrawn" },
+  // A right restored after a loss: what follows is not determined from the events.
+  { re: /\bREINSTATED\b|\bRESTORED\b|\bREVIVED\b|REINSTATEMENT (GRANTED|ALLOWED|ACCEPTED)/, code: "undetermined" },
+  { re: /\bREFUS|\bREJECTED\b|\bDENIED\b|DENEGA|\bNEGAD/, code: "refused" },
+  { re: /WITHDRAW|ABANDON|ARCHIV|SHELV|DISCONTINU|\bDEAD\b|DISMISS|DESIST/, code: "withdrawn" },
+  { re: /\bLAPSE|EXPIR|EXTIN|CADUC|NON[- ]?PAYMENT|NOT PAID|CEASED/, code: "lapsed" },
   { re: /\bGRANTED\b|\bCONCESI[OÓ]N\b|\bGRANT OF (THE )?PATENT\b|\bPATENT GRANTED\b/, code: "granted" },
 ];
 
@@ -124,7 +141,7 @@ const LABEL: Record<LatinStatusCode, { label: string; tone: LatinTone }> = {
   withdrawn: { label: "Withdrawn / abandoned", tone: "negative" },
   lapsed: { label: "Lapsed / expired", tone: "negative" },
   "grant-cancelled": { label: "Grant cancelled", tone: "negative" },
-  pending: { label: "Application pending", tone: "pending" },
+  undetermined: { label: "Status not determined", tone: "neutral" },
   published: { label: "Published — status not available", tone: "neutral" },
 };
 
@@ -139,17 +156,28 @@ function eventText(e: LegalEvent) {
   return `${e.description ?? ""} ${e.text.join(" ")}`.toUpperCase();
 }
 
+/**
+ * INPADOC codes whose English description PIT has not seen yet, per office.
+ * Confirmed against the office register: CA FZDE on CA3023355 = "Deemed
+ * Abandoned and Beyond the Period of Reinstatement" (CIPO).
+ */
+const CODE_STATUS: Record<string, Record<string, LatinStatusCode>> = {
+  CA: { FZDE: "withdrawn", MKLA: "lapsed", MKEX: "lapsed" },
+};
+
 /** Status from the events (latest status-bearing event wins), else from a grant publication. */
 export function deriveStatus(events: LegalEvent[], publications: LatinApplication["publications"], country = ""): LatinStatus {
   const sorted = [...events].sort((a, b) => compareIso(a.date, b.date));
   for (let i = sorted.length - 1; i >= 0; i--) {
     const e = sorted[i];
     const desc = (e.description ?? "").toUpperCase();
-    const rule = STATUS_RULES.find((r) => r.re.test(desc));
-    if (rule) {
+    const code = STATUS_RULES.find((r) => r.re.test(desc))?.code ?? CODE_STATUS[country]?.[e.code.trim().toUpperCase()];
+    // A reinstatement re-opens the case: stop here, the outcome after it is not determined.
+    if (code === "undetermined") break;
+    if (code) {
       return {
-        code: rule.code,
-        ...LABEL[rule.code],
+        code,
+        ...LABEL[code],
         date: e.date,
         basis: `INPADOC event ${e.code}${e.description ? ` "${e.description}"` : ""}`,
         verified: true,
@@ -161,11 +189,12 @@ export function deriveStatus(events: LegalEvent[], publications: LatinApplicatio
     return { code: "granted", ...LABEL.granted, date: grantPub.date, basis: `grant publication ${grantPub.number}`, verified: true };
   }
   if (sorted.length) {
+    const last = sorted.at(-1)!;
     return {
-      code: "pending",
-      ...LABEL.pending,
-      date: sorted.at(-1)!.date,
-      basis: "Legal events recorded, none of them decides the application",
+      code: "undetermined",
+      ...LABEL.undetermined,
+      date: last.date,
+      basis: `Latest event ${last.code}${last.description ? ` "${last.description}"` : ""} does not state a status; check the national register`,
       verified: false,
     };
   }
@@ -260,7 +289,7 @@ export function buildLatinResult(
       .sort((a, b) => compareIso(a.date, b.date));
     const status = deriveStatus(events, publications, country);
     const filingDate = members.map((m) => m.application?.date).find(Boolean) ?? null;
-    const ended = ["refused", "withdrawn", "grant-cancelled"].includes(status.code);
+    const ended = ["refused", "withdrawn", "grant-cancelled", "lapsed"].includes(status.code);
     const relation = members.some((m) => relationOf(m, epMembers) === "direct") ? "direct" : "related";
     return {
       country,
@@ -274,7 +303,7 @@ export function buildLatinResult(
       lastEvent: events.at(-1) ?? null,
       events,
       termEnd: filingDate && !ended ? addMonths(filingDate, 240) : null,
-      office: NATIONAL_OFFICE[country] ?? null,
+      office: officeLink(country, first.application?.docNumber ?? first.publication.docNumber),
       espacenetUrl: `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(publications.at(-1)?.number ?? "")}`,
     };
   });

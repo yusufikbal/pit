@@ -30,7 +30,7 @@ function epTone(code: LegalStatusCode): LatinTone {
   return "pending";
 }
 
-const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, pending: 3, published: 4 };
+const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, undetermined: 3, published: 4 };
 
 /** The most advanced direct counterpart per country, for the at-a-glance row. */
 function bestPerCountry(apps: LatinApplication[]) {
