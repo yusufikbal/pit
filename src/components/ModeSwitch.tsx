@@ -1,7 +1,8 @@
 "use client";
 
 import { Globe2, Pill } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { inPage } from "./links";
 
 /** "live" is PIT Europe (European Patent Register). PIT Manual is reached from the page footer. */
 export type AppMode = "live" | "manual" | "latin" | "canada" | "global" | "drug";
@@ -22,11 +23,14 @@ export function ModeSwitch({
   onChange,
   showNote = true,
   dark = false,
+  hrefs,
 }: {
   mode: AppMode;
   onChange: (m: AppMode) => void;
   showNote?: boolean;
   dark?: boolean;
+  /** Addresses of the same patent in the other modes: the options become links (new tab on Ctrl/Cmd-click). */
+  hrefs?: Partial<Record<AppMode, string>>;
 }) {
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
@@ -42,40 +46,37 @@ export function ModeSwitch({
   return (
     <div className="flex flex-col items-center gap-2">
       <div role="radiogroup" aria-label="Mode" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={global}
-          onClick={() => onChange("global")}
+        <Opt
+          on={global}
+          href={hrefs?.global}
+          go={() => onChange("global")}
           className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
             global ? "pit-global-pill--on" : ""
           }`}
         >
           <Globe2 className={`size-3.5 transition-transform duration-500 group-hover:rotate-[20deg] ${global ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           PIT Global
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={mode === "drug"}
-          onClick={() => onChange("drug")}
+        </Opt>
+        <Opt
+          on={mode === "drug"}
+          href={hrefs?.drug}
+          go={() => onChange("drug")}
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-[6px] text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
             mode === "drug" ? "border-ink bg-ink text-white" : "border-black/15 bg-white text-ink hover:border-ink/40"
           }`}
         >
           <Pill className={`size-3.5 ${mode === "drug" ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           PIT Drug
-        </button>
+        </Opt>
         <div className={`relative z-10 inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-[#F1EFEC]"}`}>
           {REGION_OPTIONS.map((o) => {
             const active = mode === o.value;
             return (
-              <button
+              <Opt
                 key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => onChange(o.value)}
+                on={active}
+                href={hrefs?.[o.value]}
+                go={() => onChange(o.value)}
                 className={`rounded-full px-2.5 py-1.5 font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-orange sm:min-w-[96px] sm:px-4 ${
                   active
                     ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
@@ -85,7 +86,7 @@ export function ModeSwitch({
                 }`}
               >
                 {o.label}
-              </button>
+              </Opt>
             );
           })}
         </div>
@@ -94,5 +95,20 @@ export function ModeSwitch({
         <p className="text-[12.5px] text-mute">The EPO connection is not configured on this server yet.</p>
       )}
     </div>
+  );
+}
+
+/** One option: a link when it has an address, otherwise a button. */
+function Opt({ on, href, go, className, children }: { on: boolean; href?: string; go: () => void; className: string; children: ReactNode }) {
+  if (href && !on)
+    return (
+      <a href={href} onClick={inPage(go)} role="radio" aria-checked={false} className={`${className} text-center`}>
+        {children}
+      </a>
+    );
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={go} className={className}>
+      {children}
+    </button>
   );
 }

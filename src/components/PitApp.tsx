@@ -11,10 +11,10 @@ import { ClaimsPanel } from "./ClaimsPanel";
 import type { LatinResult, RegionId } from "@/lib/latin/buildLatin";
 import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
 import { GLOBAL_REGION_LABEL, GlobalMode } from "./GlobalMode";
-import { DrugMode, RegionSwitch, type DrugRegion } from "./DrugMode";
+import { DRUG_REGIONS, DrugMode, type DrugRegion } from "./DrugMode";
 import { useLibrary } from "./useLibrary";
 import { suggest } from "@/lib/library/search";
-import { LatinMode, REGION_COPY } from "./LatinMode";
+import { LatinMode } from "./LatinMode";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { ErrorState } from "./ErrorState";
@@ -41,14 +41,12 @@ type State =
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number }
   | { phase: "region"; region: RegionId; query: string; nonce: number; initialData?: LatinResult | null }
   | { phase: "global"; query: string; regions: GlobalRegion[]; nonce: number; initialData?: GlobalResult | null }
-  | { phase: "drug"; query: string; nonce: number; openLibrary?: boolean };
-
-const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU"];
+  | { phase: "drug"; query: string; record: string | null; nonce: number; openLibrary?: boolean };
 
 const ALL_GLOBAL: GlobalRegion[] = ["europe", "canada", "latin"];
 const GLOBAL_KEY = "pit.global.regions.v1";
 /** URL parameters owned by the modes; cleared when switching. */
-const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null, drug: null, region: null, library: null };
+const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null, drug: null, rec: null, region: null, library: null };
 
 const REGION_MODES: RegionId[] = ["latin", "canada"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
@@ -67,10 +65,8 @@ export function PitApp() {
   const [searchKey, setSearchKey] = useState(0);
   /** Mode chosen on the home page: the home search runs in this mode (PIT Manual opens its own page). */
   const [homeMode, setHomeMode] = useState<"live" | RegionId | "global" | "drug">("live");
-  /** PIT Drug Search: Global (TR + EU), TR or EU. */
+  /** PIT Drug: region tab (Global, Türkiye, Europe, Canada, Latin America). */
   const [drugRegion, setDrugRegion] = useState<DrugRegion>("ALL");
-  /** Drug Search the current page was opened from (for the way back). */
-  const [fromDrug, setFromDrug] = useState<string | null>(null);
   const drugLib = useLibrary(homeMode === "drug");
   const [drugTyped, setDrugTyped] = useState("");
   const drugSuggestions = drugLib.library ? suggest(drugLib.library.records, drugTyped, 10) : [];
@@ -212,17 +208,16 @@ export function PitApp() {
   }, []);
 
   const openDrug = useCallback(
-    (query: string, region?: DrugRegion, openLibrary = false) => {
+    (query: string, region?: DrugRegion, openLibrary = false, record: string | null = null) => {
       controllerRef.current?.abort();
       requestId.current++;
       setHomeMode("drug");
       setSearchKey((k) => k + 1);
       setFromGlobal(null);
-      setFromDrug(null);
       if (region) setDrugRegion(region);
       const r = region ?? drugRegion;
-      setState({ phase: "drug", query: query.trim(), nonce: Date.now(), openLibrary });
-      setUrl({ ...CLEAR_URL, drug: query.trim() || "1", region: r === "ALL" ? null : r, library: openLibrary ? "1" : null });
+      setState({ phase: "drug", query: query.trim(), record, nonce: Date.now(), openLibrary });
+      setUrl({ ...CLEAR_URL, drug: query.trim() || "1", rec: record, region: r === "ALL" ? null : r, library: openLibrary ? "1" : null });
       window.scrollTo({ top: 0 });
     },
     [drugRegion],
@@ -263,7 +258,6 @@ export function PitApp() {
     requestId.current++;
     setState({ phase: "idle" });
     setFromGlobal(null);
-    setFromDrug(null);
     setSearchKey((k) => k + 1);
     if (!restoring.current && window.location.search) window.history.pushState(null, "", window.location.pathname);
   }, []);
@@ -340,7 +334,6 @@ export function PitApp() {
       openDrug(v);
       return;
     }
-    setFromDrug(null);
     if (state.phase === "global" || (state.phase === "idle" && homeMode === "global")) openGlobal(v, globalRegions);
     else if (state.phase === "region") openRegion(state.region, v);
     else if (state.phase === "idle" && (homeMode === "latin" || homeMode === "canada")) openRegion(homeMode, v);
@@ -359,7 +352,7 @@ export function PitApp() {
       const d = params.get("drug");
       if (d !== null) {
         const rg = params.get("region") as DrugRegion | null;
-        openDrug(d === "1" ? "" : d, rg && DRUG_REGIONS.includes(rg) ? rg : "ALL", params.get("library") === "1");
+        openDrug(d === "1" ? "" : d, rg && DRUG_REGIONS.includes(rg) ? rg : "ALL", params.get("library") === "1", params.get("rec"));
         return;
       }
       const g = params.get("global");
@@ -391,7 +384,6 @@ export function PitApp() {
       const q = params.get("q");
       if (q) {
         setFromGlobal(null);
-        setFromDrug(null);
         setSearchKey((k) => k + 1);
         void search(q, { push: false });
         return;
@@ -439,7 +431,6 @@ export function PitApp() {
             }
           })()
         : null;
-  const backToDrug = fromDrug !== null && ["success", "loading", "error"].includes(state.phase) ? fromDrug : null;
   const backToGlobal =
     fromGlobal && globalCache.current && (state.phase === "success" || state.phase === "region") ? globalCache.current : null;
   const ownSearch = state.phase === "manual";
@@ -473,18 +464,6 @@ export function PitApp() {
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
                 <ModeSwitch mode={appMode} onChange={changeMode} />
                 {homeMode === "global" && <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />}
-                {homeMode === "drug" && (
-                  <div className="pit-fade-down mt-4 flex flex-col items-center gap-3">
-                    <RegionSwitch value={drugRegion} onChange={setDrugRegion} light />
-                    <button
-                      type="button"
-                      onClick={() => openDrug("", undefined, true)}
-                      className="relative z-10 rounded-full bg-white/80 px-3 py-1 text-[13px] font-medium text-mute underline-offset-4 backdrop-blur-sm hover:text-ink hover:underline"
-                    >
-                      Drug patent library · upload / update the Excel
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           </section>
@@ -509,13 +488,7 @@ export function PitApp() {
                 {state.phase === "success" ? (
                   <SectionNav items={RESULT_SECTIONS} />
                 ) : state.phase === "manual" ? (
-                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Manual entry</p>
-                ) : state.phase === "region" ? (
-                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">{REGION_COPY[state.region].title}</p>
-                ) : state.phase === "global" ? (
-                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Global summary</p>
-                ) : state.phase === "drug" ? (
-                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Drug Search</p>
+                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">PIT Manual</p>
                 ) : null}
               </div>
               <div className="ml-auto flex max-w-full min-w-0 items-center gap-3 md:shrink-0">
@@ -528,7 +501,21 @@ export function PitApp() {
                     />
                   </div>
                 )}
-                <ModeSwitch mode={appMode} onChange={changeMode} showNote={false} />
+                <ModeSwitch
+                  mode={appMode}
+                  onChange={changeMode}
+                  showNote={false}
+                  hrefs={
+                    panelNumber
+                      ? {
+                          live: pageUrl.europe(panelNumber),
+                          canada: pageUrl.canada(panelNumber),
+                          latin: pageUrl.latin(panelNumber),
+                          global: pageUrl.global(panelNumber, globalRegions),
+                        }
+                      : undefined
+                  }
+                />
               </div>
             </div>
             {!ownSearch && (
@@ -538,23 +525,6 @@ export function PitApp() {
                         ? { placeholder: "Active ingredient", label: "Active ingredient or combination", suggestions: drugSuggestions, onType: setDrugTyped }
                         : {})}
                     />
-              </div>
-            )}
-            {backToDrug !== null && (
-              <div className="border-t border-black/[0.06] bg-[#0E1015] text-white">
-                <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 text-[13px] sm:px-8">
-                  <span className="text-white/60">
-                    Opened from <span className="font-semibold text-[#F9C98F]">PIT Drug Search</span>
-                    {backToDrug ? ` · ${backToDrug}` : ""}
-                  </span>
-                  <a
-                    href={pageUrl.drug(backToDrug, drugRegion)}
-                    onClick={inPage(() => openDrug(backToDrug))}
-                    className="font-medium text-white underline-offset-4 hover:underline"
-                  >
-                    ← Back to Drug Search
-                  </a>
-                </div>
               </div>
             )}
             {backToGlobal && (
@@ -572,22 +542,6 @@ export function PitApp() {
                   </a>
                 </div>
               </div>
-            )}
-            {panelNumber && !backToGlobal && (
-              <PanelBar
-                number={panelNumber}
-                current={state.phase === "region" ? state.region : state.phase === "global" ? "global" : "europe"}
-                onGo={(target) => {
-                  if (target === "europe") {
-                    setHomeMode("live");
-                    setFromGlobal(null);
-                    setSearchKey((k) => k + 1);
-                    void search(panelNumber);
-                  } else if (target === "global") openGlobal(panelNumber, globalRegions);
-                  else openRegion(target, panelNumber);
-                }}
-                globalRegions={globalRegions}
-              />
             )}
           </header>
 
@@ -631,18 +585,13 @@ export function PitApp() {
                 key={state.nonce}
                 query={state.query}
                 openLibrary={state.openLibrary}
+                record={state.record}
                 region={drugRegion}
                 onRegion={(r) => {
                   setDrugRegion(r);
                   setUrl({ region: r === "ALL" ? null : r }, "replace");
                 }}
-                onOpenEp={(ep) => {
-                  const q = state.query;
-                  setHomeMode("live");
-                  setSearchKey((k) => k + 1);
-                  setFromDrug(q);
-                  void search(ep);
-                }}
+                onOpenRecord={(title) => openDrug(state.query, undefined, false, title || null)}
               />
             )}
             {state.phase === "global" && (
@@ -730,50 +679,5 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
         })}
       </div>
     </fieldset>
-  );
-}
-
-type PanelTarget = "europe" | "canada" | "latin" | "global";
-
-/** The same patent in the other panels: one click (or a new tab) away. */
-function PanelBar({
-  number,
-  current,
-  onGo,
-  globalRegions,
-}: {
-  number: string;
-  current: PanelTarget;
-  onGo: (t: PanelTarget) => void;
-  globalRegions: GlobalRegion[];
-}) {
-  const items: { t: PanelTarget; label: string; href: string }[] = [
-    { t: "europe", label: "PIT Europe", href: pageUrl.europe(number) },
-    { t: "canada", label: "PIT Canada", href: pageUrl.canada(number) },
-    { t: "latin", label: "PIT Latin", href: pageUrl.latin(number) },
-    { t: "global", label: "PIT Global", href: pageUrl.global(number, globalRegions) },
-  ];
-  return (
-    <nav aria-label={`${number} in other panels`} className="border-t border-black/[0.06] bg-[#FAF9F7]">
-      <div className="mx-auto flex max-w-6xl items-center gap-x-1 gap-y-1 overflow-x-auto px-5 py-1.5 text-[12.5px] sm:px-8">
-        <span className="mr-2 shrink-0 font-medium text-ink tabular">{number.replace(/^EP(\d{7})([AB]\d)?$/, (_m, n, k) => `EP ${n}${k ? ` ${k}` : ""}`)}</span>
-        {items.map((i) =>
-          i.t === current ? (
-            <span key={i.t} aria-current="page" className="shrink-0 rounded-full bg-ink px-2.5 py-0.5 font-medium text-white">
-              {i.label}
-            </span>
-          ) : (
-            <a
-              key={i.t}
-              href={i.href}
-              onClick={inPage(() => onGo(i.t))}
-              className="shrink-0 rounded-full px-2.5 py-0.5 text-mute transition-colors hover:bg-black/[0.05] hover:text-ink"
-            >
-              {i.label}
-            </a>
-          ),
-        )}
-      </div>
-    </nav>
   );
 }

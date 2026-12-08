@@ -57,8 +57,8 @@ export function UsageMeter() {
 
   if (!usage.available || usage.remainingPercent === null || usage.usedBytes === null) {
     return (
-      <p className="mt-5 text-[12px] text-black/40">
-        EPO OPS weekly quota: usage not available · renews {when(usage.resetsAt)}
+      <p className="text-[12px] text-black/40">
+        EPO quota: not available · renews {when(usage.resetsAt)}
         {usage.resetIsEstimate ? " (est.)" : ""}
       </p>
     );
@@ -71,8 +71,8 @@ export function UsageMeter() {
   } at ${usage.measuredAt ? when(usage.measuredAt) : "—"}. The weekly renewal time is an estimate (Monday 00:00 UTC).`;
 
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[12px] text-black/50" title={title}>
-      <span className="font-medium text-ink/70">EPO OPS weekly quota</span>
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[12px] text-black/50" title={title}>
+      <span className="font-medium text-ink/70">EPO weekly quota</span>
       <span
         className="relative h-[6px] w-28 overflow-hidden rounded-full bg-black/[0.08]"
         role="meter"
@@ -87,8 +87,6 @@ export function UsageMeter() {
         <span className="font-medium" style={{ color }}>
           {percentText(left)} left
         </span>
-        <span className="mx-1.5 text-black/20">·</span>
-        {bytes(usage.usedBytes)} of {bytes(usage.limitBytes)} used
         <span className="mx-1.5 text-black/20">·</span>
         renews {when(usage.resetsAt)}
         {usage.resetIsEstimate ? " (est.)" : ""}

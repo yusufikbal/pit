@@ -227,10 +227,11 @@ function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalR
         ))}
       </div>
 
-      <p className="mx-auto mt-12 max-w-3xl text-center text-[12px] leading-relaxed text-white/35">
-        Europe: European Patent Register. Canada and Latin America: INPADOC family and legal events. All retrieved via EPO Open
-        Patent Services on {formatDateTime(data.retrievedAt)}. Statuses are derived by PIT and are not official statements; PIT
-        does not state whether a national patent is in force.
+      <p className="mx-auto mt-12 max-w-3xl text-center text-[12px] text-white/40">
+        Source: EPO · {formatDateTime(data.retrievedAt)} ·{" "}
+        <a href="/sources" target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-white/80">
+          How PIT reads the data
+        </a>
       </p>
     </div>
   );

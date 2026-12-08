@@ -8,6 +8,9 @@ import type { ApiErrorBody } from "@/lib/types";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
+import type { HcRegisters } from "@/lib/canada/register";
+import { SourceLine } from "./DataNotices";
+import { useShared } from "./useShared";
 
 type State =
   | { phase: "idle" }
@@ -23,20 +26,16 @@ const TONE: Record<LatinTone, { dot: string; text: string; bg: string }> = {
 };
 
 /** Region-specific wording (PIT Latin, PIT Canada). */
-export const REGION_COPY: Record<RegionId, { mode: string; title: string; intro: string; adjective: string; extraNote: string }> = {
+export const REGION_COPY: Record<RegionId, { mode: string; title: string; adjective: string }> = {
   latin: {
     mode: "PIT Latin",
     title: "Latin America",
-    intro: "Latin American members of the EP patent's family and their legal status",
     adjective: "Latin American",
-    extraNote: "",
   },
   canada: {
     mode: "PIT Canada",
     title: "Canada",
-    intro: "Canadian members of the EP patent's family and their legal status",
     adjective: "Canadian",
-    extraNote: " Certificates of supplementary protection (CSP) are not included.",
   },
 };
 
@@ -104,9 +103,6 @@ export function LatinMode({
               {copy.mode}
             </p>
             <h1 className="mt-5 text-[40px] leading-[1.05] font-medium tracking-[-0.02em]">{copy.title}</h1>
-            <p className="mt-4 text-[15px] leading-relaxed text-white/65">
-              {copy.intro}, from the EPO&apos;s worldwide family and legal-event data (INPADOC).
-            </p>
           </div>
         </div>
       </section>
@@ -154,10 +150,7 @@ function LatinResultView({ data }: { data: LatinResult }) {
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
           <div className="rounded-[10px] bg-sand px-6 py-5">
             <p className="text-[15px] font-medium text-ink">No {copy.adjective} member in this patent family</p>
-            <p className="mt-1 text-[14px] text-mute">
-              The EPO family data lists no application from a {copy.adjective} office. A counterpart filed without a shared priority
-              would not appear here.
-            </p>
+            <p className="mt-1 text-[14px] text-mute">Counterparts filed without a shared priority are not in the family data.</p>
           </div>
         </div>
       ) : (
@@ -166,7 +159,6 @@ function LatinResultView({ data }: { data: LatinResult }) {
             <h2 id="latin-direct" className="text-[22px] font-medium text-ink">
               Direct counterparts <span className="text-mute">({data.direct.length})</span>
             </h2>
-            <p className="mt-1 text-[14px] text-mute">Same priorities as the EP patent, or national phases of the same PCT application.</p>
             <div className="mt-5 space-y-4">
               {data.direct.length ? (
                 data.direct.map((a) => <ApplicationCard key={a.applicationNumber} a={a} />)
@@ -188,9 +180,7 @@ function LatinResultView({ data }: { data: LatinResult }) {
                   <span id="latin-related" className="block text-[18px] font-medium text-ink">
                     Related applications <span className="text-mute">({data.related.length})</span>
                   </span>
-                  <span className="mt-0.5 block text-[13.5px] text-mute">
-                    Linked through a different priority. They may cover different subject-matter from the EP patent.
-                  </span>
+                  <span className="mt-0.5 block text-[13.5px] text-mute">Different priority: may cover other subject-matter.</span>
                 </span>
                 <span aria-hidden className={`text-[14px] text-ink transition-transform duration-300 ${showRelated ? "rotate-180" : ""}`}>
                   ▼
@@ -209,13 +199,7 @@ function LatinResultView({ data }: { data: LatinResult }) {
       )}
 
       <div className="mx-auto max-w-6xl px-5 pt-10 pb-4 sm:px-8">
-        <p className="max-w-4xl text-[12.5px] leading-relaxed text-mute">
-          Source: EPO Open Patent Services, INPADOC extended family and legal events, retrieved {formatDateTime(data.retrievedAt)}.
-          Status is derived by PIT from the recorded legal events and grant publications. Legal-event coverage differs by office
-          and may lag behind the national registers. Renewal fees are not covered, so PIT does not state whether a patent is in
-          force. Term end = filing date + 20 years (calculated; extensions and adjustments not included).{copy.extraNote} Verify at
-          the national office before relying on a status.
-        </p>
+        <SourceLine>EPO INPADOC family and legal events · {formatDateTime(data.retrievedAt)}</SourceLine>
       </div>
     </div>
   );
@@ -223,6 +207,9 @@ function LatinResultView({ data }: { data: LatinResult }) {
 
 function ApplicationCard({ a }: { a: LatinApplication }) {
   const [open, setOpen] = useState(false);
+  const hc = useShared<HcRegisters>(a.country === "CA" ? "/api/canada-register" : null);
+  const digits = a.applicationNumber.replace(/\D/g, "");
+  const csp = hc.data?.csp.rows.filter((c) => c.patent === digits);
   const t = TONE[a.status.tone];
   return (
     <article className="overflow-hidden rounded-[10px] border border-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
@@ -270,10 +257,17 @@ function ApplicationCard({ a }: { a: LatinApplication }) {
         <div className="min-w-0 text-[13.5px] md:text-right">
           {a.termEnd && (
             <p className="text-ink">
-              Max. term <span className="font-medium tabular">{formatDate(a.termEnd)}</span>
-              <span className="block text-[12px] text-mute">calculated: filing + 20 years, if kept in force</span>
+              Term ends <span className="font-medium tabular">{formatDate(a.termEnd)}</span>
+              <span className="block text-[12px] text-mute">filing + 20 years</span>
             </p>
           )}
+          {csp?.map((c) => (
+            <p key={c.csp} className="mt-1 text-ink">
+              CSP {c.status?.toLowerCase() ?? ""}
+              {c.ends && <> · until <span className="font-medium tabular">{formatDate(c.ends)}</span></>}
+              <span className="block text-[12px] text-mute">Health Canada CSP {c.csp}</span>
+            </p>
+          ))}
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 md:justify-end">
             {a.office && (
               <a href={a.office.url} target="_blank" rel="noopener noreferrer" className="font-medium text-orange-text underline-offset-4 hover:underline">
