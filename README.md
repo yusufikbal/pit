@@ -205,7 +205,7 @@ Adres: `?global=EP…&regions=…`.
 PIT Latin ile aynı altyapıyı kullanır (`/api/latin?number=EP…&region=canada`); yalnızca ailedeki Kanada (CA) üyelerini gösterir.
 
 - Kanada'da tescil yayını "C" türüdür (ör. CA2926129C). İşlem kaydı yoksa C yayını tescil sayılır.
-- Bağlantı: CIPO Canadian Patents Database.
+- Bağlantı: CIPO Canadian Patents Database, numara arama sayfası (https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html).
 - Süre sonu: başvuru + 20 yıl (hesap). Tamamlayıcı koruma sertifikaları (CSP) dahil değildir.
 - Kanada için INPADOC işlem kapsamı canlı veriyle henüz görülmedi. İşlem yoksa durum C yayınından ya da "Published — status not available" olarak verilir.
 

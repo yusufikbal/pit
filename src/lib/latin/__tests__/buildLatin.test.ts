@@ -138,7 +138,7 @@ describe("PIT Canada", () => {
 });
 
 describe("Canadian events (CA3023355: CIPO 'Deemed Abandoned and Beyond the Period of Reinstatement')", () => {
-  it("FZDE counts as abandoned even when its description is unknown; no term end; CIPO page linked", () => {
+  it("FZDE counts as abandoned even when its description is unknown; no term end; CIPO number search linked", () => {
     const fam: PatentFamily = {
       ...family,
       members: [
@@ -153,7 +153,7 @@ describe("Canadian events (CA3023355: CIPO 'Deemed Abandoned and Beyond the Peri
     const ca = [...r.direct, ...r.related].find((a) => a.applicationNumber === "CA 3023355")!;
     expect(ca.status).toMatchObject({ code: "withdrawn", label: "Withdrawn / abandoned", date: "2022-08-11", verified: true });
     expect(ca.termEnd).toBeNull();
-    expect(ca.office?.url).toBe("https://www.ic.gc.ca/opic-cipo/cpd/eng/patent/3023355/summary.html");
+    expect(ca.office?.url).toBe("https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html");
   });
 
   it.each([

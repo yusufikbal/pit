@@ -97,7 +97,7 @@ export interface LatinResult {
 /** National offices' own search services (linked for verification, never scraped). */
 export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
   AR: { name: "INPI Argentina", url: "https://portaltramites.inpi.gob.ar/" },
-  CA: { name: "CIPO", url: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/basic.html" },
+  CA: { name: "CIPO", url: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html" },
   BR: { name: "INPI Brasil", url: "https://busca.inpi.gov.br/pePI/" },
   CL: { name: "INAPI", url: "https://www.inapi.cl/" },
   CO: { name: "SIC", url: "https://sipi.sic.gov.co/" },
@@ -105,19 +105,9 @@ export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
   PE: { name: "INDECOPI", url: "https://www.indecopi.gob.pe/" },
 };
 
-/**
- * Office link for one application. Canada: the application's own page in the
- * Canadian Patents Database (the application number is also the patent number).
- * Elsewhere: the office's search service.
- */
-export function officeLink(country: string, docNumber: string | null): { name: string; url: string } | null {
-  const office = NATIONAL_OFFICE[country];
-  if (!office) return null;
-  const digits = docNumber?.replace(/\D/g, "");
-  if (country === "CA" && digits) {
-    return { name: office.name, url: `https://www.ic.gc.ca/opic-cipo/cpd/eng/patent/${digits}/summary.html` };
-  }
-  return office;
+/** Office link for one application: the office's search service (Canada: CIPO patent number search). */
+export function officeLink(country: string): { name: string; url: string } | null {
+  return NATIONAL_OFFICE[country] ?? null;
 }
 
 const STATUS_RULES: { re: RegExp; code: LatinStatusCode }[] = [
@@ -303,7 +293,7 @@ export function buildLatinResult(
       lastEvent: events.at(-1) ?? null,
       events,
       termEnd: filingDate && !ended ? addMonths(filingDate, 240) : null,
-      office: officeLink(country, first.application?.docNumber ?? first.publication.docNumber),
+      office: officeLink(country),
       espacenetUrl: `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(publications.at(-1)?.number ?? "")}`,
     };
   });
