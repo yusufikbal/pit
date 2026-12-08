@@ -44,14 +44,17 @@ export const REGION_COPY: Record<RegionId, { mode: string; title: string; intro:
 export function LatinMode({
   region = "latin",
   initialQuery,
+  initialData,
   onQuery,
 }: {
   region?: RegionId;
   initialQuery: string;
+  /** Already retrieved (e.g. by PIT Global): shown without a new request. */
+  initialData?: LatinResult | null;
   onQuery: (display: string) => void;
 }) {
   const copy = REGION_COPY[region];
-  const [state, setState] = useState<State>({ phase: "idle" });
+  const [state, setState] = useState<State>(() => (initialData ? { phase: "ready", data: initialData } : { phase: "idle" }));
   const ctrl = useRef<AbortController | null>(null);
 
   const search = useCallback(
@@ -85,7 +88,7 @@ export function LatinMode({
   );
 
   useEffect(() => {
-    if (initialQuery) void search(initialQuery);
+    if (initialQuery && !initialData) void search(initialQuery);
     return () => ctrl.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on mount
   }, []);

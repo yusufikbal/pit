@@ -5,7 +5,7 @@ import { HISTORY_EVENT, loadHistory, migrateLegacyDraft, removeHistory, type His
 import { statusColor } from "./LegalStatus";
 
 const SOURCE: Record<HistorySource, { label: string; title: string }> = {
-  live: { label: "PIT Live", title: "Retrieved from the European Patent Register" },
+  live: { label: "PIT Europe", title: "Retrieved from the European Patent Register" },
   demo: { label: "Demo", title: "Demo data" },
   manual: { label: "PIT Manual", title: "Entered manually" },
 };

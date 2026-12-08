@@ -8,7 +8,9 @@ import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNum
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { ClaimsPanel } from "./ClaimsPanel";
-import type { RegionId } from "@/lib/latin/buildLatin";
+import type { LatinResult, RegionId } from "@/lib/latin/buildLatin";
+import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
+import { GLOBAL_REGION_LABEL, GlobalMode } from "./GlobalMode";
 import { LatinMode, REGION_COPY } from "./LatinMode";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
@@ -32,7 +34,13 @@ type State =
   | { phase: "success"; query: string; data: PatentResult }
   | { phase: "error"; query: string; error: ApiErrorBody }
   | { phase: "manual"; query: string; initialCase: ManualCase | null; caseKey: string | null; nonce: number }
-  | { phase: "region"; region: RegionId; query: string; nonce: number };
+  | { phase: "region"; region: RegionId; query: string; nonce: number; initialData?: LatinResult | null }
+  | { phase: "global"; query: string; regions: GlobalRegion[]; nonce: number; initialData?: GlobalResult | null };
+
+const ALL_GLOBAL: GlobalRegion[] = ["europe", "canada", "latin"];
+const GLOBAL_KEY = "pit.global.regions.v1";
+/** URL parameters owned by the modes; cleared when switching. */
+const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null };
 
 const REGION_MODES: RegionId[] = ["latin", "canada"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
@@ -54,7 +62,37 @@ export function PitApp() {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [searchKey, setSearchKey] = useState(0);
   /** Mode chosen on the home page: the home search runs in this mode (PIT Manual opens its own page). */
-  const [homeMode, setHomeMode] = useState<"live" | RegionId>("live");
+  const [homeMode, setHomeMode] = useState<"live" | RegionId | "global">("live");
+  /** Regions ticked for PIT Global (remembered in this browser). */
+  const [globalRegions, setGlobalRegions] = useState<GlobalRegion[]>(ALL_GLOBAL);
+  /** Last PIT Global summary, to go back to it without a new request. */
+  const globalCache = useRef<GlobalResult | null>(null);
+  /** Set while a page was opened from the PIT Global summary. */
+  const [fromGlobal, setFromGlobal] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(GLOBAL_KEY) ?? "null") as GlobalRegion[] | null;
+      if (Array.isArray(saved)) {
+        const valid = ALL_GLOBAL.filter((r) => saved.includes(r));
+        if (valid.length) setGlobalRegions(valid);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  const toggleGlobalRegion = (r: GlobalRegion) => {
+    setGlobalRegions((cur) => {
+      const next = cur.includes(r) ? cur.filter((x) => x !== r) : ALL_GLOBAL.filter((x) => x === r || cur.includes(x));
+      if (!next.length) return cur; // at least one region
+      try {
+        localStorage.setItem(GLOBAL_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
   const controllerRef = useRef<AbortController | null>(null);
   const requestId = useRef(0);
 
@@ -85,7 +123,7 @@ export function PitApp() {
     const id = ++requestId.current;
     // Clear previous results immediately so data from two patents never mixes.
     setState({ phase: "loading", query: input, display });
-    if (opts.push !== false) setUrl({ manual: null, demo: null, latin: null, canada: null, q: display });
+    if (opts.push !== false) setUrl({ ...CLEAR_URL, q: display });
 
     try {
       const res = await fetch(`/api/patent?number=${encodeURIComponent(input)}`, { signal: controller.signal });
@@ -117,24 +155,76 @@ export function PitApp() {
     controllerRef.current?.abort();
     requestId.current++;
     setState({ phase: "manual", query, initialCase, caseKey, nonce: Date.now() });
-    setUrl({ q: null, demo: null, latin: null, canada: null, manual: "1" });
+    setUrl({ ...CLEAR_URL, manual: "1" });
+    setFromGlobal(null);
     window.scrollTo({ top: 0 });
   }, []);
 
-  const openRegion = useCallback((region: RegionId, query: string) => {
+  const openRegion = useCallback((region: RegionId, query: string, initialData: LatinResult | null = null) => {
     controllerRef.current?.abort();
     requestId.current++;
     setHomeMode(region);
     setSearchKey((k) => k + 1);
-    setState({ phase: "region", region, query, nonce: Date.now() });
-    setUrl({ q: null, demo: null, manual: null, latin: null, canada: null, [region]: query });
+    if (!initialData) setFromGlobal(null);
+    setState({ phase: "region", region, query, nonce: Date.now(), initialData });
+    setUrl({ ...CLEAR_URL, [region]: query });
     window.scrollTo({ top: 0 });
   }, []);
+
+  const openGlobal = useCallback((query: string, regions: GlobalRegion[]) => {
+    controllerRef.current?.abort();
+    requestId.current++;
+    setHomeMode("global");
+    setSearchKey((k) => k + 1);
+    setFromGlobal(null);
+    let display = query;
+    try {
+      display = normalizePatentNumber(query).display;
+    } catch {
+      /* GlobalMode reports invalid numbers */
+    }
+    const c = globalCache.current;
+    const cached = c && c.number === display && c.regions.join() === regions.join() ? c : null;
+    setState({ phase: "global", query: display, regions, nonce: Date.now(), initialData: cached });
+    setUrl({ ...CLEAR_URL, global: display, regions: regions.join(",") });
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  /** From the PIT Global summary to one region's page, with the data already retrieved. */
+  const openFromGlobal = useCallback(
+    (region: GlobalRegion, data: GlobalResult) => {
+      globalCache.current = data;
+      setFromGlobal(data.number);
+      if (region === "europe") {
+        const part = data.europe;
+        if (!part?.ok) return;
+        controllerRef.current?.abort();
+        requestId.current++;
+        setHomeMode("live");
+        setSearchKey((k) => k + 1);
+        setState({ phase: "success", query: data.number, data: part.data });
+        setUrl({ ...CLEAR_URL, q: data.number });
+        window.scrollTo({ top: 0 });
+        recordHistory({
+          source: "live",
+          number: part.data.patent.publicationNumber,
+          title: part.data.patent.title,
+          statusCode: part.data.status.code,
+          statusLabel: part.data.status.label,
+        });
+      } else {
+        const part = data[region];
+        if (part?.ok) openRegion(region, data.number, part.data);
+      }
+    },
+    [openRegion],
+  );
 
   const goHome = useCallback(() => {
     controllerRef.current?.abort();
     requestId.current++;
     setState({ phase: "idle" });
+    setFromGlobal(null);
     setSearchKey((k) => k + 1);
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
@@ -143,6 +233,7 @@ export function PitApp() {
     (e: HistoryEntry) => {
       if (e.source === "manual") openManual("", null, e.key);
       else {
+        setFromGlobal(null);
         setSearchKey((k) => k + 1);
         void search(e.number);
       }
@@ -152,7 +243,7 @@ export function PitApp() {
 
   const changeMode = (m: AppMode) => {
     if (m === "manual") {
-      if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "region" ? "" : state.query);
+      if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "region" || state.phase === "global" ? "" : state.query);
       return;
     }
     // On the home page the switch only selects the mode for the search box.
@@ -163,6 +254,25 @@ export function PitApp() {
     // Elsewhere: run the same number in the other mode, if there is one.
     const current =
       state.phase === "success" ? state.data.normalizedNumber : state.phase === "manual" ? "" : state.query;
+    if (m === "global") {
+      if (state.phase === "global") return;
+      if (current) openGlobal(current, globalRegions);
+      else {
+        setHomeMode("global");
+        goHome();
+      }
+      return;
+    }
+    // From the summary, a region with data already retrieved opens without a new request.
+    if (state.phase === "global") {
+      const g = globalCache.current;
+      const target: GlobalRegion | null = m === "live" ? "europe" : isRegion(m) ? m : null;
+      if (g && target && g.number === state.query && g[target]?.ok) {
+        openFromGlobal(target, g);
+        return;
+      }
+    }
+    setFromGlobal(null);
     if (isRegion(m)) {
       if (state.phase === "region" && state.region === m) return;
       if (current) openRegion(m, current);
@@ -172,7 +282,7 @@ export function PitApp() {
       }
     } else {
       setHomeMode("live");
-      if (state.phase !== "region" && state.phase !== "manual") return;
+      if (state.phase !== "region" && state.phase !== "manual" && state.phase !== "global") return;
       if (current) {
         setSearchKey((k) => k + 1);
         void search(current);
@@ -182,10 +292,12 @@ export function PitApp() {
 
   /** Search in the selected mode (home page and header). */
   const runSearch = (v: string) => {
-    if (state.phase === "region") openRegion(state.region, v);
-    else if (state.phase === "idle" && homeMode !== "live") openRegion(homeMode, v);
+    if (state.phase === "global" || (state.phase === "idle" && homeMode === "global")) openGlobal(v, globalRegions);
+    else if (state.phase === "region") openRegion(state.region, v);
+    else if (state.phase === "idle" && homeMode !== "live" && homeMode !== "global") openRegion(homeMode, v);
     else {
       setHomeMode("live");
+      setFromGlobal(null);
       void search(v);
     }
   };
@@ -193,6 +305,15 @@ export function PitApp() {
   // Initial state from the URL (?q=…, ?manual=1).
   useEffect(() => {
     const params = new URL(window.location.href).searchParams;
+    const g = params.get("global");
+    if (g !== null) {
+      const regs = (params.get("regions") ?? "").split(",").filter((r): r is GlobalRegion => (ALL_GLOBAL as string[]).includes(r));
+      const regions = regs.length ? ALL_GLOBAL.filter((r) => regs.includes(r)) : ALL_GLOBAL;
+      setHomeMode("global");
+      setGlobalRegions(regions);
+      if (g && g !== "1") setState({ phase: "global", query: g, regions, nonce: Date.now() });
+      return;
+    }
     for (const region of REGION_MODES) {
       const v = params.get(region);
       if (v === null) continue;
@@ -214,7 +335,17 @@ export function PitApp() {
   const searched = state.phase !== "idle";
   const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
   const appMode: AppMode =
-    state.phase === "manual" ? "manual" : state.phase === "region" ? state.region : state.phase === "idle" ? homeMode : "live";
+    state.phase === "manual"
+      ? "manual"
+      : state.phase === "region"
+        ? state.region
+        : state.phase === "global"
+          ? "global"
+          : state.phase === "idle"
+            ? homeMode
+            : "live";
+  const backToGlobal =
+    fromGlobal && globalCache.current && (state.phase === "success" || state.phase === "region") ? globalCache.current : null;
   const ownSearch = state.phase === "manual";
 
   return (
@@ -232,9 +363,11 @@ export function PitApp() {
               </div>
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
                 <ModeSwitch mode={appMode} onChange={changeMode} />
-                <p className="mt-3 h-5 text-center text-[13px] text-mute">
-                  {homeMode !== "live" ? HOME_NOTE[homeMode] : ""}
-                </p>
+                {homeMode === "global" ? (
+                  <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />
+                ) : (
+                  <p className="mt-3 h-5 text-center text-[13px] text-mute">{homeMode === "latin" || homeMode === "canada" ? HOME_NOTE[homeMode] : ""}</p>
+                )}
               </div>
             </div>
           </section>
@@ -261,6 +394,8 @@ export function PitApp() {
                   <p className="hidden text-[14px] font-medium text-ink/70 md:block">Manual entry</p>
                 ) : state.phase === "region" ? (
                   <p className="hidden text-[14px] font-medium text-ink/70 md:block">{REGION_COPY[state.region].title}</p>
+                ) : state.phase === "global" ? (
+                  <p className="hidden text-[14px] font-medium text-ink/70 md:block">Global summary</p>
                 ) : null}
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-3">
@@ -275,6 +410,22 @@ export function PitApp() {
             {!ownSearch && (
               <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
                 <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={runSearch} compact />
+              </div>
+            )}
+            {backToGlobal && (
+              <div className="border-t border-black/[0.06] bg-[#0E1015] text-white">
+                <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 text-[13px] sm:px-8">
+                  <span className="text-white/60">
+                    Opened from <span className="font-semibold text-[#F9C98F]">PIT Global</span> · {backToGlobal.number}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openGlobal(backToGlobal.number, backToGlobal.regions)}
+                    className="font-medium text-white underline-offset-4 hover:underline"
+                  >
+                    ← Back to the summary
+                  </button>
+                </div>
               </div>
             )}
           </header>
@@ -307,7 +458,23 @@ export function PitApp() {
                 region={state.region}
                 key={state.nonce}
                 initialQuery={state.query}
-                onQuery={(display) => setUrl({ q: null, demo: null, manual: null, latin: null, canada: null, [state.region]: display })}
+                initialData={state.initialData}
+                onQuery={(display) => {
+                  setFromGlobal(null);
+                  setUrl({ ...CLEAR_URL, [state.region]: display });
+                }}
+              />
+            )}
+            {state.phase === "global" && (
+              <GlobalMode
+                key={state.nonce}
+                query={state.query}
+                regions={state.regions}
+                initialData={state.initialData}
+                onLoaded={(data) => {
+                  globalCache.current = data;
+                }}
+                onOpen={openFromGlobal}
               />
             )}
             {state.phase === "success" && (
@@ -352,5 +519,37 @@ export function PitApp() {
       )}
       <SiteFooter />
     </div>
+  );
+}
+
+/** PIT Global: which regions to include (home page, below the mode switch). */
+function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; onToggle: (r: GlobalRegion) => void }) {
+  return (
+    <fieldset className="pit-fade-down mt-4 flex flex-col items-center">
+      <legend className="sr-only">Regions to include in PIT Global</legend>
+      <div className="flex flex-wrap justify-center gap-2">
+        {(["europe", "canada", "latin"] as GlobalRegion[]).map((r) => {
+          const on = selected.includes(r);
+          return (
+            <label
+              key={r}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                on ? "border-ink bg-ink text-white" : "border-black/15 bg-white text-mute hover:border-ink/40 hover:text-ink"
+              }`}
+            >
+              <input type="checkbox" checked={on} onChange={() => onToggle(r)} className="sr-only" />
+              <span
+                className={`grid size-4 place-items-center rounded-full text-[10px] ${on ? "bg-[#F07F22] text-white" : "border border-black/25"}`}
+                aria-hidden
+              >
+                {on ? "✓" : ""}
+              </span>
+              {GLOBAL_REGION_LABEL[r].name}
+            </label>
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-[12.5px] text-mute">One search · every selected region summarised · each opens its own page</p>
+    </fieldset>
   );
 }

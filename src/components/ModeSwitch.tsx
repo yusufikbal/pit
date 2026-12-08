@@ -1,14 +1,22 @@
 "use client";
 
+import { Globe2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-export type AppMode = "live" | "manual" | "latin" | "canada";
+/** "live" is PIT Europe (European Patent Register). PIT Manual is reached from the page footer. */
+export type AppMode = "live" | "manual" | "latin" | "canada" | "global";
 
 interface Health {
   live: { configured: boolean };
 }
 
-/** PIT Live (Register search) / PIT Manual (manual entry) / PIT Latin and PIT Canada (family members abroad) switch. */
+const REGION_OPTIONS: { value: AppMode; label: string }[] = [
+  { value: "live", label: "PIT Europe" },
+  { value: "canada", label: "PIT Canada" },
+  { value: "latin", label: "PIT Latin" },
+];
+
+/** Mode switch: PIT Europe / PIT Canada / PIT Latin, and PIT Global set apart as the premium mode. */
 export function ModeSwitch({
   mode,
   onChange,
@@ -29,41 +37,46 @@ export function ModeSwitch({
       .catch(() => setHealth(null));
   }, [showNote]);
 
-  const opts: { value: AppMode; label: string }[] = [
-    { value: "live", label: "PIT Live" },
-    { value: "manual", label: "PIT Manual" },
-    { value: "latin", label: "PIT Latin" },
-    { value: "canada", label: "PIT Canada" },
-  ];
+  const global = mode === "global";
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div
-        role="radiogroup"
-        aria-label="Mode"
-        className={`inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-black/[0.05]"}`}
-      >
-        {opts.map((o) => {
-          const active = mode === o.value;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => onChange(o.value)}
-              className={`rounded-full px-3 py-1.5 whitespace-nowrap sm:min-w-[96px] sm:px-4 font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-orange ${
-                active
-                  ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
-                  : dark
-                    ? "text-white/70 hover:text-white"
-                    : "text-mute hover:text-ink"
-              }`}
-            >
-              {o.label}
-            </button>
-          );
-        })}
+      <div role="radiogroup" aria-label="Mode" className="flex items-center gap-1.5 sm:gap-2">
+        <div className={`inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-black/[0.05]"}`}>
+          {REGION_OPTIONS.map((o) => {
+            const active = mode === o.value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => onChange(o.value)}
+                className={`rounded-full px-2.5 py-1.5 font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-orange sm:min-w-[96px] sm:px-4 ${
+                  active
+                    ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
+                    : dark
+                      ? "text-white/70 hover:text-white"
+                      : "text-mute hover:text-ink"
+                }`}
+              >
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={global}
+          onClick={() => onChange("global")}
+          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap text-white transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
+            global ? "pit-global-pill--on" : ""
+          }`}
+        >
+          <Globe2 className="size-3.5 text-[#F9B27A] transition-transform duration-500 group-hover:rotate-[20deg]" aria-hidden />
+          PIT Global
+        </button>
       </div>
       {showNote && mode === "live" && health && !health.live.configured && (
         <p className="text-[12.5px] text-mute">The EPO connection is not configured on this server yet.</p>

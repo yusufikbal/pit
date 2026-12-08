@@ -41,6 +41,13 @@ export function SiteFooter() {
           Status classifications and calculated time limits are prepared by PIT and are not official EPO statements.
         </p>
         <UsageMeter />
+        <p className="mt-4 text-[12px] text-black/40">
+          No EPO data at hand?{" "}
+          <a href="/?manual=1" className="font-medium text-ink/60 underline-offset-4 hover:text-ink hover:underline">
+            PIT Manual
+          </a>{" "}
+          — enter the dates yourself and get the opposition and appeal time limits.
+        </p>
       </div>
     </footer>
   );

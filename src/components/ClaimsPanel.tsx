@@ -52,7 +52,7 @@ export function ClaimsPanel({ result, number, tone }: { result: PatentResult; nu
   return (
     <Section id="claims" title="Claims" number={number} tone={tone}>
       {!live ? (
-        <EmptyNote title="Claims are retrieved in PIT Live">
+        <EmptyNote title="Claims are retrieved in PIT Europe">
           The text of the claims comes from the EPO full-text database and is not part of manual entries.
         </EmptyNote>
       ) : versions.length === 0 || !version ? (

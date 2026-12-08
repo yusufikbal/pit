@@ -43,11 +43,11 @@ npm run build
 npm start
 ```
 
-### Çalışma modları: PIT Live ve PIT Manual
+### Çalışma modları: PIT Europe ve PIT Manual
 
 | Mod | Ne yapar |
 |---|---|
-| **PIT Live** | EP numarasıyla European Patent Register verisini EPO OPS üzerinden çeker. API erişilemezse açık bir hata gösterilir; yerine başka veri konmaz. |
+| **PIT Europe** | EP numarasıyla European Patent Register verisini EPO OPS üzerinden çeker. API erişilemezse açık bir hata gösterilir; yerine başka veri konmaz. |
 | **PIT Manual** | Tarihler elle girilir, itiraz ve temyiz süreleri otomatik hesaplanır (bkz. Manuel mod). |
 
 Demo verisi kullanıcı arayüzünden kaldırıldı ve sunucuda varsayılan olarak kapalıdır. Kod ve testler için tutulur; geliştirmede `PIT_DEMO_MODE=true` ile yalnızca API'de (`mode=demo`) açılabilir.
@@ -184,6 +184,22 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 - **"Yürürlükte" denmez.** Yıllık ücret bilgisi INPADOC'ta yok. Her satırda ulusal ofise (INPI-BR, IMPI, SIC, INPI-AR, INAPI, INDECOPI) ve Espacenet'e doğrulama bağlantısı vardır.
 - **Kapsam (EP2922553 ile görüldü).** Brezilya için INPI işlemleri ayrıntılı geliyor; Meksika için yalnızca tescil ve devir işlemleri; Kolombiya için yalnızca yayın.
 
+### PIT Global
+
+Premium özet modu. Ana sayfada **PIT Global** seçilince altında bölge seçimi çıkar: Europe, Canada, Latin America (en az biri; seçim tarayıcıda hatırlanır). EP numarası aranınca `/api/global?number=EP…&regions=europe,canada,latin` tek istekte:
+
+- Europe için Register kaydını alır (PIT Europe ile aynı sınıflandırma).
+- Canada ve Latin America için INPADOC ailesini **bir kez** çeker ve iki bölgeye ayırır.
+
+Özet sayfasında:
+- **At a glance:** EP ve her ülkenin doğrudan karşılığı için durum çipleri.
+- **Bölge kartları:** her bölgenin özeti ve "Open PIT …" düğmesi. Bölge sayfası, daha önce alınmış veriyle yeni istek yapmadan açılır.
+- Açılan sayfada üstte "Back to the summary" bağlantısı bulunur.
+
+Adres: `?global=EP…&regions=…`.
+
+**Modlar:** Ana çubuk PIT Europe (eski adıyla PIT Live), PIT Canada, PIT Latin ve ayrı duran PIT Global'den oluşur. PIT Manual sayfanın altındaki bağlantıdan (`/?manual=1`) açılır.
+
 ### PIT Canada
 
 PIT Latin ile aynı altyapıyı kullanır (`/api/latin?number=EP…&region=canada`); yalnızca ailedeki Kanada (CA) üyelerini gösterir.
@@ -193,7 +209,7 @@ PIT Latin ile aynı altyapıyı kullanır (`/api/latin?number=EP…&region=canad
 - Süre sonu: başvuru + 20 yıl (hesap). Tamamlayıcı koruma sertifikaları (CSP) dahil değildir.
 - Kanada için INPADOC işlem kapsamı canlı veriyle henüz görülmedi. İşlem yoksa durum C yayınından ya da "Published — status not available" olarak verilir.
 
-Ana sayfada mod seçilir (PIT Live / PIT Latin / PIT Canada), arama kutusu seçili modda arar. Sonuç sayfasında mod değiştirmek aynı EP numarasını diğer modda açar. Adresler: `?q=EP…`, `?latin=EP…`, `?canada=EP…`.
+Ana sayfada mod seçilir (PIT Europe / PIT Latin / PIT Canada), arama kutusu seçili modda arar. Sonuç sayfasında mod değiştirmek aynı EP numarasını diğer modda açar. Adresler: `?q=EP…`, `?latin=EP…`, `?canada=EP…`.
 
 ### Latin Amerika aile testi
 

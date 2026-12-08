@@ -175,3 +175,47 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pit-claim-flash { animation: none; background-color: rgba(194, 84, 10, 0.1); }
 }
+
+/* PIT Global: the premium mode pill (ink with a warm gradient rim). */
+.pit-global-pill {
+  background:
+    linear-gradient(#171A20, #171A20) padding-box,
+    linear-gradient(120deg, #F07F22, #F9C98F 45%, #F07F22 70%, #8A4A16) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.pit-global-pill:hover { box-shadow: 0 4px 18px -4px rgba(240, 127, 34, 0.55); }
+.pit-global-pill--on {
+  background:
+    linear-gradient(135deg, #22252d, #171A20) padding-box,
+    linear-gradient(120deg, #F07F22, #FFE0B8 45%, #F07F22 70%, #C2540A) border-box;
+  box-shadow: 0 0 0 3px rgba(240, 127, 34, 0.18), 0 6px 22px -6px rgba(240, 127, 34, 0.7);
+}
+
+/* PIT Global page: slow golden sheen across the headline. */
+@keyframes pit-sheen {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.pit-sheen {
+  background: linear-gradient(110deg, #ffffff 35%, #FFD9AE 50%, #ffffff 65%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: pit-sheen 6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pit-sheen { animation: none; }
+}
+
+/* PIT Global loading cards */
+@keyframes pit-global-shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+.pit-global-shimmer {
+  background: linear-gradient(100deg, transparent 30%, rgba(249, 178, 122, 0.08) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: pit-global-shimmer 1.8s linear infinite;
+}
