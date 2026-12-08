@@ -44,3 +44,73 @@ export function spcEvents(family: PatentFamily): SpcEvent[] {
   }
   return out.sort((a, b) => a.country.localeCompare(b.country) || (a.date ?? "").localeCompare(b.date ?? ""));
 }
+
+/* ------------------------------------------------------------------ */
+/* Granted SPCs per country                                            */
+/* ------------------------------------------------------------------ */
+
+/** INPADOC codes used by several offices: SPCF / CTFF = filed, SPCG / CTFG = granted. */
+const CODE_FILED = /^(SPCF|CTFF)$/i;
+const CODE_GRANTED = /^(SPCG|CTFG)$/i;
+const FILED = /\b(FILED|FILING|LODGED|APPLICATIONS?|APPLIED|REQUESTS?|REQUESTED|ANMELDUNG|ANTRAG|DEMANDE|AANVRAAG|SOLICITUD|DOMANDA|PEDIDO)\b/;
+const GRANTED = /\b(GRANT|GRANTED|ISSUED?|DELIVERED|ERTEILT|ERTEILUNG|D[EÉ]LIVR[EÉ]E?|OCTROY[EÉ]E?|VERLEEND|CONCEDID[OA]|RILASCIAT[OA]|CONCESS[OA])\b/;
+const REFUSED = /\b(REFUS\w*|REJECT\w*|DENIED|WITHDRAW\w*|ABANDON\w*|DISMISS\w*)\b/;
+const ENDED = /\b(LAPSE\w*|EXPIR\w*|CEASE\w*|REVOK\w*|REVOCATION|INVALID\w*|NULLITY|SURRENDER\w*|TERMINAT\w*|ANNUL\w*)\b/;
+
+export type SpcStepKind = "filed" | "granted" | "refused" | "ended" | "other";
+
+/** What one SPC event says, read from its code and English description (not from free text). */
+export function spcStep(e: Pick<SpcEvent, "code" | "description">): SpcStepKind {
+  const d = (e.description ?? "").toUpperCase();
+  if (CODE_GRANTED.test(e.code)) return "granted";
+  if (CODE_FILED.test(e.code)) return "filed";
+  if (REFUSED.test(d)) return "refused";
+  if (ENDED.test(d)) return "ended";
+  if (GRANTED.test(d) && !FILED.test(d)) return "granted";
+  if (FILED.test(d)) return "filed";
+  return "other";
+}
+
+export interface SpcCountry {
+  country: string;
+  /** "granted": an SPC grant is recorded; "ended": granted, then lapsed / expired / revoked. */
+  state: "granted" | "ended";
+  grantedOn: string | null;
+  endedOn: string | null;
+  /** Product name and expiry, when the office wrote them in the event text. */
+  product: string | null;
+  expires: string | null;
+}
+
+function freeText(e: SpcEvent): string {
+  return e.text.map((t) => /Free Format Text\s+(.*)$/i.exec(t)?.[1] ?? "").join(" ");
+}
+
+/**
+ * Countries with a granted SPC. Filings, pending and refused applications are left out:
+ * a country counts only when a grant event is recorded.
+ */
+export function grantedSpcs(events: SpcEvent[]): SpcCountry[] {
+  const by = new Map<string, SpcEvent[]>();
+  for (const e of events) by.set(e.country, [...(by.get(e.country) ?? []), e]);
+  const out: SpcCountry[] = [];
+  for (const [country, list] of by) {
+    const sorted = [...list].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+    const grants = sorted.filter((e) => spcStep(e) === "granted");
+    if (!grants.length) continue;
+    const first = grants[0];
+    const end = sorted.find((e) => spcStep(e) === "ended" && (e.date ?? "") >= (first.date ?? ""));
+    const text = sorted.map(freeText).join(" ");
+    const product = /PRODUCT NAME:?\s*([^;]+?)(?:;|\s+REGISTRATION|\s+SPC\b|$)/i.exec(text)?.[1]?.trim() ?? null;
+    const ex = /EXPIR\w*(?:\s+DATE)?\s*:?\s*(\d{4})-?(\d{2})-?(\d{2})/i.exec(text);
+    out.push({
+      country,
+      state: end ? "ended" : "granted",
+      grantedOn: first.date,
+      endedOn: end?.date ?? null,
+      product,
+      expires: ex ? `${ex[1]}-${ex[2]}-${ex[3]}` : null,
+    });
+  }
+  return out.sort((a, b) => a.country.localeCompare(b.country));
+}

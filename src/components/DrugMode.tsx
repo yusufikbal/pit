@@ -6,11 +6,14 @@ import { formatDate, todayIso } from "@/lib/dates";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
 import { patentEnd, patentTrLabel, protectionState, regionSummary } from "@/lib/library/status";
-import { latestGrantedTerm, type DrugRegionPatents } from "@/lib/library/regions";
+import type { DrugRegionPatents } from "@/lib/library/regions";
 import type { LatinApplication, LatinTone } from "@/lib/latin/buildLatin";
 import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
-import type { SpcEvent } from "@/lib/spc/fromLegal";
+import type { SpcCountry } from "@/lib/spc/fromLegal";
+import { genericEntry, type EntryCase, type EntryRow } from "@/lib/library/entry";
+import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
+import { Flag } from "./Flag";
 import { LibraryPanel } from "./LibraryPanel";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { useEma } from "./useEma";
@@ -18,9 +21,16 @@ import { useShared } from "./useShared";
 import { inPage, newTab, pageUrl } from "./links";
 import { useLibrary } from "./useLibrary";
 
-export type DrugRegion = "ALL" | "TR" | "EU" | "CA" | "LA";
-export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "CA", "LA"];
-const REGION_LABEL: Record<DrugRegion, string> = { ALL: "Global", TR: "Türkiye", EU: "Europe", CA: "Canada", LA: "Latin America" };
+export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA";
+export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "US", "CA", "LA"];
+const REGION_LABEL: Record<DrugRegion, string> = {
+  ALL: "Global",
+  TR: "Türkiye",
+  EU: "Europe",
+  US: "United States",
+  CA: "Canada",
+  LA: "Latin America",
+};
 
 const GROUP: Record<MatchKind, string> = {
   exact: "Exact match",
@@ -64,7 +74,8 @@ export function DrugMode({
   return (
     <div>
       <section className="relative isolate overflow-hidden bg-ink text-white">
-        <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+        <div className="pit-drift pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-48 left-[10%] -z-10 size-[420px] rounded-full bg-[#F9B27A]/10 blur-[110px]" aria-hidden />
         <div className="mx-auto max-w-6xl px-5 pt-10 pb-8 sm:px-8">
           <p className="flex items-center gap-2 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">
             <Pill className="size-4" aria-hidden />
@@ -147,9 +158,10 @@ function ResultList({ hits, query, region, onOpen }: { hits: SearchHit[]; query:
                   <a
                     href={pageUrl.drug(query, region, h.record.title)}
                     onClick={inPage(() => onOpen(h.record.title))}
-                    className="group flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-sand/60 sm:px-6"
+                    className="group relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-[linear-gradient(90deg,#fff6ee_0%,#ffffff_70%)] sm:px-6"
                   >
-                    <span className="text-[16.5px] font-medium text-ink group-hover:text-orange-text">{h.record.title}</span>
+                    <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-full bg-orange transition-transform duration-300 group-hover:scale-y-100" />
+                    <span className="text-[16.5px] font-medium text-ink transition-colors group-hover:text-orange-text">{h.record.title}</span>
                     <span className="flex gap-5 text-[13px] text-mute tabular">
                       <Until label="TR" until={tr.until} none={tr.none} />
                       <Until label="EU" until={eu.until} none={eu.none} />
@@ -191,8 +203,8 @@ export function RegionTabs({ value, onChange }: { value: DrugRegion; onChange: (
             role="tab"
             aria-selected={on}
             onClick={() => onChange(r)}
-            className={`shrink-0 rounded-full px-4 py-1.5 font-medium transition-colors ${
-              on ? "bg-white text-ink" : "text-white/70 hover:bg-white/10 hover:text-white"
+            className={`shrink-0 rounded-full px-4 py-1.5 font-medium transition-all duration-200 ${
+              on ? "bg-white text-ink shadow-[0_4px_18px_rgba(240,127,34,0.25)]" : "text-white/70 hover:bg-white/10 hover:text-white"
             }`}
           >
             {REGION_LABEL[r]}
@@ -208,21 +220,41 @@ function RecordPage({ record: r, region, patents }: { record: LibraryRecord; reg
   const [showText, setShowText] = useState(false);
   const list = patents ?? r.patents;
   const eps = useMemo(() => [...new Set(r.patents.map((p) => p.ep).filter((x): x is string => !!x))], [r.patents]);
-  const needsFamily = (region === "ALL" || region === "CA" || region === "LA") && eps.length > 0;
+  const needsFamily = (region === "ALL" || region === "EU" || region === "CA" || region === "LA") && eps.length > 0;
   const family = useShared<DrugRegionPatents[]>(needsFamily ? `/api/drug-regions?eps=${encodeURIComponent(eps.join(","))}` : null);
   useEffect(() => {
     if (family.data) window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
   }, [family.data]);
   const ema = useEma(region === "ALL" || region === "EU");
   const hc = useShared<HcRegisters>(region === "ALL" || region === "CA" ? "/api/canada-register" : null);
+  const us = useShared<UsResult>(region === "ALL" || region === "US" ? `/api/us?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const canada = useMemo(() => (hc.data ? canadaRegulatory(r.ingredients, hc.data) : null), [hc.data, r.ingredients]);
+  const eu = useMemo(() => (ema.data ? euProtection(r.ingredients, ema.data) : null), [ema.data, r.ingredients]);
+  const entry = useMemo(
+    () => genericEntry({ record: r, today, ema: eu, family: family.data, canada, us: us.data }),
+    [r, today, eu, family.data, canada, us.data],
+  );
+  const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
+  const pending = (needsFamily && !family.data && !family.error) || (region === "ALL" && ((!us.data && !us.error) || (!hc.data && !hc.error)));
+  const rowsFor = (keys: (k: string) => boolean) => entry.filter((e) => keys(e.key));
 
   return (
-    <div className="space-y-10">
-      {region === "ALL" && <GlobalSummary record={r} today={today} family={family} ema={ema.data} canada={canada} hasEps={eps.length > 0} />}
+    <div key={region} className="pit-swap space-y-10">
+      {region === "ALL" && (
+        <>
+          <EntryTable rows={entry} today={today} loading={pending} />
+          {r.earliestLaunch.kind !== "empty" && (
+            <p className="text-[14px]">
+              <span className="text-mute">Earliest launch (TR, library): </span>
+              <Protection v={r.earliestLaunch} today={today} />
+            </p>
+          )}
+        </>
+      )}
 
       {region === "TR" && (
         <>
+          <EntryTable rows={rowsFor((k) => k === "TR")} today={today} compact />
           <LibraryProtection record={r} which="TR" today={today} />
           <PatentTable patents={list} region="TR" />
         </>
@@ -230,14 +262,23 @@ function RecordPage({ record: r, region, patents }: { record: LibraryRecord; reg
 
       {region === "EU" && (
         <>
+          <EntryTable rows={rowsFor((k) => k === "EU")} today={today} compact />
           <LibraryProtection record={r} which="EU" today={today} />
           <EuRegulatory record={r} ema={ema} today={today} />
-          <PatentTable patents={list} region="EU" />
+          <PatentTable patents={list} region="EU" spc={spcByEp} spcLoading={needsFamily && !family.data && !family.error} />
+        </>
+      )}
+
+      {region === "US" && (
+        <>
+          <EntryTable rows={rowsFor((k) => k === "US")} today={today} compact loading={!us.data && !us.error} />
+          <UsSection us={us} today={today} />
         </>
       )}
 
       {region === "CA" && (
         <>
+          <EntryTable rows={rowsFor((k) => k === "CA")} today={today} compact loading={pending || (!hc.data && !hc.error)} />
           <CanadaDataProtection canada={canada} error={hc.error} hc={hc.data} today={today} />
           <NationalPatents region="CA" family={family} hasEps={eps.length > 0} today={today} />
         </>
@@ -245,10 +286,9 @@ function RecordPage({ record: r, region, patents }: { record: LibraryRecord; reg
 
       {region === "LA" && (
         <>
-          <Block title="Data protection">
-            <p className="text-[14px] text-mute">No public register for Latin America.</p>
-          </Block>
+          <EntryTable rows={rowsFor((k) => k.startsWith("LA-"))} today={today} compact loading={pending} />
           <NationalPatents region="LA" family={family} hasEps={eps.length > 0} today={today} />
+          <p className="text-[13px] text-mute">Data protection: no public register for Latin America.</p>
         </>
       )}
 
@@ -313,117 +353,68 @@ function Protection({ v, today }: { v: ProtectionValue; today: string }) {
 const th = "pb-2 text-[11.5px] font-semibold tracking-[0.1em] text-mute uppercase";
 const td = "py-2.5 pr-4 align-top";
 
-/* ---------------- Global ---------------- */
+/* ---------------- Generic entry ---------------- */
 
-function GlobalSummary({
-  record: r,
-  today,
-  family,
-  ema,
-  canada,
-  hasEps,
-}: {
-  record: LibraryRecord;
-  today: string;
-  family: { data: DrugRegionPatents[] | null; error: string | null };
-  ema: EmaData | null;
-  canada: CanadaRegulatory | null;
-  hasEps: boolean;
-}) {
-  const eu = ema ? euProtection(r.ingredients, ema) : null;
-  const ca = family.data ? latestGrantedTerm(family.data.flatMap((f) => f.canada.filter((a) => a.relation === "direct"))) : null;
-  const caDp = canada?.dataProtection.map((m) => m.row.ends).sort().at(-1) ?? null;
-  const caCsp = canada?.csp.filter((m) => m.row.status === "Issued" && m.row.ends).map((m) => m.row.ends!).sort().at(-1) ?? null;
-  const la = family.data ? latinByCountry(family.data) : null;
-  const loading = <span className="animate-pulse text-mute">…</span>;
-  const familyCell = (v: ReactNode) => (!hasEps ? <span className="text-mute">No EP patent in the library</span> : family.error ? <span className="text-mute">Not retrieved</span> : !family.data ? loading : v);
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-left text-[14.5px]">
-        <thead>
-          <tr>
-            <th className={`${th} w-[150px]`}></th>
-            <th className={th}>Patent</th>
-            <th className={th}>Data protection</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="border-t border-line">
-            <td className={`${td} font-semibold`}>Türkiye</td>
-            <td className={td}><Protection v={r.tr.molecule} today={today} /></td>
-            <td className={td}><Protection v={r.tr.dataProtection} today={today} /></td>
-          </tr>
-          <tr className="border-t border-line">
-            <td className={`${td} font-semibold`}>Europe</td>
-            <td className={td}><Protection v={r.eu.molecule} today={today} /></td>
-            <td className={td}>
-              {r.eu.dataProtection.kind !== "empty" ? (
-                <Protection v={r.eu.dataProtection} today={today} />
-              ) : eu?.reference ? (
-                <D iso={eu.dataExclusivityEnd} today={today} />
-              ) : (
-                <span className="text-mute">—</span>
-              )}
-            </td>
-          </tr>
-          <tr className="border-t border-line">
-            <td className={`${td} font-semibold`}>Canada</td>
-            <td className={td}>
-              {familyCell(
-                ca ? (
-                  <>
-                    <D iso={ca.date} today={today} />
-                    {caCsp && caCsp > ca.date && (
-                      <span className="block text-[12.5px] text-mute">
-                        CSP until <D iso={caCsp} today={today} />
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="text-mute">No granted patent found</span>
-                ),
-              )}
-            </td>
-            <td className={td}>{!canada ? loading : caDp ? <D iso={caDp} today={today} /> : <span className="text-mute">Not listed</span>}</td>
-          </tr>
-          <tr className="border-t border-line">
-            <td className={`${td} font-semibold`}>Latin America</td>
-            <td className={td}>
-              {familyCell(
-                la && la.length ? (
-                  <span className="flex flex-wrap gap-x-4 gap-y-1">
-                    {la.map((c) => (
-                      <span key={c.country}>
-                        <span className="font-semibold text-ink/70">{c.country}</span> <D iso={c.until} today={today} />
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  <span className="text-mute">No granted patent found</span>
-                ),
-              )}
-            </td>
-            <td className={`${td} text-mute`}>No public register</td>
-          </tr>
-        </tbody>
-      </table>
-      {r.earliestLaunch.kind !== "empty" && (
-        <p className="mt-3 text-[14px]">
-          <span className="text-mute">Earliest launch (TR): </span>
-          <Protection v={r.earliestLaunch} today={today} />
-        </p>
-      )}
-    </div>
-  );
+function EntryDate({ c, today }: { c: EntryCase; today: string }) {
+  if (c.unknown) return <span className="text-mute">—</span>;
+  if (!c.date) return <span className="font-semibold text-[#256B42]">Now</span>;
+  if (/^\d{4}$/.test(c.date)) return <span className="font-semibold text-orange-text tabular">{c.date}</span>;
+  return <D iso={c.date} today={today} />;
 }
 
-function latinByCountry(family: DrugRegionPatents[]): { country: string; until: string }[] {
-  const m = new Map<string, string>();
-  for (const f of family)
-    for (const a of f.latin)
-      if (a.relation === "direct" && a.status.code === "granted" && a.termEnd && (!m.has(a.country) || a.termEnd > m.get(a.country)!)) m.set(a.country, a.termEnd);
-  return [...m.entries()].map(([country, until]) => ({ country, until })).sort((a, b) => a.country.localeCompare(b.country));
+/** Generic entry per country (PIT estimate): best and worst case, each with what decides it. */
+function EntryTable({ rows, today, compact = false, loading = false }: { rows: EntryRow[]; today: string; compact?: boolean; loading?: boolean }) {
+  return (
+    <section className="pit-rise overflow-hidden rounded-[12px] border border-line bg-[linear-gradient(135deg,#ffffff_0%,#fff8f1_100%)]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 sm:px-6">
+        <h2 className="text-[12px] font-semibold tracking-[0.14em] text-mute uppercase">Generic entry · PIT estimate</h2>
+        {loading && <span className="animate-pulse text-[12.5px] text-mute">Loading sources…</span>}
+      </div>
+      <div className="overflow-x-auto px-5 pb-4 sm:px-6">
+        <table className="mt-2 w-full min-w-[560px] text-left text-[14.5px]">
+          <thead>
+            <tr>
+              {!compact && <th className={`${th} w-[170px]`}></th>}
+              <th className={th}>Best case</th>
+              <th className={th}>Worst case</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.key} className="border-t border-black/[0.06]">
+                {!compact && (
+                  <td className={`${td} font-medium`}>
+                    <span className="inline-flex items-center gap-2">
+                      <Flag code={e.country} title={e.label} />
+                      {e.label}
+                    </span>
+                  </td>
+                )}
+                <td className={td}>
+                  <EntryDate c={e.best} today={today} />
+                  <span className="block text-[12.5px] text-mute">{e.best.reason}</span>
+                </td>
+                <td className={td}>
+                  <EntryDate c={e.worst} today={today} />
+                  <span className="block text-[12.5px] text-mute">{e.worst.reason}</span>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && !loading && (
+              <tr>
+                <td colSpan={3} className="py-3 text-[14px] text-mute">
+                  No data to estimate.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <p className="mt-3 text-[12px] text-mute">
+          Best case: molecule patent and regulatory protection. Worst case: also every restrictive patent; patents the library marks out of scope are left out.
+        </p>
+      </div>
+    </section>
+  );
 }
 
 /* ---------------- Türkiye / Europe (library) ---------------- */
@@ -470,9 +461,19 @@ const TR_COLOR: Record<LibraryPatent["tr_validity"], string> = {
   unknown: "#A8A29E",
 };
 
-function PatentTable({ patents, region }: { patents: LibraryPatent[]; region: "TR" | "EU" }) {
+function PatentTable({
+  patents,
+  region,
+  spc,
+  spcLoading = false,
+}: {
+  patents: LibraryPatent[];
+  region: "TR" | "EU";
+  spc?: Map<string, SpcCountry[]>;
+  spcLoading?: boolean;
+}) {
   return (
-    <Block title="Patents">
+    <Block title="Patents" aside={spcLoading ? <span className="animate-pulse">Checking SPCs…</span> : null}>
       {patents.length === 0 ? (
         <p className="text-[14px] text-mute">No patent in the library.</p>
       ) : (
@@ -488,7 +489,7 @@ function PatentTable({ patents, region }: { patents: LibraryPatent[]; region: "T
             </thead>
             <tbody>
               {patents.map((p, i) => (
-                <PatentRow key={`${p.ep ?? p.tr ?? p.wo}-${i}`} p={p} region={region} />
+                <PatentRow key={`${p.ep ?? p.tr ?? p.wo}-${i}`} p={p} region={region} spc={p.ep ? spc?.get(p.ep) : undefined} />
               ))}
             </tbody>
           </table>
@@ -511,112 +512,52 @@ function EpLink({ ep }: { ep: string }) {
   );
 }
 
-function PatentRow({ p, region }: { p: LibraryPatent; region: "TR" | "EU" }) {
-  const [spcOpen, setSpcOpen] = useState(false);
+function SpcFlags({ list }: { list: SpcCountry[] }) {
+  return (
+    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <span className="rounded-[4px] bg-ink px-1.5 py-[1px] text-[10.5px] font-semibold tracking-[0.06em] text-white">SPC</span>
+      {list.map((c) => (
+        <Flag
+          key={c.country}
+          code={c.country}
+          dim={c.state === "ended"}
+          title={`${c.country}: SPC granted${c.grantedOn ? ` ${formatDate(c.grantedOn)}` : ""}${c.state === "ended" ? `, ended${c.endedOn ? ` ${formatDate(c.endedOn)}` : ""}` : ""}${c.expires ? `, expires ${formatDate(c.expires)}` : ""}${c.product ? ` · ${c.product}` : ""}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function PatentRow({ p, region, spc }: { p: LibraryPatent; region: "TR" | "EU"; spc?: SpcCountry[] }) {
   const end = patentEnd(p, region);
   const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
   const past = !!year && year < new Date().getFullYear();
   // A revocation under appeal is not final: keep the row in full colour.
   const dim = past || (!!p.flag && p.flag !== "revoked-appeal");
   return (
-    <>
-      <tr className={`border-t border-line align-top ${dim ? "text-ink/55" : "text-ink"}`}>
-        <td className={`${td} whitespace-nowrap`}>
-          {p.ep ? <EpLink ep={p.ep} /> : <span className="font-medium">{p.wo ?? p.tr}</span>}
-          {region === "TR" && p.tr && p.ep && <span className="block text-[12px] text-mute">{p.tr}</span>}
-          {p.ep && region === "EU" && (
-            <button
-              type="button"
-              onClick={() => setSpcOpen((x) => !x)}
-              aria-expanded={spcOpen}
-              className="mt-1 block text-[12.5px] font-medium text-orange-text underline-offset-4 hover:underline"
-            >
-              {spcOpen ? "Hide SPC" : "SPC"}
-            </button>
-          )}
+    <tr className={`border-t border-line align-top transition-colors hover:bg-sand/40 ${dim ? "text-ink/55" : "text-ink"}`}>
+      <td className={`${td} whitespace-nowrap`}>
+        {p.ep ? <EpLink ep={p.ep} /> : <span className="font-medium">{p.wo ?? p.tr}</span>}
+        {region === "TR" && p.tr && p.ep && <span className="block text-[12px] text-mute">{p.tr}</span>}
+        {region === "EU" && spc && spc.length > 0 && <SpcFlags list={spc} />}
+      </td>
+      {region === "TR" && (
+        <td className={`${td} text-[13.5px] whitespace-nowrap`} style={{ color: TR_COLOR[p.tr_validity] }}>
+          {patentTrLabel(p)}
         </td>
-        {region === "TR" && (
-          <td className={`${td} text-[13.5px] whitespace-nowrap`} style={{ color: TR_COLOR[p.tr_validity] }}>
-            {patentTrLabel(p)}
-          </td>
+      )}
+      <td className={`${td} whitespace-nowrap tabular`}>
+        {p.flag && p.flag !== "revoked-appeal" ? (
+          <span className="font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>
+        ) : end ? (
+          /^\d{4}-\d{2}-\d{2}$/.test(end) ? formatDate(end) : end
+        ) : (
+          "—"
         )}
-        <td className={`${td} whitespace-nowrap tabular`}>
-          {p.flag && p.flag !== "revoked-appeal" ? (
-            <span className="font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>
-          ) : end ? (
-            /^\d{4}-\d{2}-\d{2}$/.test(end) ? formatDate(end) : end
-          ) : (
-            "—"
-          )}
-          {p.flag === "revoked-appeal" && <span className="block text-[12px] font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>}
-          {p.expiry.spc && <span className="ml-1.5 text-[12px] text-mute">SPC</span>}
-        </td>
-        <td className="py-2.5">{p.subject ?? "—"}</td>
-      </tr>
-      {spcOpen && p.ep && (
-        <tr>
-          <td colSpan={3} className="pb-3">
-            <SpcList ep={p.ep} />
-          </td>
-        </tr>
-      )}
-    </>
-  );
-}
-
-const spcCache = new Map<string, SpcEvent[]>();
-
-/** SPC legal events of the patent's family (EPO INPADOC). */
-function SpcList({ ep }: { ep: string }) {
-  const [state, setState] = useState<{ events: SpcEvent[] | null; error: string | null }>(() => ({ events: spcCache.get(ep) ?? null, error: null }));
-  useEffect(() => {
-    if (spcCache.has(ep)) return;
-    const ctrl = new AbortController();
-    fetch(`/api/spc?number=${encodeURIComponent(ep)}`, { signal: ctrl.signal })
-      .then(async (res) => {
-        window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
-        const body = (await res.json()) as { ok: true; data: { events: SpcEvent[] } } | { ok: false; error: { message: string } };
-        if (body.ok) {
-          spcCache.set(ep, body.data.events);
-          setState({ events: body.data.events, error: null });
-        } else setState({ events: null, error: body.error.message });
-      })
-      .catch((e: Error) => {
-        if (e.name !== "AbortError") setState({ events: null, error: "The SPC data could not be retrieved." });
-      });
-    return () => ctrl.abort();
-  }, [ep]);
-
-  return (
-    <div className="rounded-[8px] bg-sand/70 px-4 py-3 text-[13px]">
-      {state.error ? (
-        <p className="text-[#A12F2F]">{state.error}</p>
-      ) : !state.events ? (
-        <p className="animate-pulse text-mute">Loading SPC records…</p>
-      ) : state.events.length === 0 ? (
-        <p className="text-mute">No SPC record in the EPO data.</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {state.events.map((e, i) => {
-            const free = e.text.map((t) => /Free Format Text\s+(.*)$/i.exec(t)?.[1]).filter(Boolean);
-            return (
-              <li key={i} className="grid grid-cols-[34px_86px_1fr] gap-x-2">
-                <span className="font-semibold text-ink">{e.country}</span>
-                <span className="text-mute tabular">{formatDate(e.date)}</span>
-                <span className="text-ink">
-                  {e.description ?? e.code}
-                  {free.map((f, k) => (
-                    <span key={k} className="block text-[12px] text-mute">
-                      {f}
-                    </span>
-                  ))}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+        {p.flag === "revoked-appeal" && <span className="block text-[12px] font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>}
+      </td>
+      <td className="py-2.5">{p.subject ?? "—"}</td>
+    </tr>
   );
 }
 
@@ -669,6 +610,39 @@ function EuRegulatory({ record, ema, today }: { record: LibraryRecord; ema: { da
           <dd>{p.generics ? `${p.generics} authorised` : "None authorised centrally"}</dd>
         </dl>
       )}
+      {p && p.medicines.length > 0 && (
+        <ul className="mt-4 divide-y divide-line border-t border-line text-[14px]">
+          {[...p.medicines]
+            .sort((a, b) => (a.authorised ?? "9").localeCompare(b.authorised ?? "9"))
+            .map((m) => (
+              <li key={m.name + (m.authorised ?? "")} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
+                <span>
+                  {m.url ? (
+                    <a href={m.url} {...newTab} className="font-medium underline decoration-black/15 underline-offset-4 hover:decoration-orange">
+                      {m.name}
+                    </a>
+                  ) : (
+                    <span className="font-medium">{m.name}</span>
+                  )}
+                  {m === p.reference && <span className="ml-2 text-[12px] text-orange-text">reference</span>}
+                  {(m.generic || m.biosimilar || m.orphan) && (
+                    <span className="ml-2 text-[12px] text-mute">{m.generic ? "generic" : m.biosimilar ? "biosimilar" : "orphan"}</span>
+                  )}
+                </span>
+                <span className="text-[13px] text-mute tabular">
+                  {m.authorised ? formatDate(m.authorised) : "—"}
+                  {m.status && !/^authori[sz]ed$/i.test(m.status) && <span className="ml-2">· {m.status.toLowerCase()}</span>}
+                </span>
+              </li>
+            ))}
+        </ul>
+      )}
+      <p className="mt-3 text-[12.5px] text-mute">
+        Decentralised and mutual-recognition authorisations:{" "}
+        <a href="https://mri-production.cts-mrp.eu/product-search" {...newTab} className="underline underline-offset-4 hover:text-ink">
+          HMA MRI product index ↗
+        </a>
+      </p>
     </Block>
   );
 }
@@ -844,5 +818,86 @@ function NationalPatents({
       )}
       {failed.length > 0 && <p className="mt-2 text-[12.5px] text-mute">Not retrieved: {failed.map((f) => f.ep).join(", ")}</p>}
     </Block>
+  );
+}
+
+/* ---------------- United States ---------------- */
+
+function UsSection({ us, today }: { us: { data: UsResult | null; error: string | null }; today: string }) {
+  if (us.error) return <p className="text-[14px] text-[#A12F2F]">{us.error}</p>;
+  if (!us.data) return <p className="animate-pulse text-[14px] text-mute">Loading the FDA Orange Book…</p>;
+  const d = us.data;
+  if (!d.products.length) return <p className="text-[14px] text-mute">No FDA-approved product with exactly these active ingredients in the Orange Book.</p>;
+  return (
+    <>
+      <Block title="Products · FDA Orange Book" aside={d.updated ? `Updated ${formatDate(d.updated)}` : null}>
+        <ul className="divide-y divide-line text-[14px]">
+          {d.products.map((p) => (
+            <li key={p.brand + p.application} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2.5">
+              <span>
+                <span className="font-medium">{p.brand}</span>
+                <span className="ml-2 text-[12.5px] text-mute">{p.application}</span>
+                {p.forms.length > 0 && <span className="block text-[12.5px] text-mute">{p.forms.join(", ")}</span>}
+              </span>
+              <span className="text-[13px] text-mute tabular">
+                {p.approval === "pre-1982" ? "Approved before 1982" : p.approval ? `Approved ${formatDate(p.approval)}` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Block>
+
+      <Block title="Patents">
+        {d.patents.length === 0 ? (
+          <p className="text-[14px] text-mute">No patent listed.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-[14px]">
+              <thead>
+                <tr>
+                  <th className={th}>Patent</th>
+                  <th className={th}>Type</th>
+                  <th className={th}>Expires</th>
+                  <th className={th}>With paediatric</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.patents.map((p) => (
+                  <tr key={p.number} className="border-t border-line align-top transition-colors hover:bg-sand/40">
+                    <td className={td}>
+                      <a href={usPatentUrl(p.number)} {...newTab} className="font-medium underline decoration-black/20 underline-offset-4 hover:decoration-orange">
+                        US {p.number}
+                      </a>
+                    </td>
+                    <td className={`${td} text-[13.5px]`}>
+                      {[p.substance && "Molecule", p.product && "Product", p.uses.length > 0 && "Use"].filter(Boolean).join(" · ") || "—"}
+                    </td>
+                    <td className={td}>
+                      <D iso={p.expires} today={today} />
+                    </td>
+                    <td className={td}>{p.ped ? <D iso={p.ped} today={today} /> : <span className="text-mute">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Block>
+
+      {d.exclusivities.length > 0 && (
+        <Block title="Exclusivities">
+          <ul className="divide-y divide-line text-[14px]">
+            {d.exclusivities.map((x) => (
+              <li key={x.code} className="flex flex-wrap items-baseline justify-between gap-x-6 py-2">
+                <span>
+                  {exclusivityLabel(x.code)} <span className="ml-1 text-[12.5px] text-mute">{x.code}</span>
+                </span>
+                <D iso={x.expires} today={today} />
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
+    </>
   );
 }

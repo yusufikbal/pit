@@ -40,7 +40,7 @@ export default async function SourcesPage() {
             items={[
               ["European Patent Register", "PIT Europe: status, timeline, time limits, opposition, appeal"],
               ["Published data", "Claims and claim drawings"],
-              ["INPADOC family and legal events", "PIT Canada, PIT Latin, PIT Global; Canada and Latin America patents and SPC records in PIT Drug"],
+              ["INPADOC family and legal events", "PIT Canada, PIT Latin, PIT Global; in PIT Drug: Canada and Latin America patents, granted SPCs"],
             ]}
             note="Read live on each search."
           />
@@ -49,6 +49,18 @@ export default async function SourcesPage() {
             href={EMA_MEDICINES_URL}
             items={[["Centrally authorised human medicines", "PIT Drug · Europe: first EU authorisation, data exclusivity, market protection, orphan exclusivity"]]}
             note="Refreshed every 12 hours."
+          />
+          <Source
+            name="HMA · Mutual Recognition Index (MRI)"
+            href="https://mri-production.cts-mrp.eu/product-search"
+            items={[["Decentralised and mutual-recognition products", "PIT Drug · Europe: linked for checking"]]}
+            note="Linked, not read yet. In member states without a centralised product, data protection can start with the first DCP / MRP authorisation."
+          />
+          <Source
+            name="U.S. FDA · Orange Book (openFDA)"
+            href="https://open.fda.gov/apis/drug/orangebook/"
+            items={[["Approved products, patents, exclusivities", "PIT Drug · United States: products, molecule / product / use patents, exclusivities"]]}
+            note="Read on demand; kept for 12 hours."
           />
           <Source
             name="Health Canada · Register of Innovative Drugs"
@@ -89,6 +101,11 @@ export default async function SourcesPage() {
           <li>Opposition and appeal time limits.</li>
           <li>Patent term end: filing date + 20 years, without extensions.</li>
           <li>EU regulatory protection: 8 + 2 (+1) years from the first EU authorisation of the reference medicine.</li>
+          <li>SPC: a country counts only when a grant is recorded; filed or refused applications are left out.</li>
+          <li>
+            Generic entry: best case = molecule patent (with SPC / CSP) and regulatory protection; worst case = also every restrictive
+            patent still running (patents the library marks out of scope or not infringed are left out).
+          </li>
         </ul>
         <p className="mt-6 text-[13.5px] text-mute">These are not official statements. Not legal advice; verify at the office concerned.</p>
       </main>

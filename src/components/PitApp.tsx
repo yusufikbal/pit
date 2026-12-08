@@ -474,6 +474,7 @@ export function PitApp() {
       ) : (
         <>
           <header className="pit-fade-down sticky top-0 z-30 border-b border-black/[0.06] bg-white/90 backdrop-blur-md">
+            <div aria-hidden className="pit-header-line pointer-events-none absolute inset-x-0 bottom-[-1px] h-px" />
             <div className="mx-auto flex h-auto max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 sm:px-8 md:h-16 md:flex-nowrap md:py-0">
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- in-page navigation; the address is for new tabs */}
               <a
@@ -613,7 +614,7 @@ export function PitApp() {
                   aria-label="Overview"
                   className="relative isolate scroll-mt-[150px] overflow-hidden bg-ink text-white md:scroll-mt-[72px]"
                 >
-                  <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+                  <div className="pit-drift pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
                   <div className="mx-auto max-w-6xl space-y-10 px-5 pt-14 pb-16 sm:px-8 sm:pt-16 sm:pb-20">
                     <PatentOverview result={state.data} />
                   </div>

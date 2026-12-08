@@ -95,7 +95,7 @@ export function LatinMode({
   return (
     <div>
       <section className="relative isolate overflow-hidden bg-ink text-white">
-        <div className="pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
+        <div className="pit-drift pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
         <div className="mx-auto max-w-6xl px-5 pt-12 pb-12 sm:px-8">
           <div className="pit-rise max-w-2xl">
             <p className="flex items-center gap-3 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">

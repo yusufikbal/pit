@@ -1,0 +1,212 @@
+{
+  "meta": {
+    "disclaimer": "Do not rely on openFDA to make decisions regarding medical care. While we make every effort to ensure that data is accurate, you should assume all results are unvalidated. We may limit or otherwise restrict your access to the API in line with our Terms of Service.",
+    "terms": "https://open.fda.gov/terms/",
+    "license": "https://open.fda.gov/license/",
+    "last_updated": "2026-12-08",
+    "results": {
+      "skip": 0,
+      "limit": 100,
+      "total": 3
+    }
+  },
+  "results": [
+    {
+      "approval_date": "20220330",
+      "exclusivity": [
+        {
+          "exclusivity_code": "NPP",
+          "exclusivity_expiration_date": "20260615"
+        },
+        {
+          "exclusivity_code": "PED",
+          "exclusivity_expiration_date": "20261215"
+        }
+      ],
+      "patents": [
+        {
+          "patent_number": "8129385",
+          "expiration_date": "20271005",
+          "drug_substance_flag": true,
+          "drug_product_flag": true,
+          "patent_submission_date": "20220407"
+        },
+        {
+          "patent_number": "8129385*PED",
+          "expiration_date": "20280405"
+        },
+        {
+          "patent_number": "9242986",
+          "expiration_date": "20291208",
+          "drug_substance_flag": true,
+          "drug_product_flag": true,
+          "patent_submission_date": "20220407"
+        },
+        {
+          "patent_number": "9242986*PED",
+          "expiration_date": "20300608"
+        }
+      ],
+      "product_number": "001",
+      "products": [
+        {
+          "active_ingredients": [
+            {
+              "name": "ABACAVIR SULFATE",
+              "strength": "EQ 60MG BASE"
+            },
+            {
+              "name": "DOLUTEGRAVIR SODIUM",
+              "strength": "EQ 5MG BASE"
+            },
+            {
+              "name": "LAMIVUDINE",
+              "strength": "30MG"
+            }
+          ],
+          "brand_name": "TRIUMEQ PD",
+          "application_name": "VIIV HLTHCARE",
+          "application_type": "N",
+          "application_number": "215413",
+          "reference_listed_drug": true,
+          "reference_standard": true,
+          "marketing_status": "HUMAN PRESCRIPTION DRUG",
+          "application_full_name": "VIIV HEALTHCARE CO",
+          "dosage_form": "TABLET, FOR SUSPENSION",
+          "route": "ORAL"
+        }
+      ]
+    },
+    {
+      "approval_date": "20140822",
+      "exclusivity": [
+        {
+          "exclusivity_code": "M-294",
+          "exclusivity_expiration_date": "20260615"
+        },
+        {
+          "exclusivity_code": "PED",
+          "exclusivity_expiration_date": "20261215"
+        }
+      ],
+      "patents": [
+        {
+          "patent_number": "8129385",
+          "expiration_date": "20271005",
+          "drug_substance_flag": true,
+          "drug_product_flag": true,
+          "patent_submission_date": "20140916"
+        },
+        {
+          "patent_number": "8129385*PED",
+          "expiration_date": "20280405"
+        },
+        {
+          "patent_number": "9242986",
+          "expiration_date": "20291208",
+          "drug_substance_flag": true,
+          "drug_product_flag": true,
+          "patent_submission_date": "20160310"
+        },
+        {
+          "patent_number": "9242986*PED",
+          "expiration_date": "20300608"
+        }
+      ],
+      "product_number": "001",
+      "products": [
+        {
+          "active_ingredients": [
+            {
+              "name": "ABACAVIR SULFATE",
+              "strength": "EQ 600MG BASE"
+            },
+            {
+              "name": "DOLUTEGRAVIR SODIUM",
+              "strength": "EQ 50MG BASE"
+            },
+            {
+              "name": "LAMIVUDINE",
+              "strength": "300MG"
+            }
+          ],
+          "brand_name": "TRIUMEQ",
+          "application_name": "VIIV HLTHCARE",
+          "application_type": "N",
+          "application_number": "205551",
+          "reference_listed_drug": true,
+          "reference_standard": true,
+          "marketing_status": "HUMAN PRESCRIPTION DRUG",
+          "application_full_name": "VIIV HEALTHCARE CO",
+          "dosage_form": "TABLET",
+          "route": "ORAL"
+        }
+      ]
+    },
+    {
+      "approval_date": "20190408",
+      "exclusivity": [
+        {
+          "exclusivity_code": "NPP",
+          "exclusivity_expiration_date": "20270405"
+        }
+      ],
+      "patents": [
+        {
+          "patent_number": "11234985",
+          "expiration_date": "20310124",
+          "drug_product_flag": true,
+          "patent_use_code": "U-257",
+          "patent_submission_date": "20220224"
+        },
+        {
+          "patent_number": "8129385",
+          "expiration_date": "20271005",
+          "drug_substance_flag": true,
+          "drug_product_flag": true,
+          "patent_submission_date": "20190424"
+        },
+        {
+          "patent_number": "8129385*PED",
+          "expiration_date": "20280405"
+        },
+        {
+          "patent_number": "9242986",
+          "expiration_date": "20291208",
+          "drug_substance_flag": true,
+          "drug_product_flag": true,
+          "patent_submission_date": "20190424"
+        },
+        {
+          "patent_number": "9242986*PED",
+          "expiration_date": "20300608"
+        }
+      ],
+      "product_number": "001",
+      "products": [
+        {
+          "active_ingredients": [
+            {
+              "name": "DOLUTEGRAVIR SODIUM",
+              "strength": "EQ 50MG BASE"
+            },
+            {
+              "name": "LAMIVUDINE",
+              "strength": "300MG"
+            }
+          ],
+          "brand_name": "DOVATO",
+          "application_name": "VIIV HLTHCARE",
+          "application_type": "N",
+          "application_number": "211994",
+          "reference_listed_drug": true,
+          "reference_standard": true,
+          "marketing_status": "HUMAN PRESCRIPTION DRUG",
+          "application_full_name": "VIIV HEALTHCARE CO",
+          "dosage_form": "TABLET",
+          "route": "ORAL"
+        }
+      ]
+    }
+  ]
+}

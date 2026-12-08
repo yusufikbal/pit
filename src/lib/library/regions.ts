@@ -1,10 +1,13 @@
 import type { LatinApplication } from "../latin/buildLatin";
+import type { SpcCountry } from "../spc/fromLegal";
 
 /** Canadian and Latin American family members of one EP patent of a drug. */
 export interface DrugRegionPatents {
   ep: string;
   canada: LatinApplication[];
   latin: LatinApplication[];
+  /** Countries with a granted SPC (INPADOC legal events). */
+  spc: SpcCountry[];
   error: string | null;
 }
 

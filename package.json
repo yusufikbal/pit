@@ -15,6 +15,7 @@
     "@fontsource/courier-prime": "^5.3.0",
     "@fontsource/hanken-grotesk": "^5.3.0",
     "@vercel/blob": "^2.9.0",
+    "country-flag-icons": "^1.5.19",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.4",
     "lucide-react": "^1.84.0",
