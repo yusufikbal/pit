@@ -17,3 +17,4 @@ The bibliographic data itself originates from the European Patent Register (EPO)
 | claims-ep2400812-a1.xml | EP2400812 A1 | published-data full text — claims (EN), 15 claims |
 | image-inquiry-ep2400812-a1.xml | EP2400812 | published-data images inquiry — full document pages and sections (A1, B1) |
 | page-g4.tif | — | Synthetic bi-level CCITT G4 TIFF (generated for PIT tests, not EPO data) |
+| family-legal-ep2400812.xml | EP2400812 | family service with legal constituent — INPADOC family members and legal events |

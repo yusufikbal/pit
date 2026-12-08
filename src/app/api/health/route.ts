@@ -8,6 +8,8 @@ import { normalizePatentNumber } from "@/lib/patentNumber";
 import { englishOrFirst, parseClaimsXml } from "@/lib/epo/claimsParser";
 import { lastQuotaObservation } from "@/lib/epo/quota";
 import { fetchClaimsXml, getDocumentPages } from "@/lib/services/claimsService";
+import { isLatin, LATIN_AMERICA } from "@/lib/epo/familyParser";
+import { getFamilyWithLegal } from "@/lib/services/familyService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +20,9 @@ export const dynamic = "force-dynamic";
  *                              (EP2962690 or ?number=EPnnnnnnn) + parse summary.
  *   &claims=B1                → also retrieves the claims of that publication
  *                              (OPS published-data full text) and summarises them.
+ *   &family=latin             → INPADOC family with legal events; lists the Latin
+ *                              American members and their legal events (coverage test
+ *                              for PIT Latin). &family=all also lists every country.
  * Never returns credentials or tokens.
  */
 export async function GET(req: NextRequest) {
@@ -79,6 +84,46 @@ export async function GET(req: NextRequest) {
         claims = e instanceof EpoError ? { ok: false, code: e.code, message: e.message, details: e.details ?? null } : { ok: false, message: (e as Error).message };
       }
     }
+    const familyMode = req.nextUrl.searchParams.get("family");
+    let family: Record<string, unknown> | undefined;
+    if (familyMode === "latin" || familyMode === "all") {
+      const t0 = Date.now();
+      try {
+        const fam = await getFamilyWithLegal(normalizePatentNumber(number));
+        const byCountry: Record<string, { members: number; withLegalEvents: number; legalEvents: number }> = {};
+        for (const m of fam.members) {
+          const c = m.publication.country ?? "?";
+          const e = (byCountry[c] ??= { members: 0, withLegalEvents: 0, legalEvents: 0 });
+          e.members++;
+          e.legalEvents += m.legal.length;
+          if (m.legal.length) e.withLegalEvents++;
+        }
+        const latin = fam.members.filter(isLatin);
+        family = {
+          ok: true,
+          ms: Date.now() - t0,
+          familyMembers: fam.members.length,
+          totalResultCount: fam.totalResultCount,
+          latinCountriesFound: [...new Set(latin.map((m) => m.publication.country as string))].map((c) => `${c} ${LATIN_AMERICA[c]}`),
+          latinMembers: latin.map((m) => ({
+            publication: `${m.publication.country}${m.publication.docNumber}${m.publication.kind ?? ""}`,
+            published: m.publication.date,
+            application: m.application ? `${m.application.country}${m.application.docNumber}` : null,
+            filed: m.application?.date ?? null,
+            legalEvents: m.legal.length,
+            events: m.legal
+              .slice()
+              .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
+              .map((l) => `${l.date ?? "????-??-??"} ${l.code} ${l.influence?.trim() ?? ""} ${l.description ?? ""}`.replace(/\s+/g, " ").trim()),
+            // Raw INPADOC lines of the latest event, to see how each office words its events.
+            latestRaw: m.legal.at(-1)?.text.slice(0, 3) ?? [],
+          })),
+          ...(familyMode === "all" ? { countries: byCountry } : {}),
+        };
+      } catch (e) {
+        family = e instanceof EpoError ? { ok: false, code: e.code, message: e.message, details: e.details ?? null } : { ok: false, message: (e as Error).message };
+      }
+    }
     const q = lastQuotaObservation();
     return NextResponse.json(
       {
@@ -105,6 +150,7 @@ export async function GET(req: NextRequest) {
             publications: raw.publications.map((p) => `${p.country ?? ""}${p.docNumber ?? ""}${p.kind ?? ""} ${p.date ?? ""}${p.gazette ? ` (${p.gazette})` : ""}`),
           },
           ...(claims ? { claims } : {}),
+          ...(family ? { family } : {}),
           quotaHeaders: q
             ? { weekUsedBytes: q.weekUsedBytes, weekQuotaBytes: q.weekQuotaBytes, hourUsedBytes: q.hourUsedBytes, hourQuotaBytes: q.hourQuotaBytes }
             : "not reported in the last response",

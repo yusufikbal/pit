@@ -173,6 +173,10 @@ GET https://ops.epo.org/3.2/rest-services/published-data/publication/docdb/EP.{n
 - **Hukuki uyarılar.** Durum sınıflandırmasına göre bir not gösterilir. Örnekler: hükümsüz kılınan patentte "yalnızca referans için"; değiştirilmiş haliyle sürdürülen ama B2'si henüz verilerde olmayan patentte "B1 istemleri sürdürülen metin değildir".
 - **Kanalın kontrolü:** `/api/health?check=1&number=EP2962690&claims=B1` istemleri çeker. Dil, istem sayısı, bağımsız istemler, metindeki görsel sayısı, görsel işaretlemesinin ham örnekleri, sayfa düzeni ve son yanıttaki kota başlıkları döner.
 
+### Latin Amerika aile testi (PIT Latin hazırlığı)
+
+`/api/health?check=1&number=EP2962690&family=latin` OPS aile servisinden INPADOC genişletilmiş aileyi hukuki işlemlerle birlikte çeker. Latin Amerika üyelerini (AR, BR, CL, CO, MX, PE …) yayın ve başvuru numarası, tarihleri ve INPADOC hukuki işlemleriyle listeler. `&family=all` ek olarak tüm ülkelerin üye ve hukuki işlem sayılarını verir. Amaç, PIT Latin'i kurmadan önce Latin ülkeleri için hukuki işlem kapsamını gerçek veriyle görmektir. Büyük ailelerde yanıt birkaç MB olabilir ve kotadan düşer.
+
 ### OPS kullanım kotası
 
 Her sayfanın altında küçük bir gösterge vardır: haftalık OPS kotasının yüzde kaçının kaldığı, kullanılan miktar ve yenilenme zamanı (`/api/usage`).
