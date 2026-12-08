@@ -1,5 +1,6 @@
 "use client";
 
+import { inPage, pageUrl } from "./links";
 import { useEffect, useState } from "react";
 import { HISTORY_EVENT, loadHistory, migrateLegacyDraft, removeHistory, type HistoryEntry, type HistorySource } from "@/lib/history";
 import { statusColor } from "./LegalStatus";
@@ -68,9 +69,9 @@ export function HistoryList({
           const c = e.statusCode ? statusColor(e.statusCode) : null;
           return (
             <li key={e.key} className="group flex items-center">
-              <button
-                type="button"
-                onClick={() => onOpen(e)}
+              <a
+                href={e.source === "manual" ? "/?manual=1" : pageUrl.europe(e.number)}
+                onClick={inPage(() => onOpen(e))}
                 className="flex min-w-0 flex-1 items-baseline gap-4 py-2.5 text-left hover:bg-[#FAF9F7] focus-visible:outline-2 focus-visible:outline-navy"
               >
                 <span className="w-[118px] shrink-0 text-[14.5px] font-medium text-ink tabular">{e.number}</span>
@@ -84,7 +85,7 @@ export function HistoryList({
                   {s.label}
                 </span>
                 <span className="w-[70px] shrink-0 text-right text-[11.5px] text-stone-400 tabular">{relative(e.savedAt)}</span>
-              </button>
+              </a>
               <button
                 type="button"
                 onClick={() => removeHistory(e.key)}

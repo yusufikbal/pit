@@ -47,11 +47,11 @@ export function ModeSwitch({
           role="radio"
           aria-checked={global}
           onClick={() => onChange("global")}
-          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap text-white transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
+          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
             global ? "pit-global-pill--on" : ""
           }`}
         >
-          <Globe2 className="size-3.5 text-[#F9B27A] transition-transform duration-500 group-hover:rotate-[20deg]" aria-hidden />
+          <Globe2 className={`size-3.5 transition-transform duration-500 group-hover:rotate-[20deg] ${global ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           PIT Global
         </button>
         <button

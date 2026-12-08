@@ -31,6 +31,7 @@ import { PatentSearch } from "./PatentSearch";
 import { ResultDeadlines } from "./ResultDeadlines";
 import { SectionNav, type NavItem } from "./SectionNav";
 import { SessionWatcher } from "./SessionWatcher";
+import { inPage, pageUrl } from "./links";
 
 type State =
   | { phase: "idle" }
@@ -106,13 +107,23 @@ export function PitApp() {
   const controllerRef = useRef<AbortController | null>(null);
   const requestId = useRef(0);
 
-  const setUrl = (params: Record<string, string | null>) => {
+  /** True while the page is being restored from the address (back / forward): no new history entry then. */
+  const restoring = useRef(false);
+
+  /**
+   * Updates the address. A new page (another patent, mode or search) gets its own browser history
+   * entry, so Back / Forward move between pages; small changes on the same page replace the entry.
+   */
+  const setUrl = (params: Record<string, string | null>, how: "push" | "replace" = "push") => {
+    if (restoring.current) return;
     const url = new URL(window.location.href);
     for (const [k, v] of Object.entries(params)) {
       if (v === null) url.searchParams.delete(k);
       else url.searchParams.set(k, v);
     }
-    window.history.replaceState(null, "", url);
+    if (url.href === window.location.href) return;
+    if (how === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
   };
 
   const search = useCallback(async (input: string, opts: { push?: boolean } = {}) => {
@@ -254,7 +265,7 @@ export function PitApp() {
     setFromGlobal(null);
     setFromDrug(null);
     setSearchKey((k) => k + 1);
-    window.history.replaceState(null, "", window.location.pathname);
+    if (!restoring.current && window.location.search) window.history.pushState(null, "", window.location.pathname);
   }, []);
 
   const openEntry = useCallback(
@@ -340,44 +351,66 @@ export function PitApp() {
     }
   };
 
-  // Initial state from the URL (?q=…, ?manual=1).
+  /** Shows the page the address describes (on start, and on browser Back / Forward). */
+  const applyUrl = () => {
+    const params = new URL(window.location.href).searchParams;
+    restoring.current = true;
+    try {
+      const d = params.get("drug");
+      if (d !== null) {
+        const rg = params.get("region") as DrugRegion | null;
+        openDrug(d === "1" ? "" : d, rg && DRUG_REGIONS.includes(rg) ? rg : "ALL", params.get("library") === "1");
+        return;
+      }
+      const g = params.get("global");
+      if (g !== null) {
+        const regs = (params.get("regions") ?? "").split(",").filter((r): r is GlobalRegion => (ALL_GLOBAL as string[]).includes(r));
+        const regions = regs.length ? ALL_GLOBAL.filter((r) => regs.includes(r)) : ALL_GLOBAL;
+        setGlobalRegions(regions);
+        if (g && g !== "1") openGlobal(g, regions);
+        else {
+          goHome();
+          setHomeMode("global");
+        }
+        return;
+      }
+      for (const region of REGION_MODES) {
+        const v = params.get(region);
+        if (v === null) continue;
+        if (v && v !== "1") openRegion(region, v);
+        else {
+          goHome();
+          setHomeMode(region);
+        }
+        return;
+      }
+      if (params.get("manual") === "1" || params.get("mode") === "manual") {
+        openManual("");
+        return;
+      }
+      const q = params.get("q");
+      if (q) {
+        setFromGlobal(null);
+        setFromDrug(null);
+        setSearchKey((k) => k + 1);
+        void search(q, { push: false });
+        return;
+      }
+      goHome();
+    } finally {
+      restoring.current = false;
+    }
+  };
+  const applyUrlRef = useRef(applyUrl);
+  applyUrlRef.current = applyUrl;
+
   useEffect(() => {
     const params = new URL(window.location.href).searchParams;
-    const d = params.get("drug");
-    if (d !== null) {
-      const rg = params.get("region") as DrugRegion | null;
-      const region = rg && DRUG_REGIONS.includes(rg) ? rg : "ALL";
-      setHomeMode("drug");
-      setDrugRegion(region);
-      setState({ phase: "drug", query: d === "1" ? "" : d, nonce: Date.now(), openLibrary: params.get("library") === "1" });
-      return;
-    }
-    const g = params.get("global");
-    if (g !== null) {
-      const regs = (params.get("regions") ?? "").split(",").filter((r): r is GlobalRegion => (ALL_GLOBAL as string[]).includes(r));
-      const regions = regs.length ? ALL_GLOBAL.filter((r) => regs.includes(r)) : ALL_GLOBAL;
-      setHomeMode("global");
-      setGlobalRegions(regions);
-      if (g && g !== "1") setState({ phase: "global", query: g, regions, nonce: Date.now() });
-      return;
-    }
-    for (const region of REGION_MODES) {
-      const v = params.get(region);
-      if (v === null) continue;
-      setHomeMode(region);
-      if (v && v !== "1") setState({ phase: "region", region, query: v, nonce: Date.now() });
-      return;
-    }
-    if (params.get("manual") === "1" || params.get("mode") === "manual") {
-      setState({ phase: "manual", query: "", initialCase: null, caseKey: null, nonce: Date.now() });
-      return;
-    }
-    const q = params.get("q");
-    if (q) {
-      setSearchKey((k) => k + 1);
-      void search(q, { push: false });
-    }
-  }, [search]);
+    if ([...params.keys()].length) applyUrlRef.current();
+    const onPop = () => applyUrlRef.current();
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const searched = state.phase !== "idle";
   const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
@@ -393,6 +426,19 @@ export function PitApp() {
           : state.phase === "idle"
             ? homeMode
             : "live";
+  /** The EP number on screen, for jumping to the same patent in another panel. */
+  const panelNumber: string | null =
+    state.phase === "success"
+      ? state.data.normalizedNumber
+      : state.phase === "region" || state.phase === "global"
+        ? (() => {
+            try {
+              return normalizePatentNumber(state.query).display;
+            } catch {
+              return null;
+            }
+          })()
+        : null;
   const backToDrug = fromDrug !== null && ["success", "loading", "error"].includes(state.phase) ? fromDrug : null;
   const backToGlobal =
     fromGlobal && globalCache.current && (state.phase === "success" || state.phase === "region") ? globalCache.current : null;
@@ -450,14 +496,15 @@ export function PitApp() {
         <>
           <header className="pit-fade-down sticky top-0 z-30 border-b border-black/[0.06] bg-white/90 backdrop-blur-md">
             <div className="mx-auto flex h-auto max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 sm:px-8 md:h-16 md:flex-nowrap md:py-0">
-              <button
-                type="button"
-                onClick={goHome}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- in-page navigation; the address is for new tabs */}
+              <a
+                href="/"
+                onClick={inPage(goHome)}
                 aria-label="PIT home"
                 className="shrink-0 rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
               >
                 <Logo height={26} />
-              </button>
+              </a>
               <div className="order-3 w-full md:order-none md:flex md:flex-1 md:justify-center">
                 {state.phase === "success" ? (
                   <SectionNav items={RESULT_SECTIONS} />
@@ -500,9 +547,13 @@ export function PitApp() {
                     Opened from <span className="font-semibold text-[#F9C98F]">PIT Drug Search</span>
                     {backToDrug ? ` · ${backToDrug}` : ""}
                   </span>
-                  <button type="button" onClick={() => openDrug(backToDrug)} className="font-medium text-white underline-offset-4 hover:underline">
+                  <a
+                    href={pageUrl.drug(backToDrug, drugRegion)}
+                    onClick={inPage(() => openDrug(backToDrug))}
+                    className="font-medium text-white underline-offset-4 hover:underline"
+                  >
                     ← Back to Drug Search
-                  </button>
+                  </a>
                 </div>
               </div>
             )}
@@ -512,15 +563,31 @@ export function PitApp() {
                   <span className="text-white/60">
                     Opened from <span className="font-semibold text-[#F9C98F]">PIT Global</span> · {backToGlobal.number}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => openGlobal(backToGlobal.number, backToGlobal.regions)}
+                  <a
+                    href={pageUrl.global(backToGlobal.number, backToGlobal.regions)}
+                    onClick={inPage(() => openGlobal(backToGlobal.number, backToGlobal.regions))}
                     className="font-medium text-white underline-offset-4 hover:underline"
                   >
                     ← Back to the summary
-                  </button>
+                  </a>
                 </div>
               </div>
+            )}
+            {panelNumber && !backToGlobal && (
+              <PanelBar
+                number={panelNumber}
+                current={state.phase === "region" ? state.region : state.phase === "global" ? "global" : "europe"}
+                onGo={(target) => {
+                  if (target === "europe") {
+                    setHomeMode("live");
+                    setFromGlobal(null);
+                    setSearchKey((k) => k + 1);
+                    void search(panelNumber);
+                  } else if (target === "global") openGlobal(panelNumber, globalRegions);
+                  else openRegion(target, panelNumber);
+                }}
+                globalRegions={globalRegions}
+              />
             )}
           </header>
 
@@ -555,7 +622,7 @@ export function PitApp() {
                 initialData={state.initialData}
                 onQuery={(display) => {
                   setFromGlobal(null);
-                  setUrl({ ...CLEAR_URL, [state.region]: display });
+                  setUrl({ ...CLEAR_URL, [state.region]: display }, "replace");
                 }}
               />
             )}
@@ -567,7 +634,7 @@ export function PitApp() {
                 region={drugRegion}
                 onRegion={(r) => {
                   setDrugRegion(r);
-                  setUrl({ region: r === "ALL" ? null : r });
+                  setUrl({ region: r === "ALL" ? null : r }, "replace");
                 }}
                 onOpenEp={(ep) => {
                   const q = state.query;
@@ -663,5 +730,50 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
         })}
       </div>
     </fieldset>
+  );
+}
+
+type PanelTarget = "europe" | "canada" | "latin" | "global";
+
+/** The same patent in the other panels: one click (or a new tab) away. */
+function PanelBar({
+  number,
+  current,
+  onGo,
+  globalRegions,
+}: {
+  number: string;
+  current: PanelTarget;
+  onGo: (t: PanelTarget) => void;
+  globalRegions: GlobalRegion[];
+}) {
+  const items: { t: PanelTarget; label: string; href: string }[] = [
+    { t: "europe", label: "PIT Europe", href: pageUrl.europe(number) },
+    { t: "canada", label: "PIT Canada", href: pageUrl.canada(number) },
+    { t: "latin", label: "PIT Latin", href: pageUrl.latin(number) },
+    { t: "global", label: "PIT Global", href: pageUrl.global(number, globalRegions) },
+  ];
+  return (
+    <nav aria-label={`${number} in other panels`} className="border-t border-black/[0.06] bg-[#FAF9F7]">
+      <div className="mx-auto flex max-w-6xl items-center gap-x-1 gap-y-1 overflow-x-auto px-5 py-1.5 text-[12.5px] sm:px-8">
+        <span className="mr-2 shrink-0 font-medium text-ink tabular">{number.replace(/^EP(\d{7})([AB]\d)?$/, (_m, n, k) => `EP ${n}${k ? ` ${k}` : ""}`)}</span>
+        {items.map((i) =>
+          i.t === current ? (
+            <span key={i.t} aria-current="page" className="shrink-0 rounded-full bg-ink px-2.5 py-0.5 font-medium text-white">
+              {i.label}
+            </span>
+          ) : (
+            <a
+              key={i.t}
+              href={i.href}
+              onClick={inPage(() => onGo(i.t))}
+              className="shrink-0 rounded-full px-2.5 py-0.5 text-mute transition-colors hover:bg-black/[0.05] hover:text-ink"
+            >
+              {i.label}
+            </a>
+          ),
+        )}
+      </div>
+    </nav>
   );
 }

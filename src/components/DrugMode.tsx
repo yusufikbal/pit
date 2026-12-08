@@ -1,12 +1,17 @@
 "use client";
 
 import { Pill } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { formatDate, todayIso } from "@/lib/dates";
 import type { LibraryPatent, LibraryRecord, ProtectionValue, Region } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
 import { patentEnd, patentTrLabel, protectionState, regionSummary } from "@/lib/library/status";
+import { euProtection, type EmaData } from "@/lib/ema/medicines";
+import type { SpcEvent } from "@/lib/spc/fromLegal";
 import { LibraryPanel } from "./LibraryPanel";
+import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
+import { useEma } from "./useEma";
+import { inPage, pageUrl } from "./links";
 import { useLibrary } from "./useLibrary";
 
 export type DrugRegion = "ALL" | Region;
@@ -35,6 +40,7 @@ export function DrugMode({
   onOpenEp: (ep: string) => void;
 }) {
   const lib = useLibrary();
+  const ema = useEma(region !== "TR" && !!query);
   const [showPanel, setShowPanel] = useState(openLibrary || !query);
   const today = todayIso();
   const hits = useMemo(() => (lib.library && query ? searchLibrary(lib.library.records, query) : []), [lib.library, query]);
@@ -100,7 +106,7 @@ export function DrugMode({
                 <h2 className="text-[12px] font-semibold tracking-[0.16em] text-mute uppercase">{GROUP[kind]}</h2>
                 <div className="mt-3 space-y-5">
                   {list.map((h) => (
-                    <RecordCard key={h.record.id} hit={h} region={region} today={today} onOpenEp={onOpenEp} />
+                    <RecordCard key={h.record.id} hit={h} region={region} today={today} onOpenEp={onOpenEp} ema={ema} />
                   ))}
                 </div>
               </section>
@@ -170,7 +176,19 @@ function Protection({ v, today }: { v: ProtectionValue; today: string }) {
   );
 }
 
-function RecordCard({ hit, region, today, onOpenEp }: { hit: SearchHit; region: DrugRegion; today: string; onOpenEp: (ep: string) => void }) {
+function RecordCard({
+  hit,
+  region,
+  today,
+  onOpenEp,
+  ema,
+}: {
+  hit: SearchHit;
+  region: DrugRegion;
+  today: string;
+  onOpenEp: (ep: string) => void;
+  ema: { data: EmaData | null; error: string | null };
+}) {
   const r: LibraryRecord = hit.record;
   const [showText, setShowText] = useState(false);
   const regions: Region[] = region === "ALL" ? ["TR", "EU"] : [region];
@@ -240,6 +258,7 @@ function RecordCard({ hit, region, today, onOpenEp }: { hit: SearchHit; region: 
             <Protection v={r.earliestLaunch} today={today} />
           </p>
         )}
+        {region !== "TR" && <EuRegulatory record={r} ema={ema} today={today} />}
       </div>
 
       {patents.length > 0 && (
@@ -297,28 +316,41 @@ const TR_COLOR: Record<LibraryPatent["tr_validity"], string> = {
 };
 
 function PatentRow({ p, region, onOpenEp }: { p: LibraryPatent; region: DrugRegion; onOpenEp: (ep: string) => void }) {
+  const [spcOpen, setSpcOpen] = useState(false);
+  const cols = region === "EU" ? 3 : 4;
   const end = patentEnd(p, region === "ALL" ? "ALL" : region);
   const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
   const past = !!year && year < new Date().getFullYear();
   // A revocation under appeal is not final: keep the row and its end date in full colour.
   const dim = past || (!!p.flag && p.flag !== "revoked-appeal");
   return (
+    <>
     <tr className={`border-t border-line align-top ${dim ? "text-ink/55" : "text-ink"}`}>
       <td className="py-2.5 pr-4 whitespace-nowrap">
         {p.ep ? (
-          <button
-            type="button"
-            onClick={() => onOpenEp(p.ep!)}
-            title="Open in PIT Europe"
+          <a
+            href={pageUrl.europe(p.ep)}
+            onClick={inPage(() => onOpenEp(p.ep!))}
+            title="Open in PIT Europe (Ctrl/Cmd-click: new tab)"
             className="font-medium text-ink underline decoration-black/20 underline-offset-4 hover:decoration-orange"
           >
             {p.ep}
-          </button>
+          </a>
         ) : (
           <span className="font-medium">{p.wo ?? p.tr}</span>
         )}
         {p.tr && p.ep && <span className="block text-[12px] text-mute">{p.tr}</span>}
         {p.wo && p.ep && <span className="block text-[12px] text-mute">{p.wo}</span>}
+        {p.ep && region !== "TR" && (
+          <button
+            type="button"
+            onClick={() => setSpcOpen((x) => !x)}
+            aria-expanded={spcOpen}
+            className="mt-1 block text-[12px] font-medium text-orange-text underline-offset-4 hover:underline"
+          >
+            {spcOpen ? "Hide SPC" : "SPC (EPO data)"}
+          </button>
+        )}
       </td>
       {region !== "EU" && (
         <td className="py-2.5 pr-4 text-[13px] whitespace-nowrap" style={{ color: TR_COLOR[p.tr_validity] }}>
@@ -345,5 +377,138 @@ function PatentRow({ p, region, onOpenEp }: { p: LibraryPatent; region: DrugRegi
       </td>
       <td className="py-2.5">{p.subject ?? "—"}</td>
     </tr>
+    {spcOpen && p.ep && (
+      <tr>
+        <td colSpan={cols} className="pb-3">
+          <SpcList ep={p.ep} />
+        </td>
+      </tr>
+    )}
+    </>
+  );
+}
+
+const spcCache = new Map<string, SpcEvent[]>();
+
+/** SPC legal events of the patent's family (EPO INPADOC). */
+function SpcList({ ep }: { ep: string }) {
+  const [state, setState] = useState<{ events: SpcEvent[] | null; error: string | null }>(() => ({
+    events: spcCache.get(ep) ?? null,
+    error: null,
+  }));
+  useEffect(() => {
+    if (spcCache.has(ep)) return;
+    const ctrl = new AbortController();
+    fetch(`/api/spc?number=${encodeURIComponent(ep)}`, { signal: ctrl.signal })
+      .then(async (res) => {
+        window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
+        const body = (await res.json()) as { ok: true; data: { events: SpcEvent[] } } | { ok: false; error: { message: string } };
+        if (body.ok) {
+          spcCache.set(ep, body.data.events);
+          setState({ events: body.data.events, error: null });
+        } else setState({ events: null, error: body.error.message });
+      })
+      .catch((e: Error) => {
+        if (e.name !== "AbortError") setState({ events: null, error: "The SPC data could not be retrieved." });
+      });
+    return () => ctrl.abort();
+  }, [ep]);
+
+  return (
+    <div className="rounded-[8px] bg-sand/70 px-4 py-3 text-[13px]">
+      {state.error ? (
+        <p className="text-[#A12F2F]">{state.error}</p>
+      ) : !state.events ? (
+        <p className="animate-pulse text-mute">Retrieving SPC events for the {ep} family from the EPO…</p>
+      ) : state.events.length === 0 ? (
+        <p className="text-mute">No SPC events in the EPO legal-event data for the {ep} family. National SPC registers may still list one.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {state.events.map((e, i) => {
+            const free = e.text.map((t) => /Free Format Text\s+(.*)$/i.exec(t)?.[1]).filter(Boolean);
+            return (
+              <li key={i} className="grid grid-cols-[34px_86px_1fr] gap-x-2">
+                <span className="font-semibold text-ink">{e.country}</span>
+                <span className="text-mute tabular">{formatDate(e.date)}</span>
+                <span className="text-ink">
+                  {e.description ?? e.code}
+                  {free.map((f, k) => (
+                    <span key={k} className="block text-[12px] text-mute">
+                      {f}
+                    </span>
+                  ))}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-2 text-[11.5px] text-mute">Source: EPO INPADOC legal events. Coverage differs by country.</p>
+    </div>
+  );
+}
+
+/** EU regulatory data protection from the EMA list of centrally authorised medicines. */
+function EuRegulatory({ record, ema, today }: { record: LibraryRecord; ema: { data: EmaData | null; error: string | null }; today: string }) {
+  if (ema.error) return <p className="mt-3 text-[12.5px] text-mute">EMA data not available: {ema.error}</p>;
+  if (!ema.data) return <p className="mt-3 animate-pulse text-[12.5px] text-mute">Checking EMA authorisations…</p>;
+  const p = euProtection(record.ingredients, ema.data);
+  if (!p || !p.reference) {
+    return (
+      <p className="mt-3 text-[12.5px] text-mute">
+        EMA: no centrally authorised reference medicine with exactly these active substances
+        {p?.generics ? ` (${p.generics} generic/biosimilar)` : ""}.
+      </p>
+    );
+  }
+  const lib = record.eu.dataProtection;
+  const compare =
+    lib.kind !== "date" || !lib.date
+      ? null
+      : lib.date === p.dataExclusivityEnd
+        ? { ok: true, text: "same as library" }
+        : lib.date === p.marketProtectionEnd
+          ? { ok: false, text: `library shows ${formatDate(lib.date)} = end of market protection (10 years)` }
+          : { ok: false, text: `library: ${formatDate(lib.date)}` };
+  const d = (iso: string | null) => (iso ? <span className={iso >= today ? "font-semibold text-[#B8540B]" : "text-mute"}>{formatDate(iso)}</span> : "—");
+  return (
+    <div className="mt-4 rounded-[8px] border border-line px-4 py-3 text-[13.5px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[11.5px] font-semibold tracking-[0.12em] text-mute uppercase">EU regulatory protection · EMA</p>
+        {p.reference.url && (
+          <a href={p.reference.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] text-mute underline-offset-4 hover:text-ink hover:underline">
+            {p.reference.name} EPAR ↗
+          </a>
+        )}
+      </div>
+      <dl className="mt-2 grid grid-cols-[170px_1fr] gap-x-3 gap-y-1">
+        <dt className="text-mute">First EU authorisation</dt>
+        <dd>
+          {p.reference.name} · {formatDate(p.reference.authorised)}
+        </dd>
+        <dt className="text-mute">Data exclusivity</dt>
+        <dd>
+          {d(p.dataExclusivityEnd)}
+          {compare && <span className={`ml-2 text-[12px] ${compare.ok ? "text-[#256B42]" : "text-[#B8540B]"}`}>{compare.ok ? "✓ " : ""}{compare.text}</span>}
+        </dd>
+        <dt className="text-mute">Market protection</dt>
+        <dd>
+          {d(p.marketProtectionEnd)} <span className="text-[12px] text-mute">· {formatDate(p.marketProtectionMaxEnd)} with +1 year (new indication)</span>
+        </dd>
+        {p.orphan.map((o) => (
+          <Fragment key={o.medicine.name}>
+            <dt className="text-mute">Orphan market exclusivity</dt>
+            <dd>
+              {d(o.end)} <span className="text-[12px] text-mute">· {o.medicine.name}, per orphan indication</span>
+            </dd>
+          </Fragment>
+        ))}
+        <dt className="text-mute">Generics / biosimilars</dt>
+        <dd>{p.generics ? `${p.generics} centrally authorised` : "none centrally authorised"}</dd>
+      </dl>
+      <p className="mt-2 text-[11.5px] text-mute">
+        Calculated from the first centralised EU authorisation (8 + 2 + 1 years). Earlier national authorisations are not in the EMA list.
+      </p>
+    </div>
   );
 }

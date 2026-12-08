@@ -1,0 +1,27 @@
+/**
+ * Addresses of PIT pages, so that links are real links: Ctrl/Cmd-click, middle-click and
+ * "Open in new tab" work, and a plain click stays in the page.
+ */
+const q = encodeURIComponent;
+
+export const pageUrl = {
+  europe: (n: string) => `/?q=${q(n)}`,
+  canada: (n: string) => `/?canada=${q(n)}`,
+  latin: (n: string) => `/?latin=${q(n)}`,
+  global: (n: string, regions?: string[]) => `/?global=${q(n)}${regions?.length ? `&regions=${q(regions.join(","))}` : ""}`,
+  drug: (query: string, region?: string) => `/?drug=${q(query || "1")}${region && region !== "ALL" ? `&region=${region}` : ""}`,
+};
+
+/** True for a plain left click: the page handles it. Otherwise (new tab / window) the browser does. */
+export function isPlainClick(e: React.MouseEvent): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
+/** onClick for an <a href>: in-page navigation on a plain click, browser default otherwise. */
+export function inPage(go: () => void) {
+  return (e: React.MouseEvent) => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    go();
+  };
+}

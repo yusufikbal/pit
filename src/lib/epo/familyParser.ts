@@ -58,6 +58,8 @@ export interface DocRef {
 
 export interface LegalEvent {
   code: string;
+  /** Office that reported the event (L001EP), e.g. "DE" for a national event on an EP patent. */
+  country?: string | null;
   description: string | null;
   /** Gazette date of the event (L007EP). */
   date: ISODate | null;
@@ -124,6 +126,7 @@ export function parseFamilyXml(xml: string): PatentFamily {
     priorities: arr(m["priority-claim"]).map(docdb).filter((d): d is DocRef => !!d),
     legal: arr(m.legal).map((l) => ({
       code: String(l["@_code"] ?? "").trim(),
+      country: text(l.L001EP),
       description: (l["@_desc"] as string | undefined)?.trim() || null,
       date: parseEpoDate(text(l.L007EP)),
       influence: String(l["@_infl"] ?? "").trim() || null,

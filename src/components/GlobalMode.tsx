@@ -7,6 +7,7 @@ import type { LatinApplication, LatinResult, LatinTone } from "@/lib/latin/build
 import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
 import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
 import type { ApiErrorBody, LegalStatusCode, PatentResult } from "@/lib/types";
+import { inPage, pageUrl } from "./links";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 
 export const GLOBAL_REGION_LABEL: Record<GlobalRegion, { mode: string; name: string }> = {
@@ -207,15 +208,21 @@ function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalR
             <div className="mt-5 flex-1">
               {r === "europe" ? <EuropeSummary part={data.europe} /> : <RegionSummary part={data[r]} />}
             </div>
-            <button
-              type="button"
-              onClick={() => onOpen(r)}
-              disabled={!data[r]?.ok}
-              className="mt-6 inline-flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.06] px-4 py-3 text-[14px] font-medium transition-colors enabled:hover:border-[#F9B27A]/50 enabled:hover:bg-[#F07F22]/15 disabled:opacity-40"
-            >
-              Open {GLOBAL_REGION_LABEL[r].mode}
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-            </button>
+            {data[r]?.ok ? (
+              <a
+                href={r === "europe" ? pageUrl.europe(data.number) : r === "canada" ? pageUrl.canada(data.number) : pageUrl.latin(data.number)}
+                onClick={inPage(() => onOpen(r))}
+                className="mt-6 inline-flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.06] px-4 py-3 text-[14px] font-medium transition-colors hover:border-[#F9B27A]/50 hover:bg-[#F07F22]/15"
+              >
+                Open {GLOBAL_REGION_LABEL[r].mode}
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </a>
+            ) : (
+              <span className="mt-6 inline-flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.06] px-4 py-3 text-[14px] font-medium opacity-40">
+                Open {GLOBAL_REGION_LABEL[r].mode}
+                <ArrowRight className="size-4" aria-hidden />
+              </span>
+            )}
           </article>
         ))}
       </div>
