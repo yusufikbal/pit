@@ -74,7 +74,7 @@ export function DocSheet({
         <div className="pit-paper relative rounded-[2px] px-6 py-7 text-[#2b2418] sm:px-10 sm:py-9">
           <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-double border-[#2b2418]/25 pb-5">
             <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold tracking-[0.22em] text-[#7a6a4f] uppercase">Patent İtiraz Takip · Case file</p>
+              <p className="text-[10.5px] font-semibold tracking-[0.22em] text-[#7a6a4f] uppercase">Patent Intelligence &amp; Tracking · Case file</p>
               <h3 className="font-type mt-1.5 text-[24px] leading-tight font-bold tracking-[0.04em] uppercase">{title}</h3>
               {reference && <div className="font-type mt-1.5 text-[14px] text-[#4a3f2c]">{reference}</div>}
               {note && <p className="mt-2 text-[11.5px] text-[#8a7a5e] italic">{note}</p>}

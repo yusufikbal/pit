@@ -541,7 +541,6 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
           );
         })}
       </div>
-      <p className="mt-2.5 text-[12.5px] text-mute">One search · every selected region summarised · each opens its own page</p>
     </fieldset>
   );
 }

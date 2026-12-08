@@ -89,7 +89,7 @@ export function buildExportSvg(
   const logoScale = logoH / LOGO_VIEWBOX.height;
   parts.push(`<g transform="translate(${M} ${y}) scale(${logoScale})">${logoMarkup()}</g>`);
   parts.push(
-    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 22}" font-size="12.5" fill="#78716C">Patent İtiraz Takip</text>`,
+    `<text x="${M + LOGO_VIEWBOX.width * logoScale + 16}" y="${y + 22}" font-size="12.5" fill="#78716C">Patent Intelligence &amp; Tracking</text>`,
   );
   parts.push(
     `<text x="${width - M}" y="${y + 22}" text-anchor="end" font-size="13" fill="#57534E">Procedural timeline · ${escapeXml(

@@ -1,4 +1,4 @@
-# PIT — Patent İtiraz Takip
+# PIT — Patent Intelligence & Tracking
 
 **Patent Intelligence & Tracking.** Avrupa patentlerinin (EP) itiraz (opposition) ve temyiz (appeal) süreçlerini European Patent Register verilerinden çeken, hukuki durumu sınıflandıran ve soldan sağa ilerleyen bir timeline üzerinde gösteren web uygulaması. Timeline, raporlarda kullanılabilecek kalitede PNG olarak indirilebilir.
 

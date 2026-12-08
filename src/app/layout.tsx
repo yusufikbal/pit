@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PIT — Patent İtiraz Takip",
+  title: "PIT — Patent Intelligence & Tracking",
   description:
     "PIT (Patent Intelligence & Tracking): European patent opposition and appeal proceedings from the European Patent Register, on a horizontal timeline.",
   applicationName: "PIT",
