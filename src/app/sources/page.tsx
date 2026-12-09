@@ -82,7 +82,7 @@ export default async function SourcesPage() {
             name="Health Canada · Patent Register"
             href={HC_PATENT_REGISTER_PAGE}
             items={[["Patents listed for drug products (human use)", "PIT Drug · Canada: listed patents; a “medicinal ingredient” patent is taken as the molecule patent"]]}
-            note="Patent.zip (updated nightly by Health Canada), uploaded on the Uploads page."
+            note="Patent.zip (updated nightly by Health Canada): PIT downloads it once a day; it can also be fetched or uploaded on the Uploads page."
           />
           <Source
             name="PIT drug patent library"

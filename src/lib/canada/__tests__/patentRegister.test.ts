@@ -42,3 +42,39 @@ describe("Health Canada Patent Register", () => {
     ]);
   });
 });
+
+describe("Patent Register: other layouts", () => {
+  const utf16 = (s: string) => {
+    const b = new Uint8Array(2 + s.length * 2);
+    b[0] = 0xff;
+    b[1] = 0xfe;
+    for (let i = 0; i < s.length; i++) {
+      b[2 + i * 2] = s.charCodeAt(i) & 0xff;
+      b[3 + i * 2] = s.charCodeAt(i) >> 8;
+    }
+    return b;
+  };
+
+  it("reads UTF-16 tables with quoted, spaced headers", () => {
+    const drugs = '"Drug ID","Medicinal Ingredient","Brand Name","Route","Strength","Human or Vet","Class","Dosage Form","DIN"\r\n"7","RUXOLITINIB (RUXOLITINIB PHOSPHATE)","OPZELURA","TOPICAL","1.5 %","Human","X","CREAM","02530000"\r\n';
+    const pats = '"Form ID","Drug ID","Patent Number","Category","Filing Date","Date Granted","Expiration Date"\r\n"1","7","3022000","Formulation","2017-06-01","2022-01-01","2037-06-01"\r\n';
+    const p = parsePatentRegisterZip(zipSync({ "a/Drugs.txt": utf16(drugs), "a/Patent_Service.txt": utf16(pats) }));
+    expect(p.errors).toEqual([]);
+    expect(p.drugs[0]).toMatchObject({ drugId: "7", brand: "OPZELURA" });
+    expect(p.patents[0]).toMatchObject({ patent: "3022000", expires: "2037-06-01" });
+  });
+
+  it("reads tables without a header row, by file name and width, also inside a nested archive", () => {
+    const drugs = "7|RUXOLITINIB|OPZELURA|TOPICAL|1.5 %|Human|X|CREAM|02530000\n";
+    const pats = "1|7|3022000|Formulation|01-JUN-17|01-JAN-22|01-JUN-37|Co|A|B|C|D|E|F|G\n";
+    const inner = zipSync({ "DRUG.TXT": strToU8(drugs), "PATENT_SERVICE.TXT": strToU8(pats) });
+    const p = parsePatentRegisterZip(zipSync({ "Patent.zip": inner }));
+    expect(p.errors).toEqual([]);
+    expect(p.patents[0]).toMatchObject({ drugId: "7", expires: "2037-06-01" });
+  });
+
+  it("says what it found when nothing matches", () => {
+    const p = parsePatentRegisterZip(zipSync({ "readme.txt": strToU8("Hello") }));
+    expect(p.errors[0]).toContain("readme.txt");
+  });
+});

@@ -9,7 +9,7 @@
  *   Submission_Certif  (not used)
  * The delimiter and date format are not documented, so both are detected.
  */
-import { unzipSync, strFromU8 } from "fflate";
+import { unzipSync } from "fflate";
 import { normalizeIngredient, sameIngredient } from "../library/search";
 
 export const HC_PATENT_REGISTER_ZIP = "https://pr-rdb.hc-sc.gc.ca/patent/Patent.zip";
@@ -98,18 +98,51 @@ export function readTable(text: string): { header: string[]; rows: string[][] } 
 export interface RegisterParse {
   drugs: HcDrug[];
   patents: HcListedPatent[];
-  files: { name: string; table: string; rows: number }[];
+  files: { name: string; table: string; rows: number; firstLine: string }[];
   warnings: string[];
   errors: string[];
 }
 
-/** Reads Patent.zip (or the tables themselves when the archive is unpacked into one zip). Human-use drugs only. */
+/** Text of a table file: UTF-8, UTF-16 (with or without BOM) or Latin-1. */
+export function decodeText(b: Uint8Array): string {
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b.subarray(2));
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b.subarray(2));
+  const sample = b.subarray(0, 2000);
+  let zeros = 0;
+  for (let i = 0; i < sample.length; i++) if (sample[i] === 0) zeros++;
+  if (sample.length && zeros / sample.length > 0.3) return new TextDecoder(sample[0] === 0 ? "utf-16be" : "utf-16le").decode(b);
+  const utf8 = new TextDecoder("utf-8").decode(b);
+  return (utf8.match(/�/g)?.length ?? 0) > 5 ? new TextDecoder("latin1").decode(b) : utf8;
+}
+
+/** Field names of the three tables, in the order of Health Canada's data dictionary. */
+const DRUGS_FIELDS = ["DRUG_ID", "MEDICINAL_INGREDIENT", "BRAND_NAME", "ROUTE_OF_ADMINISTRATION", "STRENGTH_PER_UNIT", "HUMAN_OR_VET", "THERAPEUTIC_CLASS", "DOSAGE_FORM", "DIN"];
+const PATENT_FIELDS = ["FORM_ID", "DRUG_ID", "PATENT_NUMBER", "CATEGORY", "FILING_DATE", "DATE_GRANTED", "EXPIRATION_DATE", "SERVICE_COMPANY_NAME", "FIRST_NAME", "LAST_NAME", "POSITION_TITLE", "ADDRESS", "CITY", "PROVINCES", "POSTAL_CODE"];
+
+const normHead = (h: string) => h.replace(/^﻿/, "").trim().replace(/^"|"$/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+/** All files, also inside archives nested in the archive. */
+function unzipAll(data: Uint8Array, depth = 0): Record<string, Uint8Array> {
+  const out: Record<string, Uint8Array> = {};
+  const files = unzipSync(data, { filter: (f) => f.originalSize < 120 * 1024 * 1024 });
+  for (const [name, bytes] of Object.entries(files)) {
+    if (name.endsWith("/")) continue;
+    if (/\.zip$/i.test(name) && depth < 2) Object.assign(out, unzipAll(bytes, depth + 1));
+    else out[name] = bytes;
+  }
+  return out;
+}
+
+/**
+ * Reads Patent.zip. Tables are recognised by their header (any spelling of the field names) or,
+ * without a header row, by the file name and number of columns. Human-use drugs only.
+ */
 export function parsePatentRegisterZip(data: Uint8Array): RegisterParse {
   const warnings: string[] = [];
   const errors: string[] = [];
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(data, { filter: (f) => f.originalSize < 80 * 1024 * 1024 });
+    files = unzipAll(data);
   } catch (e) {
     return { drugs: [], patents: [], files: [], warnings, errors: [`The archive could not be opened: ${(e as Error).message}`] };
   }
@@ -118,8 +151,24 @@ export function parsePatentRegisterZip(data: Uint8Array): RegisterParse {
   let patents: HcListedPatent[] = [];
   let vet = 0;
   for (const [name, bytes] of Object.entries(files)) {
-    if (name.endsWith("/")) continue;
-    const { header, rows } = readTable(strFromU8(bytes));
+    const text = decodeText(bytes);
+    const firstLine = (text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "").slice(0, 160);
+    const t = readTable(text);
+    let header = t.header.map(normHead);
+    let rows = t.rows;
+    const lower = name.toLowerCase();
+    const looksLikeHeader = header.includes("DRUG_ID") || header.includes("PATENT_NUMBER") || header.includes("SUB_FORM_ID");
+    if (!looksLikeHeader) {
+      // No header row: the first line is data. Recognise the table by name and width.
+      const width = t.header.length;
+      rows = [t.header, ...t.rows];
+      if (/drug/.test(lower) && width >= 8 && width <= 10) header = DRUGS_FIELDS;
+      else if (/patent/.test(lower) && width >= 7 && width <= 16) header = PATENT_FIELDS;
+      else {
+        seen.push({ name, table: "not recognised", rows: rows.length, firstLine });
+        continue;
+      }
+    }
     const col = (h: string) => header.indexOf(h);
     if (col("MEDICINAL_INGREDIENT") >= 0 && col("DRUG_ID") >= 0) {
       const c = { id: col("DRUG_ID"), ing: col("MEDICINAL_INGREDIENT"), brand: col("BRAND_NAME"), hv: col("HUMAN_OR_VET"), din: col("DIN"), form: col("DOSAGE_FORM"), str: col("STRENGTH_PER_UNIT") };
@@ -139,32 +188,33 @@ export function parsePatentRegisterZip(data: Uint8Array): RegisterParse {
           strength: (r[c.str] ?? "").trim() || null,
         });
       }
-      seen.push({ name, table: "Drugs", rows: rows.length });
-    } else if (col("PATENT_NUMBER") >= 0 && col("DRUG_ID") >= 0 && col("EXPIRATION_DATE") >= 0) {
+      seen.push({ name, table: looksLikeHeader ? "Drugs" : "Drugs (no header row)", rows: rows.length, firstLine });
+    } else if (col("PATENT_NUMBER") >= 0 && col("DRUG_ID") >= 0) {
       const c = { id: col("DRUG_ID"), pn: col("PATENT_NUMBER"), cat: col("CATEGORY"), f: col("FILING_DATE"), g: col("DATE_GRANTED"), e: col("EXPIRATION_DATE") };
       let badDates = 0;
       for (const r of rows) {
         const pn = (r[c.pn] ?? "").replace(/\D/g, "");
         if (!pn) continue;
-        const expires = hcDate(r[c.e]);
-        if (!expires && (r[c.e] ?? "").trim()) badDates++;
+        const expires = c.e >= 0 ? hcDate(r[c.e]) : null;
+        if (c.e >= 0 && !expires && (r[c.e] ?? "").trim()) badDates++;
         patents.push({
           drugId: (r[c.id] ?? "").trim(),
           patent: pn,
-          category: (r[c.cat] ?? "").trim() || null,
-          filed: hcDate(r[c.f]),
-          granted: hcDate(r[c.g]),
+          category: c.cat >= 0 ? (r[c.cat] ?? "").trim() || null : null,
+          filed: c.f >= 0 ? hcDate(r[c.f]) : null,
+          granted: c.g >= 0 ? hcDate(r[c.g]) : null,
           expires,
         });
       }
       if (badDates) warnings.push(`${badDates} expiry date(s) could not be read in ${name}.`);
-      seen.push({ name, table: "Patent_Service", rows: rows.length });
+      seen.push({ name, table: looksLikeHeader ? "Patent_Service" : "Patent_Service (no header row)", rows: rows.length, firstLine });
     } else {
-      seen.push({ name, table: header.includes("SUB_FORM_ID") ? "Submission_Certif (not used)" : "not recognised", rows: rows.length });
+      seen.push({ name, table: header.includes("SUB_FORM_ID") ? "Submission_Certif (not used)" : "not recognised", rows: rows.length, firstLine });
     }
   }
-  if (!drugs.length) errors.push("No Drugs table (DRUG_ID, MEDICINAL_INGREDIENT …) was found in the archive.");
-  if (!patents.length) errors.push("No Patent_Service table (DRUG_ID, PATENT_NUMBER, EXPIRATION_DATE …) was found in the archive.");
+  const describe = () => seen.map((f) => `${f.name}: “${f.firstLine}”`).join(" | ") || "the archive is empty";
+  if (!drugs.length) errors.push(`No Drugs table (DRUG_ID, MEDICINAL_INGREDIENT …) was found. Files read: ${describe()}`);
+  else if (!patents.length) errors.push(`No Patent_Service table (DRUG_ID, PATENT_NUMBER …) was found. Files read: ${describe()}`);
   const human = new Set(drugs.map((d) => d.drugId));
   const before = patents.length;
   patents = patents.filter((p) => human.has(p.drugId));

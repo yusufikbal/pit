@@ -8,6 +8,7 @@ import { BusyOverlay } from "./BusyOverlay";
 type Step =
   | { s: "idle" }
   | { s: "reading" }
+  | { s: "fetching" }
   | { s: "preview"; fileName: string; parsed: RegisterParse }
   | { s: "saving"; fileName: string; parsed: RegisterParse }
   | { s: "done"; meta: HcPatentRegister["meta"] }
@@ -50,27 +51,49 @@ export function HcPatentPanel({ meta, storageReady, onPublished }: { meta: HcPat
       setStep({ s: "error", message: (e as Error).message });
     }
   };
+  const fetchNow = async () => {
+    setStep({ s: "fetching" });
+    try {
+      const res = await fetch("/api/hc-patents/refresh", { method: "POST", credentials: "same-origin" });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; data?: HcPatentRegister["meta"]; error?: { message: string } };
+      if (!res.ok || !body.ok || !body.data) throw new Error(body.error?.message ?? `Download failed (HTTP ${res.status}).`);
+      setStep({ s: "done", meta: body.data });
+      onPublished();
+    } catch (e) {
+      setStep({ s: "error", message: (e as Error).message });
+    }
+  };
   const reset = () => {
     setStep({ s: "idle" });
     if (input.current) input.current.value = "";
   };
-  const busy = step.s === "reading" || step.s === "saving";
+  const busy = step.s === "reading" || step.s === "saving" || step.s === "fetching";
 
   return (
     <section aria-label="Health Canada Patent Register" className="relative min-h-[132px] rounded-[10px] border border-line bg-white p-5">
       {step.s === "reading" && <BusyOverlay label="Reading Patent.zip…" detail="The archive is read in this page." />}
       {step.s === "saving" && <BusyOverlay label="Saving the Patent Register…" />}
+      {step.s === "fetching" && <BusyOverlay label="Downloading Patent.zip from Health Canada…" detail="This can take up to a minute." />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[15px] font-medium text-ink">Health Canada · Patent Register</p>
           <p className="mt-0.5 text-[13px] text-mute">
             {meta
               ? `Version ${meta.version} · ${meta.drugs} drug products · ${meta.patents} patent listings · ${meta.fileName} · ${formatDateTime(meta.updatedAt)} · ${meta.updatedBy}`
-              : "Nothing uploaded yet. Download Patent.zip from Health Canada (updated nightly) and upload it here."}
+              : "Not loaded yet. PIT downloads Patent.zip from Health Canada itself (daily); you can also fetch it now or upload it."}
           </p>
         </div>
+        <span className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void fetchNow()}
+          disabled={!storageReady || busy}
+          className="inline-flex h-10 items-center rounded-[8px] bg-orange px-4 text-[14px] font-medium text-white hover:bg-orange-strong disabled:opacity-50"
+        >
+          Fetch now from Health Canada
+        </button>
         <label
-          className={`inline-flex h-10 cursor-pointer items-center rounded-[8px] bg-ink px-4 text-[14px] font-medium text-white hover:bg-black ${
+          className={`inline-flex h-10 cursor-pointer items-center rounded-[8px] border border-line px-4 text-[14px] font-medium text-ink hover:border-ink/40 ${
             !storageReady || busy ? "pointer-events-none opacity-50" : ""
           }`}
         >
@@ -87,8 +110,10 @@ export function HcPatentPanel({ meta, storageReady, onPublished }: { meta: HcPat
             }}
           />
         </label>
+        </span>
       </div>
       <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-mute">
+        <span>Updated automatically once a day when PIT Drug uses it.</span>
         <a href={HC_PATENT_REGISTER_ZIP} className="underline underline-offset-4 hover:text-ink">
           Download Patent.zip ↓
         </a>
