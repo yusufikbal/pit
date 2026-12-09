@@ -39,3 +39,20 @@ describe("looksLikePatentNumber", async () => {
     expect(looksLikePatentNumber(v)).toBe(expected);
   });
 });
+
+describe("PCT application numbers", async () => {
+  const { normalizeAnyNumber, looksLikePatentNumber } = await import("../patentNumber");
+  it.each([
+    ["PCT/EP2014/068913", "WO2014EP068913", "PCT/EP2014/068913"],
+    ["pct/us00/10199", "WO2000US10199", "PCT/US2000/10199"],
+    ["PCT EP 2014 068913", "WO2014EP068913", "PCT/EP2014/068913"],
+    ["WO2014EP068913", "WO2014EP068913", "PCT/EP2014/068913"],
+  ])("%s", (input, epodoc, display) => {
+    const n = normalizeAnyNumber(input);
+    expect(n).toMatchObject({ type: "application", country: "WO", epodoc, display });
+    expect(looksLikePatentNumber(input)).toBe(true);
+  });
+  it("a WO publication number stays a publication", () => {
+    expect(normalizeAnyNumber("WO2015048735A1").type).toBeUndefined();
+  });
+});

@@ -61,7 +61,7 @@ export async function getGlobal(num: PublicationNumber, regions: GlobalRegion[])
   const region = async (r: "us" | "canada" | "latin"): Promise<Part<LatinResult> | undefined> => {
     if (!want(r) || !family) return undefined;
     if (!family.ok) return { ok: false, error: family.error };
-    const data = buildLatinResult(family.fam, num.display, anchorOf(num), now, r);
+    const data = buildLatinResult(family.fam, num.display, anchorOf(num, family.fam), now, r);
     if (r === "us") await addOrangeBook(data);
     return { ok: true, data };
   };

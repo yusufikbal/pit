@@ -78,6 +78,8 @@ export function formatApplicationNumber(raw: string | null | undefined): string 
 /* ------------------------------------------------------------------ */
 
 export interface PublicationNumber {
+  /** "application" for a PCT application number (PCT/EP2014/068913); otherwise a publication number. */
+  type?: "publication" | "application";
   /** Country / authority code, e.g. EP, WO, US, CA, BR. */
   country: string;
   /** Document number as OPS (epodoc) writes it, e.g. 2010068253 for WO, 8129385 for US. */
@@ -97,6 +99,20 @@ export function normalizeAnyNumber(input: string): PublicationNumber {
   if (typeof input !== "string" || !input.trim()) throw new InvalidPatentNumberError("Patent number is required.");
   const raw = input.toUpperCase().normalize("NFKC").trim();
   const compact = raw.replace(/[\s.\-_,]/g, "");
+  // PCT application: "PCT/EP2014/068913", "PCT/US00/10199", or its EPO form "WO2014EP068913".
+  const pct = /^PCT\/?([A-Z]{2})\/?(\d{2}|\d{4})\/?(\d{4,6})$/.exec(compact) ?? /^WO(\d{4})([A-Z]{2})(\d{4,6})$/.exec(compact);
+  if (pct) {
+    const [cc, yy, serial] = compact.startsWith("PCT") ? [pct[1], pct[2], pct[3]] : [pct[2], pct[1], pct[3]];
+    const year = yy.length === 2 ? (Number(yy) > 50 ? `19${yy}` : `20${yy}`) : yy;
+    return {
+      type: "application",
+      country: "WO",
+      number: `${cc}${year}${serial}`,
+      kind: null,
+      display: `PCT/${cc}${year}/${serial}`,
+      epodoc: `WO${year}${cc}${serial}`,
+    };
+  }
   if (/^(EP)?\d/.test(compact) && !/^WO/.test(compact)) {
     const ep = normalizePatentNumber(input);
     return { country: "EP", number: ep.number, kind: ep.kind, display: ep.display, epodoc: ep.epodoc };

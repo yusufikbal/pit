@@ -2,15 +2,19 @@ import "server-only";
 import { buildLatinResult, type LatinResult, type RegionId } from "../latin/buildLatin";
 import type { PublicationNumber } from "../patentNumber";
 import { getOrangeBookListings } from "../us/fetch";
-import { getFamilyWithLegal } from "./familyService";
+import { getFamilyWithLegal, woOfPct } from "./familyService";
+import type { PatentFamily } from "../epo/familyParser";
 
-/** The searched publication inside its family (anchor for direct / related counterparts). */
-export const anchorOf = (num: Pick<PublicationNumber, "country" | "number">) => ({ country: num.country, docNumber: num.number });
+/** The searched publication inside its family (anchor for direct / related counterparts); a PCT application: its WO publication. */
+export function anchorOf(num: Pick<PublicationNumber, "country" | "number" | "type">, fam?: PatentFamily) {
+  if (num.type === "application" && fam) return woOfPct(fam, num) ?? { country: "WO", docNumber: "" };
+  return { country: num.country, docNumber: num.number };
+}
 
 /** PIT Latin / Canada / US: a publication's family members in a region, with their INPADOC legal status. */
 export async function getRegion(num: PublicationNumber, region: RegionId = "latin"): Promise<LatinResult> {
   const fam = await getFamilyWithLegal(num);
-  const result = buildLatinResult(fam, num.display, anchorOf(num), new Date(), region);
+  const result = buildLatinResult(fam, num.display, anchorOf(num, fam), new Date(), region);
   if (region === "us") await addOrangeBook(result);
   return result;
 }
