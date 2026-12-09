@@ -61,6 +61,9 @@ export function SiteFooter() {
           <a href="/?manual=1" className={footLink}>
             PIT Manual
           </a>
+          <a href="/batch" className={footLink}>
+            Batch lookup
+          </a>
           <a href="/uploads" className={footLink}>
             Uploads
           </a>
