@@ -52,7 +52,7 @@ const localPath = (name: string) => path.join(process.env.PIT_LIBRARY_DIR || pat
 let cache: { at: number; lib: Library | null } | null = null;
 const CACHE_MS = 30_000;
 
-async function readRaw(name: string): Promise<string | null> {
+export async function readRaw(name: string): Promise<string | null> {
   const mode = storageMode();
   if (mode === "blob") {
     const res = await get(name, { access: "private", useCache: false, ...blobAuth() });
@@ -69,7 +69,7 @@ async function readRaw(name: string): Promise<string | null> {
   return null;
 }
 
-async function writeRaw(name: string, body: string): Promise<void> {
+export async function writeRaw(name: string, body: string): Promise<void> {
   const mode = storageMode();
   if (mode === "blob") {
     await put(name, body, {

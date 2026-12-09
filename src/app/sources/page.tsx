@@ -53,8 +53,8 @@ export default async function SourcesPage() {
           <Source
             name="HMA · Mutual Recognition Index (MRI)"
             href="https://mri-production.cts-mrp.eu/product-search"
-            items={[["Decentralised and mutual-recognition products", "PIT Drug · Europe: linked for checking"]]}
-            note="Linked, not read yet. In member states without a centralised product, data protection can start with the first DCP / MRP authorisation."
+            items={[["Decentralised and mutual-recognition products", "PIT Drug · Europe: DCP / MRP products; the first non-generic authorisation starts data protection"]]}
+            note="Read from MRI exports uploaded on the Uploads page."
           />
           <Source
             name="U.S. FDA · Orange Book (openFDA)"
@@ -80,9 +80,8 @@ export default async function SourcesPage() {
             note={
               <>
                 Updated by upload in the{" "}
-                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load */}
-                <a href="/?drug=1&library=1" className="text-ink underline underline-offset-4">
-                  Drug library
+                <a href="/uploads" className="text-ink underline underline-offset-4">
+                  Uploads
                 </a>
                 .
               </>

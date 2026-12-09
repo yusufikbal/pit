@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { historyKey, recordHistory, saveManualCase, type HistoryEntry } from "@/lib/history";
 import { resultToManualCase } from "@/lib/manual/fromResult";
 import type { ManualCase } from "@/lib/manual/model";
-import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, normalizeAnyNumber, normalizePatentNumber } from "@/lib/patentNumber";
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { ClaimsPanel } from "./ClaimsPanel";
@@ -43,12 +43,12 @@ type State =
   | { phase: "global"; query: string; regions: GlobalRegion[]; nonce: number; initialData?: GlobalResult | null }
   | { phase: "drug"; query: string; record: string | null; nonce: number; openLibrary?: boolean };
 
-const ALL_GLOBAL: GlobalRegion[] = ["europe", "canada", "latin"];
-const GLOBAL_KEY = "pit.global.regions.v1";
+const ALL_GLOBAL: GlobalRegion[] = ["europe", "us", "canada", "latin"];
+const GLOBAL_KEY = "pit.global.regions.v2";
 /** URL parameters owned by the modes; cleared when switching. */
-const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, global: null, regions: null, drug: null, rec: null, region: null, library: null };
+const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, us: null, global: null, regions: null, drug: null, rec: null, region: null, library: null };
 
-const REGION_MODES: RegionId[] = ["latin", "canada"];
+const REGION_MODES: RegionId[] = ["latin", "canada", "us"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
 
 const RESULT_SECTIONS: NavItem[] = [
@@ -70,6 +70,8 @@ export function PitApp() {
   const drugLib = useLibrary(homeMode === "drug");
   const [drugTyped, setDrugTyped] = useState("");
   const drugSuggestions = drugLib.library ? suggest(drugLib.library.records, drugTyped, 10) : [];
+  /** A WO / national number the current EP page was found from. */
+  const [resolvedFrom, setResolvedFrom] = useState<string | null>(null);
   /** Regions ticked for PIT Global (remembered in this browser). */
   const [globalRegions, setGlobalRegions] = useState<GlobalRegion[]>(ALL_GLOBAL);
   /** Last PIT Global summary, to go back to it without a new request. */
@@ -125,6 +127,29 @@ export function PitApp() {
   const search = useCallback(async (input: string, opts: { push?: boolean } = {}) => {
     let display = input;
     try {
+      const any = normalizeAnyNumber(input);
+      if (any.country !== "EP") {
+        // WO or national number: PIT Europe shows the EP patent of the same family.
+        controllerRef.current?.abort();
+        const controller = new AbortController();
+        controllerRef.current = controller;
+        setState({ phase: "loading", query: input, display: any.display });
+        try {
+          const res = await fetch(`/api/resolve?number=${encodeURIComponent(any.display)}`, { signal: controller.signal });
+          window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
+          const body = (await res.json()) as { ok: true; data: { ep: string } } | { ok: false; error: ApiErrorBody };
+          if (!body.ok) {
+            setState({ phase: "error", query: input, error: body.error });
+            return;
+          }
+          setResolvedFrom(any.display);
+          input = body.data.ep;
+        } catch (e) {
+          if ((e as Error).name !== "AbortError")
+            setState({ phase: "error", query: input, error: { code: "EPO_API_UNAVAILABLE", message: "The PIT server could not be reached." } });
+          return;
+        }
+      } else setResolvedFrom(null);
       display = normalizePatentNumber(input).display;
     } catch (e) {
       if (e instanceof InvalidPatentNumberError) {
@@ -196,7 +221,7 @@ export function PitApp() {
     setFromGlobal(null);
     let display = query;
     try {
-      display = normalizePatentNumber(query).display;
+      display = normalizeAnyNumber(query).display;
     } catch {
       /* GlobalMode reports invalid numbers */
     }
@@ -425,7 +450,7 @@ export function PitApp() {
       : state.phase === "region" || state.phase === "global"
         ? (() => {
             try {
-              return normalizePatentNumber(state.query).display;
+              return normalizeAnyNumber(state.query).display;
             } catch {
               return null;
             }
@@ -511,6 +536,7 @@ export function PitApp() {
                       ? {
                           live: pageUrl.europe(panelNumber),
                           canada: pageUrl.canada(panelNumber),
+                          us: pageUrl.us(panelNumber),
                           latin: pageUrl.latin(panelNumber),
                           global: pageUrl.global(panelNumber, globalRegions),
                         }
@@ -526,6 +552,13 @@ export function PitApp() {
                         ? { placeholder: "Active ingredient", label: "Active ingredient or combination", suggestions: drugSuggestions, onType: setDrugTyped }
                         : {})}
                     />
+              </div>
+            )}
+            {state.phase === "success" && resolvedFrom && (
+              <div className="border-t border-black/[0.06] bg-[#FFF6EE]">
+                <p className="mx-auto max-w-6xl px-5 py-1.5 text-[13px] text-ink/75 sm:px-8">
+                  <span className="font-medium text-ink">{resolvedFrom}</span> → {state.data.patent.publicationNumber} · European patent of the same family
+                </p>
               </div>
             )}
             {backToGlobal && (
@@ -658,7 +691,7 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
     <fieldset className="pit-fade-down mt-4 flex flex-col items-center">
       <legend className="sr-only">Regions to include in PIT Global</legend>
       <div className="flex flex-wrap justify-center gap-2">
-        {(["europe", "canada", "latin"] as GlobalRegion[]).map((r) => {
+        {ALL_GLOBAL.map((r) => {
           const on = selected.includes(r);
           return (
             <label

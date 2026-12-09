@@ -7,6 +7,7 @@ const q = encodeURIComponent;
 export const pageUrl = {
   europe: (n: string) => `/?q=${q(n)}`,
   canada: (n: string) => `/?canada=${q(n)}`,
+  us: (n: string) => `/?us=${q(n)}`,
   latin: (n: string) => `/?latin=${q(n)}`,
   global: (n: string, regions?: string[]) => `/?global=${q(n)}${regions?.length ? `&regions=${q(regions.join(","))}` : ""}`,
   drug: (query: string, region?: string, record?: string | null) =>

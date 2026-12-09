@@ -26,11 +26,12 @@ import type { ISODate } from "../types";
 export const REGIONS = {
   latin: { name: "Latin America", countries: LATIN_AMERICA },
   canada: { name: "Canada", countries: { CA: "Canada" } as Record<string, string> },
+  us: { name: "United States", countries: { US: "United States" } as Record<string, string> },
 } as const;
 export type RegionId = keyof typeof REGIONS;
 
 /** Kind codes of a grant publication: B (most offices); C for Canadian issued patents. */
-const GRANT_KIND: Record<string, RegExp> = { CA: /^C/ };
+const GRANT_KIND: Record<string, RegExp> = { CA: /^C/, US: /^(B\d?|E\d?|A)$/ };
 const isGrantKind = (country: string, kind: string | null) => !!kind && (GRANT_KIND[country] ?? /^B/).test(kind);
 
 export type LatinStatusCode =
@@ -79,6 +80,8 @@ export interface LatinApplication {
   termEnd: ISODate | null;
   office: { name: string; url: string } | null;
   espacenetUrl: string;
+  /** US only: approved products that list this patent in the FDA Orange Book. */
+  orangeBook?: { brand: string; application: string; expires: string | null }[];
 }
 
 export interface LatinResult {
@@ -98,6 +101,7 @@ export interface LatinResult {
 export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
   AR: { name: "INPI Argentina", url: "https://portaltramites.inpi.gob.ar/" },
   CA: { name: "CIPO", url: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html" },
+  US: { name: "USPTO", url: "https://ppubs.uspto.gov/pubwebapp/" },
   BR: { name: "INPI Brasil", url: "https://busca.inpi.gov.br/pePI/" },
   CL: { name: "INAPI", url: "https://www.inapi.cl/" },
   CO: { name: "SIC", url: "https://sipi.sic.gov.co/" },
@@ -241,12 +245,14 @@ function displayApplication(d: DocRef | null, fallback: string): string {
 export function buildLatinResult(
   fam: PatentFamily,
   epNumber: string,
-  epDocNumber: string,
+  /** The searched publication (an EP number's 7 digits, or { country, docNumber } for WO / national numbers). */
+  anchor: string | { country: string; docNumber: string },
   now = new Date(),
   region: RegionId = "latin",
 ): LatinResult {
   const countries = REGIONS[region].countries;
-  const epMembers = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === epDocNumber);
+  const a = typeof anchor === "string" ? { country: "EP", docNumber: anchor } : anchor;
+  const epMembers = fam.members.filter((m) => m.publication.country === a.country && m.publication.docNumber === a.docNumber);
 
   // Group Latin American members per national application.
   const groups = new Map<string, FamilyMember[]>();

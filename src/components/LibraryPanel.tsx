@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { LibraryMeta } from "@/lib/library/model";
 import { formatDateTime } from "@/lib/dates";
+import { BusyOverlay } from "./BusyOverlay";
 
 interface Summary {
   records: number;
@@ -96,7 +97,9 @@ export function LibraryPanel({
   };
 
   return (
-    <section aria-label="Library" className="rounded-[10px] border border-line bg-white p-5">
+    <section aria-label="Library" className="relative min-h-[132px] rounded-[10px] border border-line bg-white p-5">
+      {step.s === "checking" && <BusyOverlay label="Uploading and checking the Excel…" detail={undefined} />}
+      {step.s === "publishing" && <BusyOverlay label="Publishing the library…" detail="The new version replaces the current one." />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[15px] font-medium text-ink">Drug patent library</p>
@@ -133,7 +136,6 @@ export function LibraryPanel({
           {storageProblem ?? "Library storage is not set up on this server."}
         </p>
       )}
-      {step.s === "checking" && <p className="mt-4 text-[13.5px] text-mute">Checking the file…</p>}
       {step.s === "error" && (
         <div className="mt-4 rounded-[8px] bg-[#FDF4F4] px-3.5 py-2.5 text-[13.5px] text-[#A12F2F]" role="alert">
           {step.message}

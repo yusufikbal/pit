@@ -72,3 +72,46 @@ export function formatApplicationNumber(raw: string | null | undefined): string 
   const clean = raw.toUpperCase().replace(/\s/g, "");
   return clean.startsWith("EP") ? clean : `EP${clean}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Any publication number (for family-based modes)                     */
+/* ------------------------------------------------------------------ */
+
+export interface PublicationNumber {
+  /** Country / authority code, e.g. EP, WO, US, CA, BR. */
+  country: string;
+  /** Document number as OPS (epodoc) writes it, e.g. 2010068253 for WO, 8129385 for US. */
+  number: string;
+  kind: string | null;
+  /** e.g. WO2010068253A1 */
+  display: string;
+  /** OPS epodoc format, e.g. WO2010068253 */
+  epodoc: string;
+}
+
+/**
+ * EP, WO and national publication numbers: "WO2010068253A1", "WO 2010/068253", "WO03/012345",
+ * "US 8,129,385 B2", "CA2926129C", "BR112015018252". EP numbers keep the EP rules.
+ */
+export function normalizeAnyNumber(input: string): PublicationNumber {
+  if (typeof input !== "string" || !input.trim()) throw new InvalidPatentNumberError("Patent number is required.");
+  const raw = input.toUpperCase().normalize("NFKC").trim();
+  const compact = raw.replace(/[\s.\-_,]/g, "");
+  if (/^(EP)?\d/.test(compact) && !/^WO/.test(compact)) {
+    const ep = normalizePatentNumber(input);
+    return { country: "EP", number: ep.number, kind: ep.kind, display: ep.display, epodoc: ep.epodoc };
+  }
+  const wo = /^(?:PCT)?WO(\d{2}|\d{4})\/?(\d{1,6})([A-Z]\d?)?$/.exec(compact);
+  if (wo) {
+    const year = wo[1].length === 2 ? (Number(wo[1]) > 50 ? `19${wo[1]}` : `20${wo[1]}`) : wo[1];
+    const serial = wo[2].padStart(6, "0");
+    const kind = wo[3] ?? null;
+    return { country: "WO", number: `${year}${serial}`, kind, display: `WO${year}${serial}${kind ?? ""}`, epodoc: `WO${year}${serial}` };
+  }
+  const m = /^([A-Z]{2})\/?(\d{4,13})([A-Z]\d?)?$/.exec(compact.replace(/\//g, ""));
+  if (!m || m[1] === "EP") {
+    throw new InvalidPatentNumberError("Enter an EP, WO or national publication number, e.g. EP3689365, WO2010068253 or US8129385.");
+  }
+  const [, country, number, kind = null] = m;
+  return { country, number, kind, display: `${country}${number}${kind ?? ""}`, epodoc: `${country}${number}` };
+}

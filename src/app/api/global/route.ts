@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, normalizeAnyNumber } from "@/lib/patentNumber";
 import { getGlobal, GLOBAL_REGIONS, type GlobalRegion } from "@/lib/services/globalService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/global?number=EP2922553&regions=europe,canada,latin — PIT Global summary of the selected regions. */
+/** GET /api/global?number=EP2922553|WO…&regions=europe,us,canada,latin — Global Patent Search over the selected regions. */
 export async function GET(req: NextRequest) {
   const query = req.nextUrl.searchParams.get("number") ?? "";
   const requested = (req.nextUrl.searchParams.get("regions") ?? GLOBAL_REGIONS.join(","))
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: { code: "INVALID_PATENT_NUMBER", message: "Select at least one region." } }, { status: 400 });
   }
   try {
-    const num = normalizePatentNumber(query);
+    const num = normalizeAnyNumber(query);
     const data = await getGlobal(num, regions);
     return NextResponse.json({ ok: true, data }, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {

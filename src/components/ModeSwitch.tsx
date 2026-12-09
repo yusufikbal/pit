@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { inPage } from "./links";
 
 /** "live" is PIT Europe (European Patent Register). PIT Manual is reached from the page footer. */
-export type AppMode = "live" | "manual" | "latin" | "canada" | "global" | "drug";
+export type AppMode = "live" | "manual" | "latin" | "canada" | "us" | "global" | "drug";
 
 interface Health {
   live: { configured: boolean };
@@ -13,11 +13,12 @@ interface Health {
 
 const REGION_OPTIONS: { value: AppMode; label: string }[] = [
   { value: "live", label: "PIT Europe" },
+  { value: "us", label: "PIT US" },
   { value: "canada", label: "PIT Canada" },
   { value: "latin", label: "PIT Latin" },
 ];
 
-/** Mode switch: PIT Global (premium, first), PIT Drug, then PIT Europe / PIT Canada / PIT Latin. */
+/** Mode switch: PIT Drug, Global Patent Search, then PIT Europe / US / Canada / Latin. */
 export function ModeSwitch({
   mode,
   onChange,
@@ -47,17 +48,6 @@ export function ModeSwitch({
     <div className="flex flex-col items-center gap-2">
       <div role="radiogroup" aria-label="Mode" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
         <Opt
-          on={global}
-          href={hrefs?.global}
-          go={() => onChange("global")}
-          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
-            global ? "pit-global-pill--on" : ""
-          }`}
-        >
-          <Globe2 className={`size-3.5 transition-transform duration-500 group-hover:rotate-[20deg] ${global ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
-          PIT Global
-        </Opt>
-        <Opt
           on={mode === "drug"}
           href={hrefs?.drug}
           go={() => onChange("drug")}
@@ -68,6 +58,17 @@ export function ModeSwitch({
           <Pill className={`size-3.5 ${mode === "drug" ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           PIT Drug
         </Opt>
+        <Opt
+          on={global}
+          href={hrefs?.global}
+          go={() => onChange("global")}
+          className={`pit-global-pill group relative inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:px-4 ${
+            global ? "pit-global-pill--on" : ""
+          }`}
+        >
+          <Globe2 className={`size-3.5 transition-transform duration-500 group-hover:rotate-[20deg] ${global ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
+          Global Patent Search
+        </Opt>
         <div className={`relative z-10 inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-[#F1EFEC]"}`}>
           {REGION_OPTIONS.map((o) => {
             const active = mode === o.value;
@@ -77,7 +78,7 @@ export function ModeSwitch({
                 on={active}
                 href={hrefs?.[o.value]}
                 go={() => onChange(o.value)}
-                className={`rounded-full px-2.5 py-1.5 font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-orange sm:min-w-[96px] sm:px-4 ${
+                className={`rounded-full px-2.5 py-1.5 font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-orange sm:min-w-[84px] sm:px-3.5 ${
                   active
                     ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
                     : dark

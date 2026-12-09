@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { EpoError, ERROR_HTTP_STATUS } from "@/lib/epo/errors";
-import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, normalizeAnyNumber } from "@/lib/patentNumber";
 import { getFamilyWithLegal } from "@/lib/services/familyService";
 import { spcEvents } from "@/lib/spc/fromLegal";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/spc?number=EP1234567 — SPC legal events in the INPADOC family of an EP patent. */
 export async function GET(req: NextRequest) {
   try {
-    const num = normalizePatentNumber(req.nextUrl.searchParams.get("number") ?? "");
+    const num = normalizeAnyNumber(req.nextUrl.searchParams.get("number") ?? "");
     const family = await getFamilyWithLegal(num);
     return NextResponse.json({ ok: true, data: { number: num.display, events: spcEvents(family) } }, { headers: { "Cache-Control": "private, max-age=3600" } });
   } catch (e) {

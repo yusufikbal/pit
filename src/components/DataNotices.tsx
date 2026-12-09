@@ -61,9 +61,8 @@ export function SiteFooter() {
           <a href="/?manual=1" className={footLink}>
             PIT Manual
           </a>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load: PIT reads the mode from the URL on start */}
-          <a href="/?drug=1&library=1" className={footLink}>
-            Drug library
+          <a href="/uploads" className={footLink}>
+            Uploads
           </a>
           <button type="button" onClick={() => void signOut()} className={footLink}>
             Sign out

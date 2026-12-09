@@ -42,36 +42,49 @@ describe("generic entry", () => {
     expect(moleculePatent(record)?.ep).toBe("EP2376080B1");
   });
 
-  it("best case = molecule patent / regulatory; worst case = latest other blocking patent", () => {
+  it("best case = later of molecule patent and data protection; worst case = latest restrictive patent", () => {
     const rows = genericEntry({ record, today: "2026-12-08" });
     const tr = rows.find((r) => r.key === "TR")!;
-    expect(tr.best).toEqual({ date: "2031-01-24", reason: "Molecule patent EP2376080B1" });
-    // EP3694522 is not valid in TR; EP3494972 (revoked, under appeal) is still counted as restrictive.
+    expect(tr.molecule).toMatchObject({ state: "date", date: "2031-01-24" });
+    expect(tr.dataProtection.state).toBe("ended");
+    expect(tr.best).toEqual({ date: "2031-01-24", reason: "Molecule patent" });
+    // EP3694522 is not valid in TR; EP3494972 (revoked, under appeal) still counts.
     expect(tr.worst.date).toBe("2031");
     expect(tr.worst.reason).toContain("EP3494972B1");
 
     const eu = rows.find((r) => r.key === "EU")!;
-    expect(eu.best.date).toBe("2034-07-01");
+    expect(eu.best).toEqual({ date: "2034-07-01", reason: "Molecule patent" });
     // A finally revoked patent (EP9999999) does not count.
     expect(eu.worst).toMatchObject({ date: "2038" });
     expect(eu.worst.reason).toContain("EP3694522B1");
   });
 
-  it("uses EMA market protection when it is later", () => {
-    const rows = genericEntry({
-      record: { ...record, eu: { molecule: date("2025-01-01"), dataProtection: none } },
-      today: "2026-12-08",
-      ema: {
-        reference: { name: "Dovato" } as never,
-        dataExclusivityEnd: "2027-07-01",
-        marketProtectionEnd: "2029-07-01",
-        marketProtectionMaxEnd: "2030-07-01",
-        orphan: [],
-        medicines: [],
-        generics: 0,
-      },
-    });
-    expect(rows.find((r) => r.key === "EU")!.best).toEqual({ date: "2029-07-01", reason: "Market protection · Dovato + 10 years" });
+  it("without a library date, EU data protection = first EU authorisation + 8 years (EMA or MRI, earliest)", () => {
+    const base = { record: { ...record, eu: { molecule: date("2025-01-01"), dataProtection: { ...none, kind: "empty" as const } } }, today: "2026-12-08" };
+    const ema = { reference: { name: "Dovato", authorised: "2019-07-01" } as never, dataExclusivityEnd: null, marketProtectionEnd: null, marketProtectionMaxEnd: null, orphan: [], medicines: [], generics: 0 };
+    const eu1 = genericEntry({ ...base, ema }).find((r) => r.key === "EU")!;
+    expect(eu1.dataProtection).toEqual({ state: "date", date: "2027-07-01", source: "EMA: Dovato + 8 years" });
+    expect(eu1.best).toEqual({ date: "2027-07-01", reason: "Data protection" });
+    const eu2 = genericEntry({ ...base, ema, mriFirst: { date: "2018-03-01", name: "Product X (DCP)" } }).find((r) => r.key === "EU")!;
+    expect(eu2.dataProtection.date).toBe("2026-03-01");
+  });
+
+  it("US: substance patent and NCE exclusivity, never paediatric", () => {
+    const us = {
+      updated: null,
+      products: [{ brand: "X" } as never],
+      patents: [
+        { number: "1", expires: "2027-10-05", ped: "2028-04-05", substance: true, product: false, uses: [] },
+        { number: "2", expires: "2031-01-24", ped: null, substance: false, product: true, uses: [] },
+      ],
+      exclusivities: [
+        { code: "NCE", expires: "2026-12-31" },
+        { code: "PED", expires: "2029-01-01" },
+      ],
+    };
+    const row = genericEntry({ record, today: "2026-12-08", us }).find((r) => r.key === "US")!;
+    expect(row.best).toEqual({ date: "2027-10-05", reason: "Molecule patent" });
+    expect(row.worst).toMatchObject({ date: "2031-01-24" });
   });
 
   it("says 'now' when nothing runs any more", () => {
@@ -79,7 +92,7 @@ describe("generic entry", () => {
       record: { ...record, tr: { molecule: none, dataProtection: none }, patents: [] },
       today: "2026-12-08",
     });
-    expect(rows.find((r) => r.key === "TR")!.best.date).toBeNull();
+    expect(rows.find((r) => r.key === "TR")!.best).toMatchObject({ date: null, reason: "Molecule patent and data protection have ended" });
   });
 });
 

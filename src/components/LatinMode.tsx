@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { LatinApplication, LatinResult, LatinTone, RegionId } from "@/lib/latin/buildLatin";
-import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, normalizeAnyNumber } from "@/lib/patentNumber";
 import type { ApiErrorBody } from "@/lib/types";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
@@ -31,6 +31,11 @@ export const REGION_COPY: Record<RegionId, { mode: string; title: string; adject
     mode: "PIT Latin",
     title: "Latin America",
     adjective: "Latin American",
+  },
+  us: {
+    mode: "PIT US",
+    title: "United States",
+    adjective: "US",
   },
   canada: {
     mode: "PIT Canada",
@@ -60,7 +65,7 @@ export function LatinMode({
     async (input: string) => {
       let display = input;
       try {
-        display = normalizePatentNumber(input).display;
+        display = normalizeAnyNumber(input).display;
       } catch (e) {
         if (e instanceof InvalidPatentNumberError) {
           setState({ phase: "error", query: input, error: { code: "INVALID_PATENT_NUMBER", message: e.message } });
@@ -261,6 +266,13 @@ function ApplicationCard({ a }: { a: LatinApplication }) {
               <span className="block text-[12px] text-mute">filing + 20 years</span>
             </p>
           )}
+          {a.orangeBook?.map((o) => (
+            <p key={o.brand + o.application} className="mt-1 text-ink">
+              Orange Book: <span className="font-medium">{o.brand}</span>
+              {o.expires && <> · until <span className="font-medium tabular">{formatDate(o.expires)}</span></>}
+              <span className="block text-[12px] text-mute">{o.application}</span>
+            </p>
+          ))}
           {csp?.map((c) => (
             <p key={c.csp} className="mt-1 text-ink">
               CSP {c.status?.toLowerCase() ?? ""}
@@ -269,7 +281,17 @@ function ApplicationCard({ a }: { a: LatinApplication }) {
             </p>
           ))}
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 md:justify-end">
-            {a.office && (
+            {a.country === "US" && a.publications.length > 0 && (
+              <a
+                href={`https://patents.google.com/patent/${a.publications.at(-1)!.number}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-orange-text underline-offset-4 hover:underline"
+              >
+                Google Patents ↗
+              </a>
+            )}
+            {a.office && a.country !== "US" && (
               <a href={a.office.url} target="_blank" rel="noopener noreferrer" className="font-medium text-orange-text underline-offset-4 hover:underline">
                 Verify at {a.office.name} ↗
               </a>

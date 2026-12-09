@@ -1,17 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { EpoError, ERROR_HTTP_STATUS } from "@/lib/epo/errors";
-import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, normalizeAnyNumber } from "@/lib/patentNumber";
 import { REGIONS, type RegionId } from "@/lib/latin/buildLatin";
 import { getRegion } from "@/lib/services/latinService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/latin?number=EP2922553[&region=latin|canada] — family members in the region and their legal status (EPO OPS, INPADOC). */
+/** GET /api/latin?number=EP2922553|WO…|US…[&region=latin|canada|us] — family members in the region and their legal status (EPO OPS, INPADOC). */
 export async function GET(req: NextRequest) {
   const query = req.nextUrl.searchParams.get("number") ?? "";
   try {
-    const num = normalizePatentNumber(query);
+    const num = normalizeAnyNumber(query);
     const r = req.nextUrl.searchParams.get("region") ?? "latin";
     const region: RegionId = r in REGIONS ? (r as RegionId) : "latin";
     const data = await getRegion(num, region);

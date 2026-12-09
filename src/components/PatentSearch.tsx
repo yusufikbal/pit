@@ -21,8 +21,8 @@ export function PatentSearch({
   onSearch,
   compact = false,
   disabled = false,
-  placeholder = "Enter an EP patent number",
-  label = "EP patent number",
+  placeholder = "Enter an EP, WO or national patent number",
+  label = "Patent number (EP, WO or national)",
   suggestions,
   onType,
 }: PatentSearchProps) {

@@ -2,7 +2,7 @@
 
 import { Pill } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { formatDate, todayIso } from "@/lib/dates";
+import { addMonths, formatDate, todayIso } from "@/lib/dates";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
 import { patentEnd, patentTrLabel, protectionState, regionSummary } from "@/lib/library/status";
@@ -11,9 +11,10 @@ import type { LatinApplication, LatinTone } from "@/lib/latin/buildLatin";
 import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
-import { genericEntry, type EntryCase, type EntryRow } from "@/lib/library/entry";
+import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } from "@/lib/library/entry";
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
 import { Flag } from "./Flag";
+import { mriFirstAuthorisation, mriProductsFor, isGenericProduct, type MriData, type MriProduct } from "@/lib/mri/model";
 import { LibraryPanel } from "./LibraryPanel";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { useEma } from "./useEma";
@@ -229,10 +230,13 @@ function RecordPage({ record: r, region, patents }: { record: LibraryRecord; reg
   const hc = useShared<HcRegisters>(region === "ALL" || region === "CA" ? "/api/canada-register" : null);
   const us = useShared<UsResult>(region === "ALL" || region === "US" ? `/api/us?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const canada = useMemo(() => (hc.data ? canadaRegulatory(r.ingredients, hc.data) : null), [hc.data, r.ingredients]);
+  const mri = useShared<MriData | null>(region === "ALL" || region === "EU" ? "/api/mri" : null);
+  const mriProducts = useMemo(() => mriProductsFor(r.ingredients, mri.data ?? null), [mri.data, r.ingredients]);
+  const mriFirst = useMemo(() => mriFirstAuthorisation(mriProducts), [mriProducts]);
   const eu = useMemo(() => (ema.data ? euProtection(r.ingredients, ema.data) : null), [ema.data, r.ingredients]);
   const entry = useMemo(
-    () => genericEntry({ record: r, today, ema: eu, family: family.data, canada, us: us.data }),
-    [r, today, eu, family.data, canada, us.data],
+    () => genericEntry({ record: r, today, ema: eu, mriFirst, family: family.data, canada, us: us.data }),
+    [r, today, eu, mriFirst, family.data, canada, us.data],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   const pending = (needsFamily && !family.data && !family.error) || (region === "ALL" && ((!us.data && !us.error) || (!hc.data && !hc.error)));
@@ -255,7 +259,12 @@ function RecordPage({ record: r, region, patents }: { record: LibraryRecord; reg
       {region === "TR" && (
         <>
           <EntryTable rows={rowsFor((k) => k === "TR")} today={today} compact />
-          <LibraryProtection record={r} which="TR" today={today} />
+          {r.earliestLaunch.kind !== "empty" && (
+            <p className="text-[14px]">
+              <span className="text-mute">Earliest launch (library): </span>
+              <Protection v={r.earliestLaunch} today={today} />
+            </p>
+          )}
           <PatentTable patents={list} region="TR" />
         </>
       )}
@@ -263,8 +272,8 @@ function RecordPage({ record: r, region, patents }: { record: LibraryRecord; reg
       {region === "EU" && (
         <>
           <EntryTable rows={rowsFor((k) => k === "EU")} today={today} compact />
-          <LibraryProtection record={r} which="EU" today={today} />
           <EuRegulatory record={r} ema={ema} today={today} />
+          <MriBlock products={mriProducts} first={mriFirst?.product ?? null} uploaded={!!mri.data} today={today} />
           <PatentTable patents={list} region="EU" spc={spcByEp} spcLoading={needsFamily && !family.data && !family.error} />
         </>
       )}
@@ -362,7 +371,26 @@ function EntryDate({ c, today }: { c: EntryCase; today: string }) {
   return <D iso={c.date} today={today} />;
 }
 
-/** Generic entry per country (PIT estimate): best and worst case, each with what decides it. */
+function FactCell({ f, today }: { f: EntryFact; today: string }) {
+  return (
+    <>
+      {f.state === "date" && f.date ? (
+        /^\d{4}$/.test(f.date) ? (
+          <span className={`tabular ${f.date >= today.slice(0, 4) ? "text-ink" : "text-mute"}`}>{f.date}</span>
+        ) : (
+          <span className={`tabular ${f.date >= today ? "text-ink" : "text-mute"}`}>{formatDate(f.date)}</span>
+        )
+      ) : f.state === "ended" ? (
+        <span className="text-mute">Ended</span>
+      ) : (
+        <span className="text-mute">—</span>
+      )}
+      <span className="block text-[12px] leading-snug text-mute">{f.source}</span>
+    </>
+  );
+}
+
+/** Generic entry per country (PIT estimate): molecule patent and data protection, then best and worst case. */
 function EntryTable({ rows, today, compact = false, loading = false }: { rows: EntryRow[]; today: string; compact?: boolean; loading?: boolean }) {
   return (
     <section className="pit-rise overflow-hidden rounded-[12px] border border-line bg-[linear-gradient(135deg,#ffffff_0%,#fff8f1_100%)]">
@@ -371,17 +399,19 @@ function EntryTable({ rows, today, compact = false, loading = false }: { rows: E
         {loading && <span className="animate-pulse text-[12.5px] text-mute">Loading sources…</span>}
       </div>
       <div className="overflow-x-auto px-5 pb-4 sm:px-6">
-        <table className="mt-2 w-full min-w-[560px] text-left text-[14.5px]">
+        <table className="mt-2 w-full min-w-[760px] text-left text-[14px]">
           <thead>
             <tr>
-              {!compact && <th className={`${th} w-[170px]`}></th>}
-              <th className={th}>Best case</th>
+              {!compact && <th className={`${th} w-[150px]`}></th>}
+              <th className={th}>Molecule patent</th>
+              <th className={th}>Data protection</th>
+              <th className={`${th} border-l border-black/[0.06] pl-4`}>Best case</th>
               <th className={th}>Worst case</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((e) => (
-              <tr key={e.key} className="border-t border-black/[0.06]">
+              <tr key={e.key} className="border-t border-black/[0.06] align-top">
                 {!compact && (
                   <td className={`${td} font-medium`}>
                     <span className="inline-flex items-center gap-2">
@@ -391,18 +421,24 @@ function EntryTable({ rows, today, compact = false, loading = false }: { rows: E
                   </td>
                 )}
                 <td className={td}>
+                  <FactCell f={e.molecule} today={today} />
+                </td>
+                <td className={td}>
+                  <FactCell f={e.dataProtection} today={today} />
+                </td>
+                <td className={`${td} border-l border-black/[0.06] pl-4`}>
                   <EntryDate c={e.best} today={today} />
-                  <span className="block text-[12.5px] text-mute">{e.best.reason}</span>
+                  <span className="block text-[12px] leading-snug text-mute">{e.best.reason}</span>
                 </td>
                 <td className={td}>
                   <EntryDate c={e.worst} today={today} />
-                  <span className="block text-[12.5px] text-mute">{e.worst.reason}</span>
+                  <span className="block text-[12px] leading-snug text-mute">{e.worst.reason}</span>
                 </td>
               </tr>
             ))}
             {rows.length === 0 && !loading && (
               <tr>
-                <td colSpan={3} className="py-3 text-[14px] text-mute">
+                <td colSpan={5} className="py-3 text-[14px] text-mute">
                   No data to estimate.
                 </td>
               </tr>
@@ -410,7 +446,8 @@ function EntryTable({ rows, today, compact = false, loading = false }: { rows: E
           </tbody>
         </table>
         <p className="mt-3 text-[12px] text-mute">
-          Best case: molecule patent and regulatory protection. Worst case: also every restrictive patent; patents the library marks out of scope are left out.
+          Best case: the later of the molecule patent and data protection. Worst case: a later restrictive patent, if any (patents the
+          library marks out of scope are left out). Paediatric extensions are not included.
         </p>
       </div>
     </section>
@@ -418,32 +455,6 @@ function EntryTable({ rows, today, compact = false, loading = false }: { rows: E
 }
 
 /* ---------------- Türkiye / Europe (library) ---------------- */
-
-function LibraryProtection({ record: r, which, today }: { record: LibraryRecord; which: "TR" | "EU"; today: string }) {
-  const v = which === "TR" ? r.tr : r.eu;
-  const sum = regionSummary(r, which, today);
-  return (
-    <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-      <Fact label="Molecule patent"><Protection v={v.molecule} today={today} /></Fact>
-      <Fact label="Data protection"><Protection v={v.dataProtection} today={today} /></Fact>
-      <Fact label="Protected until">
-        {sum.until ? <D iso={sum.until} today={today} /> : sum.none ? <span className="font-medium text-[#256B42]">Not protected</span> : <span className="text-mute">—</span>}
-      </Fact>
-      {which === "TR" && r.earliestLaunch.kind !== "empty" && (
-        <Fact label="Earliest launch"><Protection v={r.earliestLaunch} today={today} /></Fact>
-      )}
-    </dl>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-[12.5px] text-mute">{label}</dt>
-      <dd className="mt-1 text-[18px]">{children}</dd>
-    </div>
-  );
-}
 
 const FLAG: Record<NonNullable<LibraryPatent["flag"]>, string> = {
   revoked: "Revoked",
@@ -637,12 +648,7 @@ function EuRegulatory({ record, ema, today }: { record: LibraryRecord; ema: { da
             ))}
         </ul>
       )}
-      <p className="mt-3 text-[12.5px] text-mute">
-        Decentralised and mutual-recognition authorisations:{" "}
-        <a href="https://mri-production.cts-mrp.eu/product-search" {...newTab} className="underline underline-offset-4 hover:text-ink">
-          HMA MRI product index ↗
-        </a>
-      </p>
+
     </Block>
   );
 }
@@ -669,7 +675,7 @@ function CanadaDataProtection({ canada, error, hc, today }: { canada: CanadaRegu
                   <th className={th}>Innovative drug</th>
                   <th className={th}>NOC</th>
                   <th className={th}>No generic filing until</th>
-                  <th className={th}>Data protection ends</th>
+                  <th className={th}>Data protection ends (8 y)</th>
                 </tr>
               </thead>
               <tbody>
@@ -683,8 +689,8 @@ function CanadaDataProtection({ canada, error, hc, today }: { canada: CanadaRegu
                     <td className={`${td} tabular`}>{formatDate(row.noc)}</td>
                     <td className={td}><D iso={row.noFile || null} today={today} /></td>
                     <td className={td}>
-                      <D iso={row.ends} today={today} />
-                      {row.pediatric && <span className="block text-[12.5px] text-mute">incl. paediatric +6 months</span>}
+                      <D iso={addMonths(row.noc, 96)} today={today} />
+                      {row.pediatric && <span className="block text-[12.5px] text-mute">Paediatric extension in the register, not counted</span>}
                     </td>
                   </tr>
                 ))}
@@ -858,7 +864,6 @@ function UsSection({ us, today }: { us: { data: UsResult | null; error: string |
                   <th className={th}>Patent</th>
                   <th className={th}>Type</th>
                   <th className={th}>Expires</th>
-                  <th className={th}>With paediatric</th>
                 </tr>
               </thead>
               <tbody>
@@ -875,7 +880,6 @@ function UsSection({ us, today }: { us: { data: UsResult | null; error: string |
                     <td className={td}>
                       <D iso={p.expires} today={today} />
                     </td>
-                    <td className={td}>{p.ped ? <D iso={p.ped} today={today} /> : <span className="text-mute">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -899,5 +903,67 @@ function UsSection({ us, today }: { us: { data: UsResult | null; error: string |
         </Block>
       )}
     </>
+  );
+}
+
+/* ---------------- Europe: decentralised / mutual recognition (uploaded MRI exports) ---------------- */
+
+function MriBlock({ products, first, uploaded, today }: { products: MriProduct[]; first: MriProduct | null; uploaded: boolean; today: string }) {
+  return (
+    <Block
+      title="Decentralised / mutual recognition · MRI"
+      aside={
+        <a href="/uploads" className="underline-offset-4 hover:text-ink hover:underline">
+          Uploads
+        </a>
+      }
+    >
+      {!uploaded ? (
+        <p className="text-[14px] text-mute">No MRI export uploaded yet.</p>
+      ) : !products.length ? (
+        <p className="text-[14px] text-mute">No product with exactly these active substances in the uploaded MRI data.</p>
+      ) : (
+        <>
+          {first?.date && (
+            <p className="mb-3 text-[14px]">
+              <span className="text-mute">First non-generic DCP / MRP authorisation: </span>
+              {first.name} · {formatDate(first.date)}
+              <span className="text-mute"> → data protection (8 y) </span>
+              <D iso={addMonths(first.date, 96)} today={today} />
+            </p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-[13.5px]">
+              <thead>
+                <tr>
+                  <th className={th}>Product</th>
+                  <th className={th}>Procedure</th>
+                  <th className={th}>RMS</th>
+                  <th className={th}>Date</th>
+                  <th className={th}>Legal basis</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((p, i) => (
+                  <tr key={i} className={`border-t border-line align-top ${p === first ? "bg-[#FFF6EE]" : ""}`}>
+                    <td className={td}>
+                      {p.name}
+                      {p.holder && <span className="block text-[12px] text-mute">{p.holder}</span>}
+                    </td>
+                    <td className={td}>{[p.procedure, p.type].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className={td}>{p.rms ?? "—"}</td>
+                    <td className={`${td} tabular`}>{p.date ? formatDate(p.date) : "—"}</td>
+                    <td className={td}>
+                      {p.legalBasis ?? "—"}
+                      {isGenericProduct(p) && <span className="block text-[12px] text-mute">generic: does not start data protection</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Block>
   );
 }

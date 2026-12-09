@@ -3,12 +3,12 @@ import { TtlCache } from "../epo/cache";
 import { opsGet } from "../epo/client";
 import { EpoError } from "../epo/errors";
 import { FamilyParseError, parseFamilyXml, type PatentFamily } from "../epo/familyParser";
-import type { NormalizedPatentNumber } from "../patentNumber";
+
 
 const cache = new TtlCache<PatentFamily>(6 * 3600 * 1000, 100);
 
-/** INPADOC extended family of an EP publication, with INPADOC legal events for every member. */
-export async function getFamilyWithLegal(num: NormalizedPatentNumber): Promise<PatentFamily> {
+/** INPADOC extended family of a publication (EP, WO or national), with INPADOC legal events for every member. */
+export async function getFamilyWithLegal(num: { epodoc: string }): Promise<PatentFamily> {
   const hit = cache.get(num.epodoc);
   if (hit) return hit;
   const xml = (await opsGet(`/rest-services/family/publication/epodoc/${encodeURIComponent(num.epodoc)}/legal`, "application/xml")).body;
@@ -23,4 +23,12 @@ export async function getFamilyWithLegal(num: NormalizedPatentNumber): Promise<P
   }
   cache.set(num.epodoc, fam);
   return fam;
+}
+
+/** The EP publication of a family (granted B publication first), e.g. for a WO or national number. */
+export function epOfFamily(fam: PatentFamily): string | null {
+  const eps = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber);
+  const granted = eps.find((m) => /^B/.test(m.publication.kind ?? ""));
+  const m = granted ?? eps[0];
+  return m ? `EP${m.publication.docNumber}` : null;
 }

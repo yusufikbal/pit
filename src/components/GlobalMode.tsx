@@ -4,7 +4,7 @@ import { ArrowRight, Globe2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { LatinApplication, LatinResult, LatinTone } from "@/lib/latin/buildLatin";
-import { InvalidPatentNumberError, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, normalizeAnyNumber } from "@/lib/patentNumber";
 import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
 import type { ApiErrorBody, LegalStatusCode, PatentResult } from "@/lib/types";
 import { inPage, pageUrl } from "./links";
@@ -12,6 +12,7 @@ import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 
 export const GLOBAL_REGION_LABEL: Record<GlobalRegion, { mode: string; name: string }> = {
   europe: { mode: "PIT Europe", name: "Europe" },
+  us: { mode: "PIT US", name: "United States" },
   canada: { mode: "PIT Canada", name: "Canada" },
   latin: { mode: "PIT Latin", name: "Latin America" },
 };
@@ -68,7 +69,7 @@ export function GlobalMode({
     const ctrl = new AbortController();
     let display = query;
     try {
-      display = normalizePatentNumber(query).display;
+      display = normalizeAnyNumber(query).display;
     } catch (e) {
       if (e instanceof InvalidPatentNumberError) {
         setState({ phase: "error", error: { code: "INVALID_PATENT_NUMBER", message: e.message } });
@@ -94,7 +95,7 @@ export function GlobalMode({
   const shown = state.phase === "ready" ? state.data.regions : regions;
   let display = query;
   try {
-    display = normalizePatentNumber(query).display;
+    display = normalizeAnyNumber(query).display;
   } catch {
     /* keep as typed */
   }
@@ -117,12 +118,15 @@ export function GlobalMode({
         <div className="pit-rise text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-[#F9B27A]/30 bg-white/[0.04] px-3.5 py-1 text-[12px] font-semibold tracking-[0.18em] text-[#F9C98F] uppercase">
             <Globe2 className="size-3.5" aria-hidden />
-            PIT Global
+            Global Patent Search
           </p>
           <h1 className="pit-sheen mt-6 text-[44px] leading-none font-medium tracking-[-0.025em] tabular sm:text-[64px]">{spaced(display)}</h1>
           <p className="mt-4 text-[15px] text-white/55">
             {shown.map((r) => GLOBAL_REGION_LABEL[r].name).join("  ·  ")}
           </p>
+          {state.phase === "ready" && state.data.ep && state.data.ep !== state.data.number && (
+            <p className="mt-2 text-[13px] text-white/45">Europe: {spaced(state.data.ep)} (same family)</p>
+          )}
         </div>
 
         {state.phase === "error" && (
@@ -154,7 +158,7 @@ export function GlobalMode({
 }
 
 function gridCols(n: number) {
-  return n >= 3 ? "md:grid-cols-3" : n === 2 ? "md:grid-cols-2" : "mx-auto max-w-xl";
+  return n >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : n === 3 ? "md:grid-cols-3" : n === 2 ? "md:grid-cols-2" : "mx-auto max-w-xl";
 }
 
 function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalRegion) => void }) {
@@ -168,7 +172,7 @@ function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalR
       tone: epTone(s.code),
     });
   }
-  for (const r of ["canada", "latin"] as const) {
+  for (const r of ["us", "canada", "latin"] as const) {
     const part = data[r];
     if (!part?.ok) continue;
     for (const a of bestPerCountry(part.data.direct)) chips.push({ key: a.country, code: a.country, label: a.status.label, tone: a.status.tone });
@@ -210,7 +214,7 @@ function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalR
             </div>
             {data[r]?.ok ? (
               <a
-                href={r === "europe" ? pageUrl.europe(data.number) : r === "canada" ? pageUrl.canada(data.number) : pageUrl.latin(data.number)}
+                href={r === "europe" ? pageUrl.europe(data.ep ?? data.number) : pageUrl[r](data.number)}
                 onClick={inPage(() => onOpen(r))}
                 className="mt-6 inline-flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.06] px-4 py-3 text-[14px] font-medium transition-colors hover:border-[#F9B27A]/50 hover:bg-[#F07F22]/15"
               >
