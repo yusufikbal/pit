@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
           canada: [...ca.direct, ...ca.related],
           latin: [...la.direct, ...la.related],
           pct: pctOf(fam),
+          epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
           spc: grantedSpcs(spcEvents(fam)),
           error: null,
         });
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
         const msg =
           e instanceof EpoError && e.code === "PATENT_NOT_FOUND" ? "No family data at the EPO." : e instanceof EpoError ? e.message : "Not retrieved.";
         if (!(e instanceof EpoError)) console.error("[PIT] drug-regions", ep, e);
-        out.push({ ep, us: [], canada: [], latin: [], pct: null, spc: [], error: msg });
+        out.push({ ep, us: [], canada: [], latin: [], pct: null, epFiling: null, spc: [], error: msg });
       }
     }
   }

@@ -11,7 +11,7 @@ import type { LatinApplication, LatinTone } from "@/lib/latin/buildLatin";
 import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
-import { isCombination, moleculeInfo, moleculePatent, restrictive } from "@/lib/library/entry";
+import { exactEnd, filingDates, isCombination, moleculeInfo, moleculePatent, restrictive } from "@/lib/library/entry";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
@@ -297,7 +297,8 @@ function RecordPage({
     () => [...new Set([...r.patents.map((p) => p.ep).filter((x): x is string => !!x), ...(foundEp ? [foundEp] : [])])],
     [r.patents, foundEp],
   );
-  const needsFamily = molReady && (has("EU") || has("US") || has("CA") || has("LA")) && eps.length > 0;
+  // Family data serves every region (exact patent ends for Türkiye and Europe too); it is cached on the server.
+  const needsFamily = molReady && eps.length > 0;
   const family = useShared<DrugRegionPatents[]>(needsFamily ? `/api/drug-regions?eps=${encodeURIComponent(eps.join(","))}` : null);
   useEffect(() => {
     if (family.data) window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
@@ -715,6 +716,7 @@ function PatentSources({
             spcByEp={spcByEp}
             spcLoading={hasEps && areas.includes("EU") && !family.data && !family.error}
             found={found}
+            filings={filingDates(family.data)}
           />
         )}
         {active === "ob" && <ObPatents us={us} today={today} />}
@@ -736,6 +738,7 @@ function LibraryPatents({
   spcByEp,
   spcLoading,
   found,
+  filings,
 }: {
   record: LibraryRecord;
   list: LibraryPatent[];
@@ -743,6 +746,7 @@ function LibraryPatents({
   spcByEp: Map<string, SpcCountry[]>;
   spcLoading: boolean;
   found: { data: MoleculeFind | null; loaded: boolean } | null;
+  filings: Map<string, string>;
 }) {
   const own = moleculePatent(record);
   const f = found?.data?.ep && found.data.confidence !== "low" ? found.data : null;
@@ -776,7 +780,8 @@ function LibraryPatents({
             </thead>
             <tbody>
               {list.map((p, i) => {
-                const end = patentEnd(p, showTr && !areas.includes("EU") ? "TR" : "EU");
+                const exact = exactEnd(patentEnd(p, showTr && !areas.includes("EU") ? "TR" : "EU"), p, filings);
+                const end = exact.end;
                 const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
                 const dim = (!!year && year < new Date().getFullYear()) || (!!p.flag && p.flag !== "revoked-appeal");
                 const spc = p.ep && areas.includes("EU") ? spcByEp.get(p.ep) : undefined;
@@ -811,6 +816,7 @@ function LibraryPatents({
                       ) : (
                         "—"
                       )}
+                      {exact.exact && !p.flag && <span className="block text-[11.5px] text-mute" title="Library gives the year; the date is the EP filing date + 20 years">filing + 20 y</span>}
                       {p.flag === "revoked-appeal" && <span className="block text-[12px] font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>}
                     </td>
                     <td className="py-2.5 pr-4">{p.subject ?? "—"}</td>

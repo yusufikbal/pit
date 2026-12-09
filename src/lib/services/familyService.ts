@@ -3,6 +3,7 @@ import { TtlCache } from "../epo/cache";
 import { opsGet } from "../epo/client";
 import { EpoError } from "../epo/errors";
 import { FamilyParseError, parseFamilyXml, type PatentFamily } from "../epo/familyParser";
+import { persistent } from "../persistentCache";
 
 
 const cache = new TtlCache<PatentFamily>(6 * 3600 * 1000, 100);
@@ -16,6 +17,13 @@ export async function getFamilyWithLegal(num: { epodoc: string; type?: "publicat
   const key = `${kind}:${num.epodoc}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  // Kept for 3 days across server instances and deployments (legal events change slowly); saves EPO quota.
+  const fam = await persistent(["ops-family-v1", kind, num.epodoc], 3 * 24 * 3600, () => fetchFamily(num, kind));
+  cache.set(key, fam);
+  return fam;
+}
+
+async function fetchFamily(num: { epodoc: string; display?: string }, kind: "publication" | "application"): Promise<PatentFamily> {
   const path = (epodoc: string) => `/rest-services/family/${kind}/epodoc/${encodeURIComponent(epodoc)}/legal`;
   let xml: string;
   try {
@@ -36,7 +44,6 @@ export async function getFamilyWithLegal(num: { epodoc: string; type?: "publicat
     }
     throw e;
   }
-  cache.set(key, fam);
   return fam;
 }
 

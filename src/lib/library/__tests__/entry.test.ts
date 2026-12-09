@@ -159,6 +159,7 @@ describe("worst case from the patent families", () => {
     canada: [],
     latin: latin as never[],
     pct: pct ? { wo: "WO1", priorityDate: null, ...pct } : null,
+    epFiling: null,
     spc: [],
     error: null,
   });
@@ -218,5 +219,22 @@ describe("combinations", () => {
     const rows = genericEntry({ record: noCombo, today: "2026-12-08", regions: ["TR"], components: [dtg, lam] });
     expect(rows[0].molecule).toMatchObject({ state: "date", date: "2029-10-05" });
     expect(rows[0].molecule.source).toContain("Latest component · Dolutegravir");
+  });
+});
+
+describe("year-only patent ends", () => {
+  it("are made exact from the EP filing date when the year matches; a later year (SPC) is kept", async () => {
+    const { exactEnd } = await import("../entry");
+    const filings = new Map([["EP3694522", "2018-06-01"]]);
+    const p = patent("EP3694522B1", "2038", "Formülasyon");
+    expect(exactEnd("2038", p, filings)).toEqual({ end: "2038-06-01", exact: true });
+    expect(exactEnd("2040", p, filings)).toEqual({ end: "2040", exact: false });
+    expect(exactEnd("2038", p, new Map())).toEqual({ end: "2038", exact: false });
+  });
+
+  it("the worst case then compares exact dates", () => {
+    const fam = { ep: "EP3694522B1", us: [], canada: [], latin: [], pct: null, epFiling: "2018-06-01", spc: [], error: null };
+    const rows = genericEntry({ record, today: "2026-12-08", regions: ["EU"], family: [fam] });
+    expect(rows[0].worst).toMatchObject({ date: "2038-06-01" });
   });
 });

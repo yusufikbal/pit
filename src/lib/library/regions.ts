@@ -17,6 +17,8 @@ export interface DrugRegionPatents {
   canada: LatinApplication[];
   latin: LatinApplication[];
   pct: PctInfo | null;
+  /** Filing date of the EP patent itself (its term ends 20 years later). */
+  epFiling: string | null;
   /** Countries with a granted SPC (INPADOC legal events). */
   spc: SpcCountry[];
   error: string | null;

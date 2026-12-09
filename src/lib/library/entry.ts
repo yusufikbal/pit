@@ -181,12 +181,35 @@ export function latestComponent(r: LibraryRecord, components: LibraryRecord[]): 
   return best;
 }
 
-function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryPatent | null): Cand[] {
+/** EP number without kind code: "EP2376080B1" → "EP2376080". */
+const epKey = (ep: string) => ep.replace(/[A-Z]\d?$/, "");
+
+/** EP filing dates from the patent families, by EP number without kind code. */
+export function filingDates(family: DrugRegionPatents[] | null | undefined): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const f of family ?? []) if (f.epFiling) m.set(epKey(f.ep), f.epFiling);
+  return m;
+}
+
+/**
+ * A patent end written as a year only ("2034") made exact from the EP filing date + 20 years,
+ * when that falls in the same year; a later year (an SPC, for example) is kept as written.
+ */
+export function exactEnd(end: string | null, p: LibraryPatent, filings: Map<string, string>): { end: string | null; exact: boolean } {
+  if (!end || !/^\d{4}$/.test(end) || !p.ep) return { end, exact: false };
+  const filed = filings.get(epKey(p.ep));
+  if (!filed) return { end, exact: false };
+  const term = addMonths(filed, 240);
+  return term.slice(0, 4) === end ? { end: term, exact: true } : { end, exact: false };
+}
+
+function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryPatent | null, filings: Map<string, string> = new Map()): Cand[] {
   return r.patents
     .filter((p) => p !== molecule && restrictive(p) && (region === "EU" || p.tr_validity !== "invalid") && p.tr_validity !== "expired")
     .map((p) => {
-      const end = patentEnd(p, region);
-      const date = end && /^\d{4}(-\d{2}-\d{2})?$/.test(end) ? end : end ? /\d{4}/.exec(end)?.[0] : null;
+      const raw = patentEnd(p, region);
+      const end = exactEnd(raw && /^\d{4}(-\d{2}-\d{2})?$/.test(raw) ? raw : raw ? (/\d{4}/.exec(raw)?.[0] ?? null) : null, p, filings).end;
+      const date = end;
       const tag =
         p.flag === "revoked-appeal"
           ? " (revoked, under appeal)"
@@ -303,7 +326,8 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   const restrictiveEps = new Set(r.patents.filter((p) => p.ep && p !== mol && restrictive(p)).map((p) => p.ep!));
 
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
-  if (want("TR")) row("TR", "TR", "Türkiye", libMolecule("TR"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
+  const filings = filingDates(family);
+  if (want("TR")) row("TR", "TR", "Türkiye", libMolecule("TR"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol, filings));
 
   // Europe — library; without a library date, 8 years from the first EU authorisation (EMA or MRI)
   if (want("EU")) {
@@ -316,7 +340,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
       if (first) dp = fact(addMonths(first.date, 96), `${first.name} + 8 years`);
     }
-    row("EU", "EU", "Europe", libMolecule("EU"), dp, libraryOthers(r, "EU", mol));
+    row("EU", "EU", "Europe", libMolecule("EU"), dp, libraryOthers(r, "EU", mol, filings));
   }
 
   // United States — FDA Orange Book; later rights also from the patent families (paediatric left out)

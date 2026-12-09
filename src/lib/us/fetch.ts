@@ -2,6 +2,7 @@ import "server-only";
 import { TtlCache } from "../epo/cache";
 import { normalizeIngredient } from "../library/search";
 import { buildUsResult, ORANGE_BOOK_API, orangeBookQuery, type ObRecord, type UsResult } from "./orangeBook";
+import { persistent } from "../persistentCache";
 
 const cache = new TtlCache<UsResult>(12 * 3600 * 1000, 300);
 
@@ -11,6 +12,12 @@ export async function getUsOrangeBook(ingredients: string[]): Promise<UsResult> 
   const key = [...names].sort().join("+");
   const hit = cache.get(key);
   if (hit) return hit;
+  const data = await persistent(["orange-book-v1", key], 12 * 3600, () => fetchOrangeBook(names));
+  cache.set(key, data);
+  return data;
+}
+
+async function fetchOrangeBook(names: string[]): Promise<UsResult> {
   const q = encodeURIComponent(orangeBookQuery(names));
   let records: ObRecord[] = [];
   let updated: string | null = null;
@@ -31,9 +38,7 @@ export async function getUsOrangeBook(ingredients: string[]): Promise<UsResult> 
       clearTimeout(timer);
     }
   }
-  const data = buildUsResult(names, records, updated);
-  cache.set(key, data);
-  return data;
+  return buildUsResult(names, records, updated);
 }
 
 const listingCache = new TtlCache<{ brand: string; application: string; expires: string | null }[]>(12 * 3600 * 1000, 500);
