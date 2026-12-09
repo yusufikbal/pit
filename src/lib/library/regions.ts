@@ -1,11 +1,22 @@
 import type { LatinApplication } from "../latin/buildLatin";
 import type { SpcCountry } from "../spc/fromLegal";
 
-/** Canadian and Latin American family members of one EP patent of a drug. */
+/** PCT route of a family: national phases can still be entered until `deadline` (30 months from priority). */
+export interface PctInfo {
+  wo: string | null;
+  filingDate: string | null;
+  priorityDate: string | null;
+  /** Earliest priority (or PCT filing) + 30 months. */
+  deadline: string | null;
+}
+
+/** US, Canadian and Latin American family members of one EP patent of a drug. */
 export interface DrugRegionPatents {
   ep: string;
+  us: LatinApplication[];
   canada: LatinApplication[];
   latin: LatinApplication[];
+  pct: PctInfo | null;
   /** Countries with a granted SPC (INPADOC legal events). */
   spc: SpcCountry[];
   error: string | null;

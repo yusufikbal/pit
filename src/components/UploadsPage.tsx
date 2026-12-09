@@ -1,6 +1,8 @@
 "use client";
 
 import type { MriData } from "@/lib/mri/model";
+import type { HcPatentRegister } from "@/lib/canada/patentRegister";
+import { HcPatentPanel } from "./HcPatentPanel";
 import { SiteFooter } from "./DataNotices";
 import { LibraryPanel } from "./LibraryPanel";
 import { Logo } from "./Logo";
@@ -18,8 +20,15 @@ export function UploadsPage() {
       .then((r) => r.json())
       .then((b: { ok: boolean; data?: MriData | null }) => setMri({ data: b.ok ? (b.data ?? null) : null, loaded: true }))
       .catch(() => setMri({ data: null, loaded: true }));
+  const [hc, setHc] = useState<HcPatentRegister["meta"] | null>(null);
+  const loadHc = () =>
+    fetch("/api/hc-patents", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b: { ok: boolean; data?: { meta: HcPatentRegister["meta"] } | null }) => setHc(b.ok ? (b.data?.meta ?? null) : null))
+      .catch(() => setHc(null));
   useEffect(() => {
     void loadMri();
+    void loadHc();
   }, []);
 
   return (
@@ -45,6 +54,7 @@ export function UploadsPage() {
             onPublished={() => void lib.reload()}
           />
           <MriPanel meta={mri.data?.meta ?? null} storageReady={!!lib.storage} onPublished={() => void loadMri()} />
+          <HcPatentPanel meta={hc} storageReady={!!lib.storage} onPublished={() => void loadHc()} />
         </div>
       </main>
       <SiteFooter />

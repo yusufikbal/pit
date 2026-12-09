@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/DataNotices";
 import { Logo } from "@/components/Logo";
 import { getHealthCanadaRegisters } from "@/lib/canada/fetch";
 import { HC_CSP_URL, HC_RICD_URL } from "@/lib/canada/register";
+import { HC_PATENT_REGISTER_PAGE } from "@/lib/canada/patentRegister";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { EMA_MEDICINES_URL } from "@/lib/ema/medicines";
 import { NATIONAL_OFFICE } from "@/lib/latin/buildLatin";
@@ -57,10 +58,13 @@ export default async function SourcesPage() {
             note="Read from MRI exports uploaded on the Uploads page."
           />
           <Source
-            name="U.S. FDA · Orange Book (openFDA)"
+            name="U.S. FDA · Orange Book (openFDA API)"
             href="https://open.fda.gov/apis/drug/orangebook/"
-            items={[["Approved products, patents, exclusivities", "PIT Drug · United States: products, molecule / product / use patents, exclusivities"]]}
-            note="Read on demand; kept for 12 hours."
+            items={[
+              ["Approved products, patents, exclusivities", "PIT Drug · United States: products, molecule / product / use patents, NCE and other exclusivities"],
+              ["Patent listings", "PIT US: approved products that list a US family member"],
+            ]}
+            note="Read live through the openFDA API; kept for 12 hours. Paediatric (*PED) listings and PED exclusivity are not used in calculations."
           />
           <Source
             name="Health Canada · Register of Innovative Drugs"
@@ -73,6 +77,12 @@ export default async function SourcesPage() {
             href={HC_CSP_URL}
             items={[["Human use", "PIT Drug · Canada and PIT Canada: CSP"]]}
             note={hcState(hc.csp.asOf)}
+          />
+          <Source
+            name="Health Canada · Patent Register"
+            href={HC_PATENT_REGISTER_PAGE}
+            items={[["Patents listed for drug products (human use)", "PIT Drug · Canada: listed patents; a “medicinal ingredient” patent is taken as the molecule patent"]]}
+            note="Patent.zip (updated nightly by Health Canada), uploaded on the Uploads page."
           />
           <Source
             name="PIT drug patent library"
@@ -101,6 +111,10 @@ export default async function SourcesPage() {
           <li>Patent term end: filing date + 20 years, without extensions.</li>
           <li>EU regulatory protection: 8 + 2 (+1) years from the first EU authorisation of the reference medicine.</li>
           <li>SPC: a country counts only when a grant is recorded; filed or refused applications are left out.</li>
+          <li>
+            Worst case: restrictive patents granted or pending in the country, patents that may still be validated (Türkiye) and families whose
+            PCT national phase is still open (earliest priority + 30 months).
+          </li>
           <li>
             Generic entry: best case = molecule patent (with SPC / CSP) and regulatory protection; worst case = also every restrictive
             patent still running (patents the library marks out of scope or not infringed are left out).

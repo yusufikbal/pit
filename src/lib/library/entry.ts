@@ -11,7 +11,9 @@
  * Paediatric extensions are not added anywhere (US *PED listings and PED exclusivity, Canadian
  * paediatric extension): they are left for a separate review. A year-only patent end counts as 31 December.
  */
-import { addMonths } from "../dates";
+import { addMonths, formatDate } from "../dates";
+import type { ListedPatent } from "../canada/patentRegister";
+import type { LatinApplication } from "../latin/buildLatin";
 import type { CanadaRegulatory } from "../canada/register";
 import type { EuProtection } from "../ema/medicines";
 import type { UsResult } from "../us/orangeBook";
@@ -141,25 +143,74 @@ function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryP
 export interface EntryInputs {
   record: LibraryRecord;
   today: string;
+  /** Regions to estimate (default: all with data). */
+  regions?: ("TR" | "EU" | "US" | "CA" | "LA")[];
   ema?: EuProtection | null;
   /** Earliest decentralised / mutual-recognition authorisation (uploaded MRI data), not generic. */
   mriFirst?: { date: string; name: string } | null;
   family?: DrugRegionPatents[] | null;
   canada?: CanadaRegulatory | null;
+  /** Health Canada Patent Register: patents listed for products with these ingredients. */
+  hcPatents?: ListedPatent[] | null;
   us?: UsResult | null;
 }
 
-export function genericEntry({ record: r, today, ema, mriFirst, family, canada, us }: EntryInputs): EntryRow[] {
+const PENDING = new Set(["published", "undetermined", "grant-intended", "refusal-appealed"]);
+/** A national application that blocks or may still block: granted, or pending (may still be granted). */
+const alive = (a: LatinApplication) => a.status.code === "granted" || PENDING.has(a.status.code);
+const appLabel = (a: LatinApplication) => `${a.applicationNumber}${a.status.code === "granted" ? "" : " (pending application)"}`;
+/** Latin American countries outside the PCT: no national phase from a PCT application. */
+const NON_PCT = new Set(["AR", "BO", "PY", "UY", "VE"]);
+const MOLECULE_CATEGORY = /medicinal\s+ingredient|ingr[ée]dient|substance|compound/i;
+
+/**
+ * Later restrictive rights from the patent families: members of restrictive patents' families in
+ * `country` (granted, or pending: may still be granted), and families that may still enter
+ * `country` through a PCT national phase.
+ */
+function familyOthers(
+  family: DrugRegionPatents[],
+  restrictiveEps: Set<string>,
+  country: string,
+  pick: (f: DrugRegionPatents) => LatinApplication[],
+  today: string,
+  molEp: string | null = null,
+): Cand[] {
+  const out: Cand[] = [];
+  for (const f of family) {
+    // The molecule patent's family: its related members (other priorities, e.g. new forms or uses) may restrict too.
+    if (f.ep === molEp) {
+      for (const a of pick(f))
+        if (a.country === country && a.relation === "related" && alive(a) && a.termEnd)
+          out.push({ date: a.termEnd, reason: `${appLabel(a)} · related member of the molecule patent's family` });
+      continue;
+    }
+    if (!restrictiveEps.has(f.ep)) continue;
+    const apps = pick(f).filter((a) => a.country === country);
+    for (const a of apps) if (alive(a) && a.termEnd) out.push({ date: a.termEnd, reason: `${appLabel(a)} · from ${f.ep}` });
+    if (!apps.length && f.pct?.deadline && f.pct.filingDate && f.pct.deadline >= today && !NON_PCT.has(country)) {
+      out.push({
+        date: addMonths(f.pct.filingDate, 240),
+        reason: `${f.ep} family may still enter ${country} (PCT national phase until ${formatDate(f.pct.deadline)})`,
+      });
+    }
+  }
+  return out;
+}
+
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us }: EntryInputs): EntryRow[] {
+  const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const mol = moleculePatent(r);
+  const restrictiveEps = new Set(r.patents.filter((p) => p.ep && p !== mol && restrictive(p)).map((p) => p.ep!));
   const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[]) =>
     rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today) });
 
-  // Türkiye — library
-  row("TR", "TR", "Türkiye", libraryFact(r.tr.molecule, "Library"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
+  // Türkiye — library (patents that may still be validated in TR count for the worst case)
+  if (want("TR")) row("TR", "TR", "Türkiye", libraryFact(r.tr.molecule, "Library"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
 
   // Europe — library; without a library date, 8 years from the first EU authorisation (EMA or MRI)
-  {
+  if (want("EU")) {
     let dp = libraryFact(r.eu.dataProtection, "Library");
     if (dp.state === "unknown") {
       const firsts = [
@@ -172,60 +223,83 @@ export function genericEntry({ record: r, today, ema, mriFirst, family, canada, 
     row("EU", "EU", "Europe", libraryFact(r.eu.molecule, "Library"), dp, libraryOthers(r, "EU", mol));
   }
 
-  // United States — FDA Orange Book (paediatric listings and PED exclusivity left out)
-  if (us && us.products.length) {
+  // United States — FDA Orange Book; later rights also from the patent families (paediatric left out)
+  if (want("US") && us) {
     const substance = latest(us.patents.filter((p) => p.substance && p.expires).map((p) => ({ date: p.expires!, n: p.number })));
-    const molecule = substance ? fact(substance.date, `Orange Book: US ${substance.n}`) : none("Orange Book: no substance patent listed");
+    const molecule = !us.products.length
+      ? unknown("No product in the Orange Book")
+      : substance
+        ? fact(substance.date, `Orange Book: US ${substance.n}`)
+        : none("Orange Book: no substance patent listed");
     const nce = latest(us.exclusivities.filter((x) => x.code.split("-")[0] === "NCE").map((x) => ({ date: x.expires })));
-    const dp = nce ? fact(nce.date, "Orange Book: NCE exclusivity") : none("Orange Book: no NCE exclusivity listed");
-    const others = us.patents
+    const dp = !us.products.length ? unknown("No product in the Orange Book") : nce ? fact(nce.date, "Orange Book: NCE exclusivity") : none("Orange Book: no NCE exclusivity listed");
+    const listed = new Set(us.patents.map((p) => p.number));
+    const others: Cand[] = us.patents
       .filter((p) => !p.substance && p.expires)
-      .map((p) => ({ date: p.expires!, reason: `US ${p.number} · ${p.product ? "product" : "use"} patent` }));
+      .map((p) => ({ date: p.expires!, reason: `US ${p.number} · Orange Book ${p.product ? "product" : "use"} patent` }));
+    if (family?.length) {
+      for (const c of familyOthers(family, restrictiveEps, "US", (f) => f.us, today, mol?.ep ?? null))
+        if (![...listed].some((n) => c.reason.includes(n))) others.push(c);
+    }
     row("US", "US", "United States", molecule, dp, others);
   }
 
-  // Canada — EPO family + Health Canada (CSP counted with its patent; paediatric extension not counted)
-  if (family?.length) {
-    const molEp = mol?.ep ?? null;
-    let molFact: Fact = molEp ? none("No granted Canadian counterpart of the molecule patent") : unknown("Molecule patent not identified");
+  // Canada — Health Canada Patent Register first, EPO family otherwise; data protection from the Register of Innovative Drugs
+  if (want("CA") && (family?.length || hcPatents?.length || canada)) {
     const others: Cand[] = [];
+    let molFact: Fact = unknown("Molecule patent not identified");
+    const csp = (digits: string) => canada?.csp.find((c) => c.row.patent === digits && c.row.status === "Issued" && c.row.ends)?.row;
+    const withCsp = (digits: string, end: string) => {
+      const c = csp(digits);
+      return c?.ends && c.ends > end ? { date: c.ends, tag: ` + CSP ${c.csp}` } : { date: end, tag: "" };
+    };
     const seen = new Set<string>();
-    for (const f of family)
+    // 1. Health Canada Patent Register (official listing for the products)
+    for (const p of hcPatents ?? []) {
+      if (!p.expires) continue;
+      seen.add(p.patent);
+      const e = withCsp(p.patent, p.expires);
+      if (p.category && MOLECULE_CATEGORY.test(p.category)) {
+        if (molFact.state !== "date" || sortKey(e.date) > sortKey(molFact.date!)) molFact = fact(e.date, `Patent Register: CA ${p.patent}${e.tag}`);
+      } else others.push({ date: e.date, reason: `CA ${p.patent}${e.tag} · Patent Register${p.category ? ` (${p.category.toLowerCase()})` : ""}` });
+    }
+    // 2. EPO family: the molecule patent's counterpart when the register gives none; restrictive families' members
+    for (const f of family ?? []) {
       for (const a of f.canada) {
-        if (a.status.code !== "granted" || !a.termEnd || seen.has(a.applicationNumber)) continue;
-        seen.add(a.applicationNumber);
         const digits = a.applicationNumber.replace(/\D/g, "");
-        const csp = canada?.csp.find((c) => c.row.patent === digits && c.row.status === "Issued" && c.row.ends)?.row;
-        const end = csp?.ends && csp.ends > a.termEnd ? csp.ends : a.termEnd;
-        const label = `CA ${digits}${csp ? ` + CSP ${csp.csp}` : ""}`;
-        if (f.ep === molEp && a.relation === "direct") {
-          if (molFact.state !== "date" || sortKey(end) > sortKey(molFact.date!)) molFact = fact(end, label);
-        } else others.push({ date: end, reason: label });
+        if (seen.has(digits) || !alive(a) || !a.termEnd) continue;
+        if (f.ep === mol?.ep && a.relation === "direct" && molFact.state !== "date") {
+          const e = withCsp(digits, a.termEnd);
+          molFact = fact(e.date, `EPO family: ${appLabel(a)}${e.tag}`);
+          seen.add(digits);
+        }
       }
-    const rowsDp = canada?.dataProtection ?? [];
-    const base = latest(rowsDp.map((m) => ({ date: addMonths(m.row.noc, 96), drug: m.row.drug })));
+    }
+    if (molFact.state === "unknown" && mol?.ep && family?.length) molFact = none("No Canadian counterpart of the molecule patent");
+    if (family?.length) {
+      for (const c of familyOthers(family, restrictiveEps, "CA", (f) => f.canada, today, mol?.ep ?? null)) {
+        const n = /CA\s*(\d+)/.exec(c.reason)?.[1];
+        if (!n || !seen.has(n)) others.push(c);
+      }
+    }
+    const base = latest((canada?.dataProtection ?? []).map((m) => ({ date: addMonths(m.row.noc, 96), drug: m.row.drug })));
     const dp = !canada ? unknown("Health Canada register not loaded") : base ? fact(base.date, `Health Canada: ${base.drug} + 8 years`) : none("Not in the Register of Innovative Drugs");
     row("CA", "CA", "Canada", molFact, dp, others);
   }
 
-  // Latin America — EPO family, per country; no public data protection register
-  if (family?.length) {
-    const byCountry = new Map<string, { name: string; molecule: Fact; others: Cand[] }>();
-    for (const f of family)
-      for (const a of f.latin) {
-        if (a.status.code !== "granted" || !a.termEnd) continue;
-        const c = byCountry.get(a.country) ?? {
-          name: a.countryName,
-          molecule: mol?.ep ? none("No granted counterpart of the molecule patent") : unknown("Molecule patent not identified"),
-          others: [],
-        };
-        if (f.ep === mol?.ep && a.relation === "direct") {
-          if (c.molecule.state !== "date" || sortKey(a.termEnd) > sortKey(c.molecule.date!)) c.molecule = fact(a.termEnd, a.applicationNumber);
-        } else c.others.push({ date: a.termEnd, reason: a.applicationNumber });
-        byCountry.set(a.country, c);
-      }
-    for (const [cc, c] of [...byCountry.entries()].sort((a, b) => a[0].localeCompare(b[0])))
-      row(`LA-${cc}`, cc, c.name, c.molecule, none("No public register"), c.others);
+  // Latin America — EPO family, per country with any live member; no public data protection register
+  if (want("LA") && family?.length) {
+    const countries = new Map<string, string>();
+    for (const f of family) for (const a of f.latin) if (alive(a)) countries.set(a.country, a.countryName);
+    for (const [cc, name] of [...countries.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      let molecule: Fact = mol?.ep ? none("No counterpart of the molecule patent") : unknown("Molecule patent not identified");
+      const molApps = family.find((f) => f.ep === mol?.ep)?.latin.filter((a) => a.country === cc && a.relation === "direct" && alive(a) && a.termEnd) ?? [];
+      const m = latest(molApps.map((a) => ({ date: a.termEnd!, a })));
+      if (m) molecule = fact(m.date, `EPO family: ${appLabel(m.a)}`);
+      const others = familyOthers(family, restrictiveEps, cc, (f) => f.latin, today, mol?.ep ?? null);
+      // No public data protection register: unknown, so an ended molecule patent alone never reads as "open now".
+      row(`LA-${cc}`, cc, name, molecule, unknown("No public register"), others);
+    }
   }
 
   return rows;

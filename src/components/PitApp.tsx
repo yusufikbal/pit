@@ -46,7 +46,7 @@ type State =
 const ALL_GLOBAL: GlobalRegion[] = ["europe", "us", "canada", "latin"];
 const GLOBAL_KEY = "pit.global.regions.v2";
 /** URL parameters owned by the modes; cleared when switching. */
-const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, us: null, global: null, regions: null, drug: null, rec: null, region: null, library: null };
+const CLEAR_URL = { q: null, demo: null, manual: null, latin: null, canada: null, us: null, global: null, regions: null, drug: null, rec: null, region: null, in: null, library: null };
 
 const REGION_MODES: RegionId[] = ["latin", "canada", "us"];
 const isRegion = (m: AppMode): m is RegionId => (REGION_MODES as string[]).includes(m);
@@ -621,10 +621,6 @@ export function PitApp() {
                 openLibrary={state.openLibrary}
                 record={state.record}
                 region={drugRegion}
-                onRegion={(r) => {
-                  setDrugRegion(r);
-                  setUrl({ region: r === "ALL" ? null : r }, "replace");
-                }}
                 onOpenRecord={(title) => openDrug(state.query, undefined, false, title || null)}
               />
             )}

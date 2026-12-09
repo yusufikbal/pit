@@ -131,3 +131,65 @@ describe("ended vs unknown", () => {
     expect(genericEntry({ record, today: "2026-12-08", family: null }).some((r) => r.key === "CA")).toBe(false);
   });
 });
+
+describe("worst case from the patent families", () => {
+  const app = (country: string, num: string, code: string, termEnd: string, relation: "direct" | "related" = "direct") =>
+    ({
+      country,
+      countryName: country === "BR" ? "Brazil" : country === "MX" ? "Mexico" : country,
+      applicationNumber: `${country} ${num}`,
+      filingDate: null,
+      publications: [],
+      relation,
+      status: { code, label: code, tone: "neutral", date: null, basis: "", verified: true },
+      flags: [],
+      lastEvent: null,
+      events: [],
+      termEnd,
+      office: null,
+      espacenetUrl: "",
+    }) as never;
+  const rec = {
+    ...record,
+    patents: [patent("EP2376080B1", "2029", "API"), patent("EP3982971A1", "2041", "Cream formulation", { tr_validity: "possibly" })],
+  };
+  const fam = (ep: string, latin: unknown[], pct: { filingDate: string; deadline: string } | null = null) => ({
+    ep,
+    us: [],
+    canada: [],
+    latin: latin as never[],
+    pct: pct ? { wo: "WO1", priorityDate: null, ...pct } : null,
+    spc: [],
+    error: null,
+  });
+
+  it("counts a pending application in the country (may still be granted)", () => {
+    const rows = genericEntry({
+      record: rec,
+      today: "2026-12-08",
+      regions: ["LA"],
+      family: [fam("EP2376080B1", [app("BR", "1120150", "granted", "2031-01-01")]), fam("EP3982971A1", [app("BR", "1120210", "published", "2041-05-01")])],
+    });
+    const br = rows.find((r) => r.key === "LA-BR")!;
+    expect(br.best).toMatchObject({ date: "2031-01-01", reason: "Molecule patent" });
+    expect(br.worst).toMatchObject({ date: "2041-05-01" });
+    expect(br.worst.reason).toContain("pending application");
+  });
+
+  it("a family without a member yet may still enter through the PCT national phase", () => {
+    const rows = genericEntry({
+      record: rec,
+      today: "2026-12-08",
+      regions: ["LA"],
+      family: [
+        fam("EP2376080B1", [app("BR", "1120150", "granted", "2031-01-01"), app("MX", "2015", "granted", "2031-01-01")]),
+        fam("EP3982971A1", [app("MX", "2021", "refused", "2041-05-01")], { filingDate: "2021-05-01", deadline: "2027-02-01" }),
+      ],
+    });
+    const br = rows.find((r) => r.key === "LA-BR")!;
+    expect(br.worst.date).toBe("2041-05-01");
+    expect(br.worst.reason).toContain("may still enter BR");
+    // In Mexico the family member was refused: it does not count, and the family is already there.
+    expect(rows.find((r) => r.key === "LA-MX")!.worst.reason).toBe("No later restrictive patent");
+  });
+});
