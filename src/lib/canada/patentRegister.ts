@@ -60,7 +60,7 @@ export function hcDate(v: string | undefined): string | null {
 
 /** Splits a delimited text table (delimiter detected from the header; quotes allowed). */
 export function readTable(text: string): { header: string[]; rows: string[][] } {
-  const s = text.replace(/^﻿/, "");
+  const s = text.replace(/^\uFEFF/, "");
   const firstLine = s.split(/\r?\n/, 1)[0] ?? "";
   const sep = ["|", "\t", ";", ","].map((c) => ({ c, n: firstLine.split(c).length })).sort((a, b) => b.n - a.n)[0].c;
   const rows: string[][] = [];
@@ -119,7 +119,16 @@ export function decodeText(b: Uint8Array): string {
 const DRUGS_FIELDS = ["DRUG_ID", "MEDICINAL_INGREDIENT", "BRAND_NAME", "ROUTE_OF_ADMINISTRATION", "STRENGTH_PER_UNIT", "HUMAN_OR_VET", "THERAPEUTIC_CLASS", "DOSAGE_FORM", "DIN"];
 const PATENT_FIELDS = ["FORM_ID", "DRUG_ID", "PATENT_NUMBER", "CATEGORY", "FILING_DATE", "DATE_GRANTED", "EXPIRATION_DATE", "SERVICE_COMPANY_NAME", "FIRST_NAME", "LAST_NAME", "POSITION_TITLE", "ADDRESS", "CITY", "PROVINCES", "POSTAL_CODE"];
 
-const normHead = (h: string) => h.replace(/^﻿/, "").trim().replace(/^"|"$/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+/** "#DRUG_ID" → DRUG_ID, "MEDICINAL_INGREDIENT_E" → MEDICINAL_INGREDIENT (Health Canada writes an _E / _F language suffix). */
+const normHead = (h: string) =>
+  h
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .replace(/^"|"$/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .replace(/_(E|F)$/, "");
 
 /** All files, also inside archives nested in the archive. */
 function unzipAll(data: Uint8Array, depth = 0): Record<string, Uint8Array> {
@@ -150,9 +159,16 @@ export function parsePatentRegisterZip(data: Uint8Array): RegisterParse {
   let drugs: HcDrug[] = [];
   let patents: HcListedPatent[] = [];
   let vet = 0;
+  // Health Canada ships each table twice, in English (_e) and French (_f): read the English one.
+  const names = Object.keys(files);
+  const hasEnglish = (n: string) => names.includes(n.replace(/_f(\.\w+)$/i, "_e$1"));
   for (const [name, bytes] of Object.entries(files)) {
+    if (/_f\.\w+$/i.test(name) && hasEnglish(name)) {
+      seen.push({ name, table: "French copy (not used)", rows: 0, firstLine: "" });
+      continue;
+    }
     const text = decodeText(bytes);
-    const firstLine = (text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "").slice(0, 160);
+    const firstLine = (text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "").slice(0, 160);
     const t = readTable(text);
     let header = t.header.map(normHead);
     let rows = t.rows;
@@ -212,7 +228,11 @@ export function parsePatentRegisterZip(data: Uint8Array): RegisterParse {
       seen.push({ name, table: header.includes("SUB_FORM_ID") ? "Submission_Certif (not used)" : "not recognised", rows: rows.length, firstLine });
     }
   }
-  const describe = () => seen.map((f) => `${f.name}: “${f.firstLine}”`).join(" | ") || "the archive is empty";
+  const describe = () =>
+    seen
+      .filter((f) => f.firstLine)
+      .map((f) => `${f.name}: “${f.firstLine}”`)
+      .join(" | ") || "the archive is empty";
   if (!drugs.length) errors.push(`No Drugs table (DRUG_ID, MEDICINAL_INGREDIENT …) was found. Files read: ${describe()}`);
   else if (!patents.length) errors.push(`No Patent_Service table (DRUG_ID, PATENT_NUMBER …) was found. Files read: ${describe()}`);
   const human = new Set(drugs.map((d) => d.drugId));

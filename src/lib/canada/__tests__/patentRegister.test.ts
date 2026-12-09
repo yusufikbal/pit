@@ -78,3 +78,34 @@ describe("Patent Register: other layouts", () => {
     expect(p.errors[0]).toContain("readme.txt");
   });
 });
+
+describe("Patent Register: Health Canada's real layout", () => {
+  // Headers as in Patent.zip: leading "#", _E / _F language suffixes, English and French files.
+  const drugsE =
+    "#DRUG_ID,MEDICINAL_INGREDIENT_E,BRAND_NAME_E,ROUTE_OF_ADMINISTRATION_E,STRENGTH_PER_UNIT_E,HUMAN_OR_VET_E,THERAPEUTIC_CLASS,DOSAGE_FORM_E,DIN\n" +
+    '7,"RUXOLITINIB (RUXOLITINIB PHOSPHATE)",OPZELURA,TOPICAL,1.5 %,Human,X,CREAM,02530000\n';
+  const drugsF =
+    "#DRUG_ID,MEDICINAL_INGREDIENT_F,BRAND_NAME_F,ROUTE_OF_ADMINISTRATION_F,STRENGTH_PER_UNIT_F,HUMAN_OR_VET_F,THERAPEUTIC_CLASS,DOSAGE_FORM_F,DIN\n" +
+    '7,"RUXOLITINIB",OPZELURA,TOPIQUE,1.5 %,Humain,X,CRÈME,02530000\n';
+  const patE =
+    "#DRUG_ID,FORM_ID,PATENT_NUMBER,CATEGORY,FILING_DATE,DATE_GRANTED,EXPIRATION_DATE,SERVICE_COMPANY_NAME_E,FIRST_NAME,LAST_NAME,POSITION_TITLE,ADDRESS,CITY_NAME_E\n" +
+    "7,11,3022000,Formulation,2017-06-01,2022-01-01,2037-06-01,Co,A,B,C,D,E\n";
+  const subE = "#SUB_FORM_ID,DRUG_ID,FORM_ID,SUBMISSION_NUMBER\n1,7,11,123\n";
+
+  it("reads the English tables and skips the French copies", () => {
+    const p = parsePatentRegisterZip(
+      zipSync({
+        "drugs_e.txt": strToU8(drugsE),
+        "drugs_f.txt": strToU8(drugsF),
+        "patent-service_e.txt": strToU8(patE),
+        "patent-service_f.txt": strToU8(patE),
+        "submission-certif_e.txt": strToU8(subE),
+      }),
+    );
+    expect(p.errors).toEqual([]);
+    expect(p.drugs).toHaveLength(1);
+    expect(p.drugs[0]).toMatchObject({ drugId: "7", ingredients: "RUXOLITINIB (RUXOLITINIB PHOSPHATE)", brand: "OPZELURA" });
+    expect(p.patents).toEqual([{ drugId: "7", patent: "3022000", category: "Formulation", filed: "2017-06-01", granted: "2022-01-01", expires: "2037-06-01" }]);
+    expect(p.files.filter((f) => f.table === "French copy (not used)")).toHaveLength(2);
+  });
+});
