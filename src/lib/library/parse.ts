@@ -270,17 +270,28 @@ export function parsePatentLine(line: string): LibraryPatent[] {
   return out;
 }
 
-/** Title → active ingredients and aliases: "Abound (Arginine + Glutamine + HMB)" → aliases inside parentheses. */
+/** Dosage-form words written after a " - " in a title ("Semaglutide - Injection"): not active ingredients. */
+const FORM_WORDS =
+  /^(injection|injectable|infusion|tablets?|film[- ]coated tablets?|capsules?|cream|gel|ointment|oral|oral solution|solution|suspension|spray|nasal spray|inhaler|inhalation|powder|patch|film|sachets?|drops|eye drops|ophthalmic|topical|iv|sc|im|implant|syrup|emulsion|foam|lotion|suppository|pen|vial|depot|extended[- ]release|er|xr|sr|mr|liposomal)$/i;
+
+/**
+ * Title → active ingredients and aliases. Ingredients are separated by "+", "&", "/" or a dash
+ * with spaces around it ("Olopatadine - Mometasone"; "L-Lysine" stays one word); a dosage form after
+ * a dash ("Semaglutide - Injection") is kept as an alias; names in parentheses are aliases.
+ */
 export function splitTitle(title: string): { ingredients: string[]; aliases: string[] } {
   const aliases: string[] = [];
   const base = title.replace(/\(([^)]*)\)/g, (_m, inner: string) => {
     aliases.push(...inner.split(/\s*[+&,]\s*/).map((s) => s.trim()).filter(Boolean));
     return " ";
   });
-  const ingredients = base
-    .split(/\s*(?:\+|&|\/)\s*/)
-    .map((s) => s.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+  const ingredients: string[] = [];
+  for (const part of base.split(/\s*(?:\+|&|\/)\s*|\s+[-–]\s+/)) {
+    const s = part.replace(/\s+/g, " ").trim();
+    if (!s) continue;
+    if (FORM_WORDS.test(s) && ingredients.length) aliases.push(s);
+    else ingredients.push(s);
+  }
   return { ingredients, aliases };
 }
 

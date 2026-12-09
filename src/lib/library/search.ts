@@ -17,7 +17,10 @@ const SALTS = new Set(
   (
     "hydrochloride hcl dihydrochloride sodium disodium potassium calcium magnesium besylate besilate mesylate mesilate " +
     "fumarate hemifumarate maleate tartrate bitartrate succinate acetate citrate phosphate sulfate sulphate bromide " +
-    "monohydrate dihydrate hydrate anhydrous gel injection tablet tablets cream spray oral solution"
+    "monohydrate dihydrate trihydrate sesquihydrate hemihydrate pentahydrate hydrate anhydrous " +
+    "furoate propionate dipropionate valerate butyrate xinafoate trifenatate tosylate dimesylate camsylate esylate " +
+    "malate lactate gluconate oxalate nitrate pamoate embonate hyclate chloride iodide hydrobromide " +
+    "gel injection tablet tablets cream spray oral solution"
   ).split(" "),
 );
 

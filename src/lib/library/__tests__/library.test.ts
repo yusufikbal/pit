@@ -263,3 +263,26 @@ describe("parsePatentLine: status and date after the number", () => {
     expect(p.subject).toBe(subject);
   });
 });
+
+describe("splitTitle: dashes", () => {
+  it.each([
+    ["Olopatadine - Mometasone", ["Olopatadine", "Mometasone"], []],
+    ["Perindopril - Amlodipine - Indapamide", ["Perindopril", "Amlodipine", "Indapamide"], []],
+    ["Fluticasone -  Albuterol", ["Fluticasone", "Albuterol"], []],
+    ["Semaglutide - Injection", ["Semaglutide"], ["Injection"]],
+    ["L-Acetylleucine", ["L-Acetylleucine"], []],
+    ["Fosravuconazole L-Lysine Ethanolate", ["Fosravuconazole L-Lysine Ethanolate"], []],
+  ])("%s", (title, ingredients, aliases) => {
+    expect(splitTitle(title)).toEqual({ ingredients, aliases });
+  });
+});
+
+describe("salts", () => {
+  it("matches Orange Book names with their salts", async () => {
+    const { sameIngredient } = await import("../search");
+    expect(sameIngredient("Mometasone", "MOMETASONE FUROATE")).toBe(true);
+    expect(sameIngredient("Fluticasone", "FLUTICASONE PROPIONATE")).toBe(true);
+    expect(sameIngredient("Vilanterol", "VILANTEROL TRIFENATATE")).toBe(true);
+    expect(sameIngredient("Fluticasone", "Mometasone")).toBe(false);
+  });
+});

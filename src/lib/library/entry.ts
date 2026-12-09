@@ -71,9 +71,9 @@ function libraryFact(v: ProtectionValue, source: string): Fact {
 }
 
 /** Best and worst case from the two facts and the other restrictive patents. */
-function decide(molecule: Fact, dp: Fact, others: Cand[], today: string): { best: EntryCase; worst: EntryCase } {
+function decide(molecule: Fact, dp: Fact, others: Cand[], today: string, molName = "Molecule patent"): { best: EntryCase; worst: EntryCase } {
   const facts = [
-    { f: molecule, name: "Molecule patent" },
+    { f: molecule, name: molName },
     { f: dp, name: "Data protection" },
   ];
   const running = facts
@@ -87,8 +87,8 @@ function decide(molecule: Fact, dp: Fact, others: Cand[], today: string): { best
       ? {
           date: null,
           reason: facts.some((x) => x.f.state === "ended" || x.f.state === "date")
-            ? "Molecule patent and data protection have ended"
-            : "No molecule patent or data protection on record",
+            ? `${molName} and data protection have ended`
+            : `No ${molName.toLowerCase()} or data protection on record`,
         }
       : { date: null, reason: facts.find((x) => x.f.state === "unknown")!.name + " not in the sources", unknown: true };
   const w = latest(others.filter((c) => sortKey(c.date) >= today));
@@ -112,13 +112,73 @@ const MOLECULE = /\b(API|molek\w*|molecul\w*|compound\w*|bile[sş]ik\w*|etken\s+
 const valueDate = (v: ProtectionValue) => (v.kind === "date" && v.date ? v.date : null);
 const subject = (p: LibraryPatent) => (p.subject ? ` · ${p.subject.replace(/\s*[-–]\s*$/, "").slice(0, 48)}` : "");
 
-/** The library patent on the molecule: by its subject, else the one ending on the molecule-patent date. */
+const COMBINATION = /\b(kombinasyon\w*|combination\w*|combined|fixed[- ]dose|fdc)\b/i;
+const FORMULATION = /\b(form[üu]lasyon\w*|formulation\w*|dosage|doz\w*|kristal\w*|crystal\w*|polimorf\w*|polymorph\w*|salt|tuz\w*|use|kullan\w*|process|y[öo]ntem\w*)\b/i;
+
+export type MoleculeKind = "molecule" | "combination" | "component";
+
+export interface MoleculeInfo {
+  patent: LibraryPatent | null;
+  kind: MoleculeKind;
+  /** "Molecule patent", "Combination patent" or "Molecule patent (component)". */
+  label: string;
+}
+
+export const isCombination = (r: Pick<LibraryRecord, "ingredients">) => r.ingredients.length > 1;
+
+/** The patent ending on the library's molecule date (exact date first, then the year), else null. */
+function byMoleculeDate(r: LibraryRecord, list: LibraryPatent[]): LibraryPatent | null {
+  const dates = [valueDate(r.eu.molecule), valueDate(r.tr.molecule)].filter((d): d is string => !!d);
+  for (const d of dates) {
+    const exact = list.find((p) => p.expiry.date === d || p.expiry.eu === d || p.expiry.tr === d);
+    if (exact) return exact;
+  }
+  for (const d of dates) {
+    const year = list.filter((p) => String(p.expiry.year) === d.slice(0, 4));
+    const hit = year.find((p) => !FORMULATION.test(p.subject ?? "")) ?? year[0];
+    if (hit) return hit;
+  }
+  return null;
+}
+
+const endKey = (p: LibraryPatent) => p.expiry.date ?? p.expiry.eu ?? (p.expiry.year ? `${p.expiry.year}-12-31` : "");
+
+/**
+ * The patent behind the library's molecule-patent date. For a combination: the combination patent
+ * (by subject); without one, the molecule patent of a component. For a single substance: by subject
+ * (API, molecule, compound …), else the patent ending on the molecule date.
+ */
+export function moleculeInfo(r: LibraryRecord): MoleculeInfo {
+  const eps = r.patents.filter((p) => p.ep);
+  if (isCombination(r)) {
+    const combos = eps.filter((p) => p.subject && COMBINATION.test(p.subject));
+    if (combos.length) {
+      const pick = byMoleculeDate(r, combos) ?? [...combos].sort((a, b) => endKey(b).localeCompare(endKey(a)))[0];
+      return { patent: pick, kind: "combination", label: "Combination patent" };
+    }
+    const component = eps.find((p) => p.subject && MOLECULE.test(p.subject)) ?? byMoleculeDate(r, eps.filter((p) => !FORMULATION.test(p.subject ?? "")));
+    return { patent: component ?? null, kind: "component", label: "Molecule patent (component)" };
+  }
+  const bySubject = eps.find((p) => p.subject && MOLECULE.test(p.subject));
+  return { patent: bySubject ?? byMoleculeDate(r, eps), kind: "molecule", label: "Molecule patent" };
+}
+
 export function moleculePatent(r: LibraryRecord): LibraryPatent | null {
-  const bySubject = r.patents.find((p) => p.ep && p.subject && MOLECULE.test(p.subject));
-  if (bySubject) return bySubject;
-  const d = valueDate(r.eu.molecule) ?? valueDate(r.tr.molecule);
-  if (!d) return null;
-  return r.patents.find((p) => p.ep && (p.expiry.date === d || p.expiry.eu === d || String(p.expiry.year) === d.slice(0, 4))) ?? null;
+  return moleculeInfo(r).patent;
+}
+
+/**
+ * A combination without its own combination patent: the component whose molecule patent ends
+ * last (from the library's single-substance records).
+ */
+export function latestComponent(r: LibraryRecord, components: LibraryRecord[]): { record: LibraryRecord; date: string; patent: LibraryPatent | null } | null {
+  let best: { record: LibraryRecord; date: string; patent: LibraryPatent | null } | null = null;
+  for (const c of components) {
+    if (isCombination(c)) continue;
+    const date = valueDate(c.eu.molecule) ?? valueDate(c.tr.molecule);
+    if (date && (!best || date > best.date)) best = { record: c, date, patent: moleculePatent(c) };
+  }
+  return best;
 }
 
 function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryPatent | null): Cand[] {
@@ -155,6 +215,8 @@ export interface EntryInputs {
   us?: UsResult | null;
   /** Molecule patent found by PIT when the library gives only its date. */
   foundMolecule?: { ep: string; via: string | null; confidence: string } | null;
+  /** For a combination: the library's records of its single components. */
+  components?: LibraryRecord[];
 }
 
 const PENDING = new Set(["published", "undetermined", "grant-intended", "refusal-appealed"]);
@@ -200,11 +262,16 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us, foundMolecule }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us, foundMolecule, components }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
-  const own = moleculePatent(r);
-  const found = !own && foundMolecule?.ep ? foundMolecule : null;
+  const info = moleculeInfo(r);
+  const combo = info.kind !== "molecule";
+  // A combination without its own combination patent: the latest component molecule patent.
+  const comp = info.kind === "component" ? latestComponent(r, components ?? []) : null;
+  const own = info.patent ?? comp?.patent ?? null;
+  const found = !own && !combo && foundMolecule?.ep ? foundMolecule : null;
+  const molName = info.kind === "combination" ? "Combination patent" : "Molecule patent";
   const mol: LibraryPatent | null =
     own ??
     (found
@@ -220,13 +287,23 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
         }
       : null);
   /** "Library · EP…" — which patent the library's molecule date belongs to. */
-  const molSource = mol?.ep ? `Library · ${mol.ep}${found ? " (identified by PIT)" : ""}` : "Library";
+  const molSource = mol?.ep
+    ? `Library · ${info.kind === "combination" ? "combination patent " : ""}${mol.ep}${found ? " (identified by PIT)" : ""}${comp ? ` (${comp.record.title})` : ""}`
+    : "Library";
+  /** Library value, or for a combination without a date of its own, the latest component's. */
+  const libMolecule = (region: "TR" | "EU"): Fact => {
+    const v = region === "TR" ? r.tr.molecule : r.eu.molecule;
+    const f = libraryFact(v, molSource);
+    if (f.state !== "unknown" || !comp) return f;
+    const cv = region === "TR" ? comp.record.tr.molecule : comp.record.eu.molecule;
+    return libraryFact(cv, `Latest component · ${comp.record.title}${comp.patent?.ep ? ` · ${comp.patent.ep}` : ""}`);
+  };
+  const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName) =>
+    rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today, name) });
   const restrictiveEps = new Set(r.patents.filter((p) => p.ep && p !== mol && restrictive(p)).map((p) => p.ep!));
-  const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[]) =>
-    rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today) });
 
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
-  if (want("TR")) row("TR", "TR", "Türkiye", libraryFact(r.tr.molecule, molSource), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
+  if (want("TR")) row("TR", "TR", "Türkiye", libMolecule("TR"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
 
   // Europe — library; without a library date, 8 years from the first EU authorisation (EMA or MRI)
   if (want("EU")) {
@@ -239,13 +316,19 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
       if (first) dp = fact(addMonths(first.date, 96), `${first.name} + 8 years`);
     }
-    row("EU", "EU", "Europe", libraryFact(r.eu.molecule, molSource), dp, libraryOthers(r, "EU", mol));
+    row("EU", "EU", "Europe", libMolecule("EU"), dp, libraryOthers(r, "EU", mol));
   }
 
   // United States — FDA Orange Book; later rights also from the patent families (paediatric left out)
   if (want("US") && us) {
     const substance = latest(us.patents.filter((p) => p.substance && p.expires).map((p) => ({ date: p.expires!, n: p.number })));
-    const molecule = !us.products.length
+    const usCombo =
+      combo && mol?.ep
+        ? latest((family?.find((f) => f.ep === mol.ep)?.us ?? []).filter((a) => a.relation === "direct" && alive(a) && a.termEnd).map((a) => ({ date: a.termEnd!, a })))
+        : null;
+    const molecule = usCombo
+      ? fact(usCombo.date, `EPO family: ${appLabel(usCombo.a)} (${molName.toLowerCase()})`)
+      : !us.products.length
       ? unknown("No product in the Orange Book")
       : substance
         ? fact(substance.date, `Orange Book: US ${substance.n}`)
@@ -260,7 +343,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       for (const c of familyOthers(family, restrictiveEps, "US", (f) => f.us, today, mol?.ep ?? null))
         if (![...listed].some((n) => c.reason.includes(n))) others.push(c);
     }
-    row("US", "US", "United States", molecule, dp, others);
+    row("US", "US", "United States", molecule, dp, others, usCombo ? molName : "Molecule patent");
   }
 
   // Canada — Health Canada Patent Register first, EPO family otherwise; data protection from the Register of Innovative Drugs
@@ -273,12 +356,24 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       return c?.ends && c.ends > end ? { date: c.ends, tag: ` + CSP ${c.csp}` } : { date: end, tag: "" };
     };
     const seen = new Set<string>();
+    // 0. A combination: the Canadian counterpart of the combination (or component) patent comes first.
+    if (combo && mol?.ep) {
+      const c = latest(
+        (family?.find((f) => f.ep === mol.ep)?.canada ?? []).filter((a) => a.relation === "direct" && alive(a) && a.termEnd).map((a) => ({ date: a.termEnd!, a })),
+      );
+      if (c) {
+        const digits = c.a.applicationNumber.replace(/\D/g, "");
+        const e = withCsp(digits, c.date);
+        molFact = fact(e.date, `EPO family: ${appLabel(c.a)}${e.tag} (${molName.toLowerCase()})`);
+        seen.add(digits);
+      }
+    }
     // 1. Health Canada Patent Register (official listing for the products)
     for (const p of hcPatents ?? []) {
       if (!p.expires) continue;
       seen.add(p.patent);
       const e = withCsp(p.patent, p.expires);
-      if (p.category && MOLECULE_CATEGORY.test(p.category)) {
+      if (p.category && MOLECULE_CATEGORY.test(p.category) && !(combo && molFact.source.startsWith("EPO family"))) {
         if (molFact.state !== "date" || sortKey(e.date) > sortKey(molFact.date!)) molFact = fact(e.date, `Patent Register: CA ${p.patent}${e.tag}`);
       } else others.push({ date: e.date, reason: `CA ${p.patent}${e.tag} · Patent Register${p.category ? ` (${p.category.toLowerCase()})` : ""}` });
     }
@@ -303,7 +398,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     }
     const base = latest((canada?.dataProtection ?? []).map((m) => ({ date: addMonths(m.row.noc, 96), drug: m.row.drug })));
     const dp = !canada ? unknown("Health Canada register not loaded") : base ? fact(base.date, `Health Canada: ${base.drug} + 8 years`) : none("Not in the Register of Innovative Drugs");
-    row("CA", "CA", "Canada", molFact, dp, others);
+    row("CA", "CA", "Canada", molFact, dp, others, molFact.source.startsWith("Patent Register") ? "Molecule patent" : molName);
   }
 
   // Latin America — EPO family, per country with any live member; no public data protection register

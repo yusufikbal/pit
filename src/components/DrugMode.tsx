@@ -11,7 +11,8 @@ import type { LatinApplication, LatinTone } from "@/lib/latin/buildLatin";
 import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
-import { moleculePatent, restrictive } from "@/lib/library/entry";
+import { isCombination, moleculeInfo, moleculePatent, restrictive } from "@/lib/library/entry";
+import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
 import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } from "@/lib/library/entry";
@@ -163,7 +164,17 @@ export function DrugMode({
         {lib.error && <p className="text-[14px] text-[#A12F2F]">{lib.error}</p>}
 
         {record ? (
-          <RecordPage key={record.id} record={record} areas={areas} patents={patentHit?.patents} />
+          <RecordPage
+            key={record.id}
+            record={record}
+            areas={areas}
+            patents={patentHit?.patents}
+            components={
+              isCombination(record)
+                ? (lib.library?.records ?? []).filter((c) => !isCombination(c) && record.ingredients.some((i) => sameIngredient(i, c.ingredients[0] ?? "")))
+                : []
+            }
+          />
         ) : (
           lib.library &&
           query && <ResultList hits={hits} query={query} region={region} onOpen={onOpenRecord} />
@@ -262,7 +273,17 @@ function RegionPicker({ selected, onToggle }: { selected: Area[]; onToggle: (a: 
   );
 }
 
-function RecordPage({ record: r, areas, patents }: { record: LibraryRecord; areas: Area[]; patents?: LibraryPatent[] }) {
+function RecordPage({
+  record: r,
+  areas,
+  patents,
+  components,
+}: {
+  record: LibraryRecord;
+  areas: Area[];
+  patents?: LibraryPatent[];
+  components: LibraryRecord[];
+}) {
   const today = todayIso();
   const [showText, setShowText] = useState(false);
   const has = (a: Area) => areas.includes(a);
@@ -304,8 +325,9 @@ function RecordPage({ record: r, areas, patents }: { record: LibraryRecord; area
         hcPatents: hcReg.data?.patents ?? null,
         us: us.data,
         foundMolecule: foundEp ? { ep: foundEp, via: found.data?.via ?? null, confidence: found.data?.confidence ?? "" } : null,
+        components,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data],
+    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data, components],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   const loading =
@@ -317,7 +339,7 @@ function RecordPage({ record: r, areas, patents }: { record: LibraryRecord; area
 
   return (
     <div className="space-y-12">
-      <FactsTable rows={entry} today={today} loading={loading} />
+      <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={moleculeInfo(r).kind === "combination" ? "Combination patent" : "Molecule patent"} />
       <EstimateTable rows={entry} today={today} loading={loading} />
 
       <PatentSources
@@ -496,14 +518,14 @@ function TableCard({ title, note, loading, children }: { title: string; note?: R
 }
 
 /** Table 1: the molecule patent and data protection per region, each with its source. */
-function FactsTable({ rows, today, loading }: { rows: EntryRow[]; today: string; loading: boolean }) {
+function FactsTable({ rows, today, loading, moleculeLabel }: { rows: EntryRow[]; today: string; loading: boolean; moleculeLabel: string }) {
   return (
-    <TableCard title="Molecule patent & data protection" loading={loading}>
+    <TableCard title={`${moleculeLabel} & data protection`} loading={loading}>
       <table className="w-full min-w-[640px] text-left text-[14px]">
         <thead>
           <tr className="bg-sand/50">
             <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
-            <th className={`${th} pt-3`}>Molecule patent</th>
+            <th className={`${th} pt-3`}>{moleculeLabel}</th>
             <th className={`${th} pt-3`}>Data protection</th>
           </tr>
         </thead>
@@ -758,7 +780,14 @@ function LibraryPatents({
                 const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
                 const dim = (!!year && year < new Date().getFullYear()) || (!!p.flag && p.flag !== "revoked-appeal");
                 const spc = p.ep && areas.includes("EU") ? spcByEp.get(p.ep) : undefined;
-                const role = p === mol ? (own ? "Molecule patent" : "Molecule patent · identified by PIT") : restrictive(p) ? "Restrictive" : "Not restrictive (library)";
+                const role =
+                  p === mol
+                    ? own
+                      ? moleculeInfo(record).label
+                      : "Molecule patent · identified by PIT"
+                    : restrictive(p)
+                      ? "Restrictive"
+                      : "Not restrictive (library)";
                 return (
                   <tr key={`${p.ep ?? p.tr ?? p.wo}-${i}`} className={`border-t border-line align-top transition-colors hover:bg-sand/40 ${dim ? "text-ink/55" : "text-ink"}`}>
                     <td className={`${td} whitespace-nowrap`}>

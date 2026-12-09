@@ -18,8 +18,8 @@ const patent = (ep: string, end: string, subject: string, extra: Partial<Library
 
 const record: LibraryRecord = {
   id: "x",
-  title: "Dolutegravir + Lamivudine",
-  ingredients: ["Dolutegravir", "Lamivudine"],
+  title: "Dolutegravir",
+  ingredients: ["Dolutegravir"],
   aliases: [],
   tr: { molecule: date("2031-01-24"), dataProtection: none },
   eu: { molecule: date("2034-07-01", "SPC"), dataProtection: date("2027-07-01") },
@@ -191,5 +191,32 @@ describe("worst case from the patent families", () => {
     expect(br.worst.reason).toContain("may still enter BR");
     // In Mexico the family member was refused: it does not count, and the family is already there.
     expect(rows.find((r) => r.key === "LA-MX")!.worst.reason).toBe("No later restrictive patent");
+  });
+});
+
+describe("combinations", () => {
+  const combo = { ...record, title: "Dolutegravir + Lamivudine", ingredients: ["Dolutegravir", "Lamivudine"] };
+
+  it("takes the combination patent as the molecule patent", async () => {
+    const { moleculeInfo } = await import("../entry");
+    expect(moleculeInfo(combo)).toMatchObject({ kind: "combination", label: "Combination patent", patent: { ep: "EP3494972B1" } });
+    const rows = genericEntry({ record: combo, today: "2026-12-08", regions: ["TR"] });
+    expect(rows[0].molecule.source).toBe("Library · combination patent EP3494972B1");
+    expect(rows[0].best).toEqual({ date: "2031-01-24", reason: "Combination patent" });
+  });
+
+  it("without a combination patent: the latest component molecule patent", async () => {
+    const { moleculeInfo } = await import("../entry");
+    const noCombo = {
+      ...combo,
+      tr: { molecule: { ...none, kind: "empty" as const }, dataProtection: none },
+      patents: [patent("EP3694522B1", "2038", "Formülasyon")],
+    };
+    expect(moleculeInfo(noCombo).kind).toBe("component");
+    const dtg = { ...record, title: "Dolutegravir", ingredients: ["Dolutegravir"], tr: { molecule: date("2029-10-05"), dataProtection: none } };
+    const lam = { ...record, title: "Lamivudine", ingredients: ["Lamivudine"], tr: { molecule: none, dataProtection: none }, eu: { molecule: none, dataProtection: none } };
+    const rows = genericEntry({ record: noCombo, today: "2026-12-08", regions: ["TR"], components: [dtg, lam] });
+    expect(rows[0].molecule).toMatchObject({ state: "date", date: "2029-10-05" });
+    expect(rows[0].molecule.source).toContain("Latest component · Dolutegravir");
   });
 });
