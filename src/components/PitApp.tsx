@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { historyKey, recordHistory, saveManualCase, type HistoryEntry } from "@/lib/history";
 import { resultToManualCase } from "@/lib/manual/fromResult";
 import type { ManualCase } from "@/lib/manual/model";
-import { InvalidPatentNumberError, normalizeAnyNumber, normalizePatentNumber } from "@/lib/patentNumber";
+import { InvalidPatentNumberError, looksLikePatentNumber, normalizeAnyNumber, normalizePatentNumber } from "@/lib/patentNumber";
 import type { ApiErrorBody, ApiResponse, PatentResult } from "@/lib/types";
 import { AppealPanel } from "./AppealPanel";
 import { ClaimsPanel } from "./ClaimsPanel";
@@ -67,7 +67,10 @@ export function PitApp() {
   const [homeMode, setHomeMode] = useState<"live" | RegionId | "global" | "drug">("live");
   /** PIT Drug: region tab (Global, Türkiye, Europe, Canada, Latin America). */
   const [drugRegion, setDrugRegion] = useState<DrugRegion>("ALL");
-  const drugLib = useLibrary(homeMode === "drug");
+  // Active-ingredient suggestions in every search box (one shared request).
+  const drugLib = useLibrary(true);
+  /** On the home page: a mode the user picked (else the search box decides by what is typed). */
+  const modePicked = useRef(false);
   const [drugTyped, setDrugTyped] = useState("");
   const drugSuggestions = drugLib.library ? suggest(drugLib.library.records, drugTyped, 10) : [];
   /** A WO / national number the current EP page was found from. */
@@ -304,6 +307,7 @@ export function PitApp() {
       if (state.phase !== "manual") openManual(state.phase === "idle" || state.phase === "region" || state.phase === "global" ? "" : state.query);
       return;
     }
+    if (state.phase === "idle") modePicked.current = true;
     if (m === "drug") {
       if (state.phase === "idle") setHomeMode("drug");
       else if (state.phase !== "drug") openDrug("");
@@ -354,19 +358,26 @@ export function PitApp() {
   };
 
   /** Search in the selected mode (home page and header). */
+  /**
+   * One search box for everything: a patent number (EP, WO, US, CA …) opens Global Patent Search,
+   * anything else is an active ingredient and opens PIT Drug. On a patent page (Europe, US, Canada,
+   * Latin) a number stays in that mode; on the home page a mode picked with the switch is kept.
+   */
   const runSearch = (v: string) => {
-    if (state.phase === "drug" || (state.phase === "idle" && homeMode === "drug")) {
+    const number = looksLikePatentNumber(v);
+    if (!number) {
       openDrug(v);
       return;
     }
-    if (state.phase === "global" || (state.phase === "idle" && homeMode === "global")) openGlobal(v, globalRegions);
-    else if (state.phase === "region") openRegion(state.region, v);
-    else if (state.phase === "idle" && (homeMode === "latin" || homeMode === "canada")) openRegion(homeMode, v);
-    else {
-      setHomeMode("live");
-      setFromGlobal(null);
+    setFromGlobal(null);
+    if (state.phase === "region") openRegion(state.region, v);
+    else if (state.phase === "success" || state.phase === "loading" || state.phase === "error") {
+      setSearchKey((k) => k + 1);
       void search(v);
-    }
+    } else if (state.phase === "idle" && modePicked.current && homeMode !== "global" && homeMode !== "drug") {
+      if (homeMode === "live") void search(v);
+      else openRegion(homeMode, v);
+    } else openGlobal(v, globalRegions);
   };
 
   /** Shows the page the address describes (on start, and on browser Back / Forward). */
@@ -430,6 +441,12 @@ export function PitApp() {
   }, []);
 
   const searched = state.phase !== "idle";
+  const searchProps = {
+    placeholder: "Active ingredient or patent number (EP, WO, US …)",
+    label: "Active ingredient or patent number",
+    suggestions: drugSuggestions,
+    onType: setDrugTyped,
+  };
   const initial = state.phase === "idle" || state.phase === "manual" ? "" : state.query;
   const appMode: AppMode =
     state.phase === "manual"
@@ -472,19 +489,7 @@ export function PitApp() {
                 <Logo height={72} showTagline />
               </div>
               <div className="pit-rise mt-12 w-full" style={{ animationDelay: "140ms" }}>
-                {homeMode === "drug" ? (
-                  <PatentSearch
-                    key={`drug-${searchKey}`}
-                    initialValue=""
-                    onSearch={runSearch}
-                    placeholder="Enter an active ingredient or combination"
-                    label="Active ingredient or combination"
-                    suggestions={drugSuggestions}
-                    onType={setDrugTyped}
-                  />
-                ) : (
-                  <PatentSearch key={searchKey} initialValue="" onSearch={runSearch} />
-                )}
+                <PatentSearch key={searchKey} initialValue="" onSearch={runSearch} {...searchProps} />
               </div>
               <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
                 <ModeSwitch mode={appMode} onChange={changeMode} />
@@ -520,11 +525,7 @@ export function PitApp() {
               <div className="ml-auto flex max-w-full min-w-0 items-center gap-3 md:shrink-0">
                 {!ownSearch && (
                   <div className="hidden w-[230px] lg:block">
-                    <PatentSearch key={searchKey} initialValue={initial} onSearch={runSearch} compact
-                      {...(state.phase === "drug"
-                        ? { placeholder: "Active ingredient", label: "Active ingredient or combination", suggestions: drugSuggestions, onType: setDrugTyped }
-                        : {})}
-                    />
+                    <PatentSearch key={searchKey} initialValue={initial} onSearch={runSearch} compact {...searchProps} placeholder="Ingredient or patent no." />
                   </div>
                 )}
                 <ModeSwitch
@@ -547,11 +548,7 @@ export function PitApp() {
             </div>
             {!ownSearch && (
               <div className="mx-auto max-w-6xl px-5 pb-2.5 sm:px-8 lg:hidden">
-                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={runSearch} compact
-                      {...(state.phase === "drug"
-                        ? { placeholder: "Active ingredient", label: "Active ingredient or combination", suggestions: drugSuggestions, onType: setDrugTyped }
-                        : {})}
-                    />
+                <PatentSearch key={`m-${searchKey}`} initialValue={initial} onSearch={runSearch} compact {...searchProps} />
               </div>
             )}
             {state.phase === "success" && resolvedFrom && (
@@ -711,3 +708,4 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
     </fieldset>
   );
 }
+

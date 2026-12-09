@@ -21,3 +21,21 @@ describe("normalizeAnyNumber", () => {
     expect(() => normalizeAnyNumber("hello")).toThrow();
   });
 });
+
+describe("looksLikePatentNumber", async () => {
+  const { looksLikePatentNumber } = await import("../patentNumber");
+  it.each([
+    ["EP2922553", true],
+    ["WO 2010/068253", true],
+    ["US 8,129,385 B2", true],
+    ["CA2926129", true],
+    ["3689365", true],
+    ["dolutegravir", false],
+    ["Dolutegravir + Lamivudine", false],
+    ["L-Acetylleucine", false],
+    ["ad26.COV2.S", false],
+    ["Vitamin B12", false],
+  ])("%s → %s", (v, expected) => {
+    expect(looksLikePatentNumber(v)).toBe(expected);
+  });
+});

@@ -115,3 +115,14 @@ export function normalizeAnyNumber(input: string): PublicationNumber {
   const [, country, number, kind = null] = m;
   return { country, number, kind, display: `${country}${number}${kind ?? ""}`, epodoc: `${country}${number}` };
 }
+
+/** A patent number rather than an active ingredient: at least five digits and a valid EP / WO / national number. */
+export function looksLikePatentNumber(v: string): boolean {
+  if (!/\d{5,}/.test(v.replace(/[\s.,/-]/g, ""))) return false;
+  try {
+    normalizeAnyNumber(v);
+    return true;
+  } catch {
+    return false;
+  }
+}
