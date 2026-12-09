@@ -3,6 +3,7 @@
 import type { MriData } from "@/lib/mri/model";
 import type { HcPatentRegister } from "@/lib/canada/patentRegister";
 import { HcPatentPanel } from "./HcPatentPanel";
+import { MoleculeBatchPanel } from "./MoleculeBatchPanel";
 import { SiteFooter } from "./DataNotices";
 import { LibraryPanel } from "./LibraryPanel";
 import { Logo } from "./Logo";
@@ -55,6 +56,7 @@ export function UploadsPage() {
           />
           <MriPanel meta={mri.data?.meta ?? null} storageReady={!!lib.storage} onPublished={() => void loadMri()} />
           <HcPatentPanel meta={hc} storageReady={!!lib.storage} onPublished={() => void loadHc()} />
+          <MoleculeBatchPanel library={lib.library} />
         </div>
       </main>
       <SiteFooter />

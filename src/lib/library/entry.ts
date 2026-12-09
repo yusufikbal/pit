@@ -153,6 +153,8 @@ export interface EntryInputs {
   /** Health Canada Patent Register: patents listed for products with these ingredients. */
   hcPatents?: ListedPatent[] | null;
   us?: UsResult | null;
+  /** Molecule patent found by PIT when the library gives only its date. */
+  foundMolecule?: { ep: string; via: string | null; confidence: string } | null;
 }
 
 const PENDING = new Set(["published", "undetermined", "grant-intended", "refusal-appealed"]);
@@ -198,16 +200,33 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us, foundMolecule }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
-  const mol = moleculePatent(r);
+  const own = moleculePatent(r);
+  const found = !own && foundMolecule?.ep ? foundMolecule : null;
+  const mol: LibraryPatent | null =
+    own ??
+    (found
+      ? r.patents.find((p) => p.ep?.replace(/[A-Z]\d?$/, "") === found.ep.replace(/[A-Z]\d?$/, "")) ?? {
+          ep: found.ep,
+          tr: null,
+          wo: null,
+          tr_validity: "unknown",
+          expiry: { text: null, year: null, date: null, tr: null, eu: null, spc: false },
+          flag: null,
+          subject: "Molecule (found by PIT)",
+          line: "",
+        }
+      : null);
+  /** "Library · EP…" — which patent the library's molecule date belongs to. */
+  const molSource = mol?.ep ? `Library · ${mol.ep}${found ? " (identified by PIT)" : ""}` : "Library";
   const restrictiveEps = new Set(r.patents.filter((p) => p.ep && p !== mol && restrictive(p)).map((p) => p.ep!));
   const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[]) =>
     rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today) });
 
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
-  if (want("TR")) row("TR", "TR", "Türkiye", libraryFact(r.tr.molecule, "Library"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
+  if (want("TR")) row("TR", "TR", "Türkiye", libraryFact(r.tr.molecule, molSource), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol));
 
   // Europe — library; without a library date, 8 years from the first EU authorisation (EMA or MRI)
   if (want("EU")) {
@@ -220,7 +239,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
       if (first) dp = fact(addMonths(first.date, 96), `${first.name} + 8 years`);
     }
-    row("EU", "EU", "Europe", libraryFact(r.eu.molecule, "Library"), dp, libraryOthers(r, "EU", mol));
+    row("EU", "EU", "Europe", libraryFact(r.eu.molecule, molSource), dp, libraryOthers(r, "EU", mol));
   }
 
   // United States — FDA Orange Book; later rights also from the patent families (paediatric left out)

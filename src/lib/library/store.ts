@@ -3,6 +3,19 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { get, put } from "@vercel/blob";
 import type { Library } from "./model";
+import { parsePatentLine } from "./parse";
+
+/** Re-reads each patent from its note line, so reading improvements apply without a new upload. */
+export function reparse(lib: Library): Library {
+  for (const r of lib.records) {
+    r.patents = r.patents.map((p) => {
+      if (!p.line) return p;
+      const key = p.ep ?? p.wo ?? p.tr;
+      return parsePatentLine(p.line).find((q) => (q.ep ?? q.wo ?? q.tr) === key) ?? p;
+    });
+  }
+  return lib;
+}
 
 /**
  * Where the drug library is kept:
@@ -93,7 +106,7 @@ export async function writeRaw(name: string, body: string): Promise<void> {
 export async function loadLibrary(): Promise<Library | null> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.lib;
   const raw = await readRaw(CURRENT);
-  const lib = raw ? (JSON.parse(raw) as Library) : null;
+  const lib = raw ? reparse(JSON.parse(raw) as Library) : null;
   cache = { at: Date.now(), lib };
   return lib;
 }

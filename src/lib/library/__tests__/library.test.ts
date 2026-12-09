@@ -250,3 +250,16 @@ describe("library storage credentials", () => {
     process.env = keep;
   });
 });
+
+describe("parsePatentLine: status and date after the number", () => {
+  it.each([
+    ["EP3421470B1 - Valid in TR until 21.11.2032 - RLD Tuz Patenti", "validated", "2032-11-21", "RLD Tuz Patenti"],
+    ["WO2025132065A1 - Possibly Valid until 13.12.2044 - Yeni Pozoloji için Patent Başvurusu", "possibly", "2044-12-13", "Yeni Pozoloji için Patent Başvurusu"],
+    ["EP3525779B1 - Invalid in TR, Valid in EU until 05.10.2037 - Finerenone ve Vericiguat Kombinasyonu", "invalid", "2037-10-05", "Finerenone ve Vericiguat Kombinasyonu"],
+  ])("%s", (line, validity, date, subject) => {
+    const p = parsePatentLine(line)[0];
+    expect(p.tr_validity).toBe(validity);
+    expect(p.expiry.date).toBe(date);
+    expect(p.subject).toBe(subject);
+  });
+});

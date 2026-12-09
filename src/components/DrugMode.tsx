@@ -12,6 +12,7 @@ import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
 import { moleculePatent, restrictive } from "@/lib/library/entry";
+import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
 import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } from "@/lib/library/entry";
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
@@ -266,8 +267,16 @@ function RecordPage({ record: r, areas, patents }: { record: LibraryRecord; area
   const [showText, setShowText] = useState(false);
   const has = (a: Area) => areas.includes(a);
   const list = patents ?? r.patents;
-  const eps = useMemo(() => [...new Set(r.patents.map((p) => p.ep).filter((x): x is string => !!x))], [r.patents]);
-  const needsFamily = (has("EU") || has("US") || has("CA") || has("LA")) && eps.length > 0;
+  const own = useMemo(() => moleculePatent(r), [r]);
+  // The library gives only the molecule patent's date: PIT looks for its number (Orange Book, Health Canada, EPO family).
+  const found = useShared<MoleculeFind>(own ? null : `/api/molecule-patent?title=${encodeURIComponent(r.title)}`);
+  const foundEp = !own && found.data?.ep && found.data.confidence !== "low" ? found.data.ep : null;
+  const molReady = !!own || found.loaded;
+  const eps = useMemo(
+    () => [...new Set([...r.patents.map((p) => p.ep).filter((x): x is string => !!x), ...(foundEp ? [foundEp] : [])])],
+    [r.patents, foundEp],
+  );
+  const needsFamily = molReady && (has("EU") || has("US") || has("CA") || has("LA")) && eps.length > 0;
   const family = useShared<DrugRegionPatents[]>(needsFamily ? `/api/drug-regions?eps=${encodeURIComponent(eps.join(","))}` : null);
   useEffect(() => {
     if (family.data) window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
@@ -294,11 +303,13 @@ function RecordPage({ record: r, areas, patents }: { record: LibraryRecord; area
         canada,
         hcPatents: hcReg.data?.patents ?? null,
         us: us.data,
+        foundMolecule: foundEp ? { ep: foundEp, via: found.data?.via ?? null, confidence: found.data?.confidence ?? "" } : null,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data],
+    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   const loading =
+    !molReady ||
     (needsFamily && !family.data && !family.error) ||
     (has("US") && !us.data && !us.error) ||
     (has("CA") && ((!hc.data && !hc.error) || !hcReg.loaded)) ||
@@ -319,6 +330,7 @@ function RecordPage({ record: r, areas, patents }: { record: LibraryRecord; area
         us={us}
         hcReg={hcReg}
         today={today}
+        found={!own ? found : null}
       />
 
       <section className="space-y-3">
@@ -630,7 +642,9 @@ function PatentSources({
   us,
   hcReg,
   today,
+  found,
 }: {
+  found: { data: MoleculeFind | null; loaded: boolean } | null;
   record: LibraryRecord;
   list: LibraryPatent[];
   areas: Area[];
@@ -671,7 +685,16 @@ function PatentSources({
         ))}
       </div>
       <div key={active} className="pit-swap pt-4">
-        {active === "library" && <LibraryPatents record={r} list={list} areas={areas} spcByEp={spcByEp} spcLoading={hasEps && areas.includes("EU") && !family.data && !family.error} />}
+        {active === "library" && (
+          <LibraryPatents
+            record={r}
+            list={list}
+            areas={areas}
+            spcByEp={spcByEp}
+            spcLoading={hasEps && areas.includes("EU") && !family.data && !family.error}
+            found={found}
+          />
+        )}
         {active === "ob" && <ObPatents us={us} today={today} />}
         {active === "hc" && <HcRegisterPatents reg={hcReg} today={today} />}
         {active === "family" && <FamilyPatents areas={familyAreas} family={family} hasEps={hasEps} today={today} />}
@@ -690,14 +713,20 @@ function LibraryPatents({
   areas,
   spcByEp,
   spcLoading,
+  found,
 }: {
   record: LibraryRecord;
   list: LibraryPatent[];
   areas: Area[];
   spcByEp: Map<string, SpcCountry[]>;
   spcLoading: boolean;
+  found: { data: MoleculeFind | null; loaded: boolean } | null;
 }) {
-  const mol = moleculePatent(record);
+  const own = moleculePatent(record);
+  const f = found?.data?.ep && found.data.confidence !== "low" ? found.data : null;
+  const strip = (n: string) => n.replace(/[A-Z]\d?$/, "");
+  const inList = f ? list.find((p) => p.ep && strip(p.ep) === strip(f.ep!)) : undefined;
+  const mol = own ?? inList ?? null;
   const showTr = areas.includes("TR");
   return (
     <>
@@ -705,6 +734,10 @@ function LibraryPatents({
         PIT patent library (uploaded Excel){areas.includes("EU") ? " · SPC grants from EPO INPADOC legal events" : ""}
         {spcLoading && <span className="ml-2 animate-pulse">· checking SPCs…</span>}
       </SourceNote>
+      {found && !found.loaded && <p className="mb-3 animate-pulse text-[13px] text-mute">Looking for the molecule patent (Orange Book, Health Canada, EPO families)…</p>}
+      {found?.loaded && (
+        <MoleculeFound find={found.data} inList={!!inList} />
+      )}
       {list.length === 0 ? (
         <p className="text-[14px] text-mute">No patent in the library.</p>
       ) : (
@@ -725,7 +758,7 @@ function LibraryPatents({
                 const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
                 const dim = (!!year && year < new Date().getFullYear()) || (!!p.flag && p.flag !== "revoked-appeal");
                 const spc = p.ep && areas.includes("EU") ? spcByEp.get(p.ep) : undefined;
-                const role = p === mol ? "Molecule patent" : restrictive(p) ? "Restrictive" : "Not restrictive (library)";
+                const role = p === mol ? (own ? "Molecule patent" : "Molecule patent · identified by PIT") : restrictive(p) ? "Restrictive" : "Not restrictive (library)";
                 return (
                   <tr key={`${p.ep ?? p.tr ?? p.wo}-${i}`} className={`border-t border-line align-top transition-colors hover:bg-sand/40 ${dim ? "text-ink/55" : "text-ink"}`}>
                     <td className={`${td} whitespace-nowrap`}>
@@ -1237,5 +1270,29 @@ function MriBlock({ products, first, uploaded, today }: { products: MriProduct[]
         </>
       )}
     </Block>
+  );
+}
+
+/** What PIT found for a molecule patent the library names only by date. */
+function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: boolean }) {
+  if (!find) return null;
+  if (!find.ep || find.confidence === "none")
+    return <p className="mb-3 text-[13px] text-mute">Molecule patent not identified: {find.check.toLowerCase()}.</p>;
+  const tone = find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-orange/30 bg-[#FFF6EE]";
+  return (
+    <div className={`mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] border px-4 py-3 text-[13.5px] ${tone}`}>
+      <span className="font-medium text-ink">
+        Molecule patent identified by PIT:{" "}
+        <a href={pageUrl.europe(find.ep)} {...newTab} className="underline decoration-black/20 underline-offset-4 hover:decoration-orange">
+          {find.ep}
+        </a>
+      </span>
+      <SearchLink number={find.ep} />
+      <span className="text-mute">
+        {find.confidence === "high" ? "Dates agree" : find.confidence === "medium" ? "Dates fit" : "Only the year agrees"} · {find.check}
+        {find.termEnd ? ` · term ${formatDate(find.termEnd)}` : ""} · via {find.via}
+        {!inList ? " · not in the library's patent list" : ""}
+      </span>
+    </div>
   );
 }

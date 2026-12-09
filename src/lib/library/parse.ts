@@ -147,6 +147,12 @@ function splitSubject(line: string): { head: string; subject: string | null } {
   if (last) {
     const end = (last.index ?? 0) + last[0].length;
     const rest = line.slice(end).replace(/^\s*[-–—;=]\s*/, "").trim();
+    // "EP… - Valid in TR until 21.11.2032 - RLD Tuz Patenti", "EP… - Invalid in TR, Valid in EU until 05.10.2037 - …":
+    // the status (and its date) belongs to the patent, the text after it is the subject.
+    if (/^(?:in)?valid\b|^possibly\b|^poss\w*\b|^expired\b|^revoked\b|^withdrawn\b/i.test(rest)) {
+      const m = /^(.*?\b(?:until|till)\s+(?:\d{1,2}[./]){0,2}\d{4}|[^-–—]*?)\s*(?:[-–—]\s*(.*))?$/i.exec(rest);
+      if (m) return { head: `${line.slice(0, end).trim()} - ${m[1].trim()}`, subject: m[2]?.trim() || null };
+    }
     if (rest && /[A-Za-zÇĞİÖŞÜçğıöşü]/.test(rest) && !/^(ve|and)\b/i.test(rest)) {
       return { head: line.slice(0, end).trim(), subject: rest };
     }
@@ -227,7 +233,7 @@ export function parsePatentLine(line: string): LibraryPatent[] {
     const after = seg.slice(seg.indexOf(main) + main.length);
     // First parenthesis after the main number in this segment ("EP… - WO… (Withdrawn)" included).
     const paren = /\(([^)]*)\)/.exec(after)?.[1] ?? "";
-    const tail = paren ? "" : /^\s*-\s*((?:possibly|valid|expired|revoked|withdrawn)[^:]*)/i.exec(after)?.[1] ?? "";
+    const tail = paren ? "" : /^\s*-\s*((?:possibly|poss\w*|valid|invalid|expired|revoked|withdrawn)[^:]*)/i.exec(after)?.[1] ?? "";
     // TR expiry when written next to the TR number: "TR2019/13031T4 (2035) - EP…", "EP… =TR2021/002477 (2031)"
     const trParen = tr && tr !== main ? /^\s*\(([^)]*)\)/.exec(seg.slice(seg.indexOf(tr) + tr.length))?.[1] ?? null : null;
     const exp = parseExpiry(paren, tail);
