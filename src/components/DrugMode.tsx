@@ -18,6 +18,7 @@ import type { SpcCountry } from "@/lib/spc/fromLegal";
 import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } from "@/lib/library/entry";
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
 import { Flag } from "./Flag";
+import type { OrphanDesignation } from "@/lib/ema/orphan";
 import { mriFirstAuthorisation, mriProductsFor, isGenericProduct, type MriData, type MriProduct } from "@/lib/mri/model";
 import { LibraryPanel } from "./LibraryPanel";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
@@ -306,6 +307,7 @@ function RecordPage({
   const ingredientsParam = encodeURIComponent(r.ingredients.join(","));
   const ema = useEma(has("EU"));
   const mri = useShared<MriData | null>(has("EU") ? "/api/mri" : null);
+  const orphanDesignations = useShared<OrphanDesignation[]>(has("EU") ? `/api/ema-orphan?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const hc = useShared<HcRegisters>(has("CA") ? "/api/canada-register" : null);
   const hcReg = useShared<{ meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null>(has("CA") ? `/api/hc-patents?ingredients=${ingredientsParam}` : null);
   const us = useShared<UsResult>(has("US") ? `/api/us?ingredients=${ingredientsParam}` : null);
@@ -361,7 +363,7 @@ function RecordPage({
         {has("EU") && (
           <Fold title="Europe" source="EMA medicines data · uploaded MRI exports">
             <div className="space-y-8">
-              <EuRegulatory record={r} ema={ema} today={today} />
+              <EuRegulatory record={r} ema={ema} today={today} designations={orphanDesignations} />
               <MriBlock products={mriProducts} first={mriFirst?.product ?? null} uploaded={!!mri.data} today={today} />
             </div>
           </Fold>
@@ -942,7 +944,17 @@ function HcRegisterPatents({
 }
 
 /** EU regulatory data protection from the EMA list of centrally authorised medicines. */
-function EuRegulatory({ record, ema, today }: { record: LibraryRecord; ema: { data: EmaData | null; error: string | null }; today: string }) {
+function EuRegulatory({
+  record,
+  ema,
+  today,
+  designations,
+}: {
+  record: LibraryRecord;
+  ema: { data: EmaData | null; error: string | null };
+  today: string;
+  designations: { data: OrphanDesignation[] | null; error: string | null; loaded: boolean };
+}) {
   const p = ema.data ? euProtection(record.ingredients, ema.data) : null;
   const lib = record.eu.dataProtection;
   const aside = p?.reference?.url ? (
@@ -964,10 +976,18 @@ function EuRegulatory({ record, ema, today }: { record: LibraryRecord; ema: { da
           <dd>
             {p.reference.name} · {formatDate(p.reference.authorised)}
           </dd>
+          <dt className="text-mute">Orphan medicine</dt>
+          <dd>
+            {p.orphan.length ? (
+              <span className="font-medium text-orange-text">Yes · 10 years of market exclusivity</span>
+            ) : (
+              <span>No · 8 years of data protection</span>
+            )}
+          </dd>
           <dt className="text-mute">Data exclusivity (8 y)</dt>
           <dd>
             <D iso={p.dataExclusivityEnd} today={today} />
-            {lib.kind === "date" && lib.date && (
+            {lib.kind === "date" && lib.date && !p.orphan.length && (
               <span className={`ml-2 text-[12.5px] ${lib.date === p.dataExclusivityEnd ? "text-[#256B42]" : "text-orange-text"}`}>
                 {lib.date === p.dataExclusivityEnd ? "✓ library" : `library: ${formatDate(lib.date)}`}
               </span>
@@ -983,12 +1003,40 @@ function EuRegulatory({ record, ema, today }: { record: LibraryRecord; ema: { da
               <dt className="text-mute">Orphan exclusivity</dt>
               <dd>
                 <D iso={o.end} today={today} /> <span className="text-[12.5px] text-mute">· {o.medicine.name}</span>
+                {lib.kind === "date" && lib.date && (
+                  <span className={`ml-2 text-[12.5px] ${lib.date === o.end ? "text-[#256B42]" : "text-orange-text"}`}>
+                    {lib.date === o.end ? "✓ library" : `library: ${formatDate(lib.date)}`}
+                  </span>
+                )}
               </dd>
             </Fragment>
           ))}
           <dt className="text-mute">Generics</dt>
           <dd>{p.generics ? `${p.generics} authorised` : "None authorised centrally"}</dd>
         </dl>
+      )}
+      {designations.loaded && (designations.data?.length ?? 0) > 0 && (
+        <div className="mt-4 border-t border-line pt-3">
+          <p className="text-[12px] font-semibold tracking-[0.1em] text-mute uppercase">Orphan designations · EMA register</p>
+          <ul className="mt-2 space-y-1.5 text-[13.5px]">
+            {designations.data!.map((d) => (
+              <li key={d.number} className="flex flex-wrap items-baseline gap-x-3">
+                {d.url ? (
+                  <a href={d.url} {...newTab} className="font-medium tabular underline decoration-black/15 underline-offset-4 hover:decoration-orange">
+                    {d.number}
+                  </a>
+                ) : (
+                  <span className="font-medium tabular">{d.number}</span>
+                )}
+                <span className={d.status === "Positive" ? "text-[#256B42]" : "text-mute"}>{d.status === "Positive" ? "Designated" : d.status}</span>
+                <span className="text-mute">
+                  {d.date ? formatDate(d.date) : ""} · {d.intendedUse}
+                  {d.medicine ? ` · ${d.medicine}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {p && p.medicines.length > 0 && (
         <ul className="mt-4 divide-y divide-line border-t border-line text-[14px]">

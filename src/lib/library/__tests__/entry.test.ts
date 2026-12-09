@@ -63,7 +63,7 @@ describe("generic entry", () => {
     const base = { record: { ...record, eu: { molecule: date("2025-01-01"), dataProtection: { ...none, kind: "empty" as const } } }, today: "2026-12-08" };
     const ema = { reference: { name: "Dovato", authorised: "2019-07-01" } as never, dataExclusivityEnd: null, marketProtectionEnd: null, marketProtectionMaxEnd: null, orphan: [], medicines: [], generics: 0 };
     const eu1 = genericEntry({ ...base, ema }).find((r) => r.key === "EU")!;
-    expect(eu1.dataProtection).toEqual({ state: "date", date: "2027-07-01", source: "EMA: Dovato + 8 years" });
+    expect(eu1.dataProtection).toEqual({ state: "date", date: "2027-07-01", source: "EMA: Dovato 01.07.2019 + 8 years" });
     expect(eu1.best).toEqual({ date: "2027-07-01", reason: "Data protection" });
     const eu2 = genericEntry({ ...base, ema, mriFirst: { date: "2018-03-01", name: "Product X (DCP)" } }).find((r) => r.key === "EU")!;
     expect(eu2.dataProtection.date).toBe("2026-03-01");
@@ -236,5 +236,30 @@ describe("year-only patent ends", () => {
     const fam = { ep: "EP3694522B1", us: [], canada: [], latin: [], pct: null, epFiling: "2018-06-01", spc: [], error: null };
     const rows = genericEntry({ record, today: "2026-12-08", regions: ["EU"], family: [fam] });
     expect(rows[0].worst).toMatchObject({ date: "2038-06-01" });
+  });
+});
+
+describe("EU data protection: 8 years, orphan 10 years", () => {
+  const base = { ...record, eu: { molecule: date("2025-01-01"), dataProtection: date("2027-07-01") } };
+  const ema = (orphan: boolean) => ({
+    reference: { name: "Voxzogo", authorised: "2021-08-26" } as never,
+    dataExclusivityEnd: "2029-08-26",
+    marketProtectionEnd: "2031-08-26",
+    marketProtectionMaxEnd: "2032-08-26",
+    orphan: orphan ? [{ medicine: { name: "Voxzogo", authorised: "2021-08-26" } as never, end: "2031-08-26" }] : [],
+    medicines: [],
+    generics: 0,
+  });
+
+  it("8 years from the first EU authorisation; the library value is shown when it differs", () => {
+    const eu = genericEntry({ record: base, today: "2026-12-08", regions: ["EU"], ema: ema(false) })[0];
+    expect(eu.dataProtection).toEqual({ state: "date", date: "2029-08-26", source: "EMA: Voxzogo 26.08.2021 + 8 years · library: 01.07.2027" });
+  });
+
+  it("an orphan medicine: 10 years from its authorisation", () => {
+    const eu = genericEntry({ record: base, today: "2026-12-08", regions: ["EU"], ema: ema(true) })[0];
+    expect(eu.dataProtection).toMatchObject({ date: "2031-08-26" });
+    expect(eu.dataProtection.source).toContain("Orphan medicine · Voxzogo 26.08.2021 + 10 years");
+    expect(eu.best).toEqual({ date: "2031-08-26", reason: "Data protection" });
   });
 });

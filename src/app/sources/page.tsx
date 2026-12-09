@@ -7,6 +7,7 @@ import { HC_CSP_URL, HC_RICD_URL } from "@/lib/canada/register";
 import { HC_PATENT_REGISTER_PAGE } from "@/lib/canada/patentRegister";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { EMA_MEDICINES_URL } from "@/lib/ema/medicines";
+import { EMA_ORPHAN_URL, IRIS_ORPHAN_REGISTER } from "@/lib/ema/orphan";
 import { NATIONAL_OFFICE } from "@/lib/latin/buildLatin";
 
 export const metadata: Metadata = { title: "Sources — PIT", robots: { index: false, follow: false } };
@@ -49,6 +50,15 @@ export default async function SourcesPage() {
             name="European Medicines Agency · Medicines data"
             href={EMA_MEDICINES_URL}
             items={[["Centrally authorised human medicines", "PIT Drug · Europe: first EU authorisation, data exclusivity, market protection, orphan exclusivity"]]}
+            note="Refreshed every 12 hours. A medicine authorised as an orphan medicine gets 10 years of market exclusivity instead of 8 years of data protection."
+          />
+          <Source
+            name="European Medicines Agency · Orphan designations"
+            href={IRIS_ORPHAN_REGISTER}
+            items={[
+              ["Public register of orphan designations (IRIS)", "PIT Drug · Europe: designations of the active substance, with status (designated, withdrawn, expired)"],
+              ["Data file", "EMA orphan designation report (Excel), read by PIT", EMA_ORPHAN_URL],
+            ]}
             note="Refreshed every 12 hours."
           />
           <Source
@@ -109,7 +119,10 @@ export default async function SourcesPage() {
           <li>Status classification (from Register events and INPADOC legal events).</li>
           <li>Opposition and appeal time limits.</li>
           <li>Patent term end: filing date + 20 years, without extensions.</li>
-          <li>EU regulatory protection: 8 + 2 (+1) years from the first EU authorisation of the reference medicine.</li>
+          <li>
+            EU data protection: 8 years from the first EU authorisation (centralised or DCP / MRP); an orphan medicine: 10 years of market
+            exclusivity from its authorisation.
+          </li>
           <li>SPC: a country counts only when a grant is recorded; filed or refused applications are left out.</li>
           <li>
             Worst case: restrictive patents granted or pending in the country, patents that may still be validated (Türkiye) and families whose

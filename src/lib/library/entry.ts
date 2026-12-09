@@ -329,17 +329,21 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   const filings = filingDates(family);
   if (want("TR")) row("TR", "TR", "Türkiye", libMolecule("TR"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol, filings));
 
-  // Europe — library; without a library date, 8 years from the first EU authorisation (EMA or MRI)
+  // Europe — data protection 8 years from the first EU authorisation (EMA or MRI); an orphan medicine
+  // (authorised as orphan, EMA) 10 years of market exclusivity from its authorisation. The library's
+  // date is used when the authorisation is not known, and shown next to the calculation when it differs.
   if (want("EU")) {
-    let dp = libraryFact(r.eu.dataProtection, "Library");
-    if (dp.state === "unknown") {
-      const firsts = [
-        ema?.reference?.authorised ? { date: ema.reference.authorised, name: `EMA: ${ema.reference.name}` } : null,
-        mriFirst ? { date: mriFirst.date, name: `MRI: ${mriFirst.name}` } : null,
-      ].filter((x): x is { date: string; name: string } => !!x);
-      const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
-      if (first) dp = fact(addMonths(first.date, 96), `${first.name} + 8 years`);
-    }
+    const lib = libraryFact(r.eu.dataProtection, "Library");
+    const firsts = [
+      ema?.reference?.authorised ? { date: ema.reference.authorised, name: `EMA: ${ema.reference.name}` } : null,
+      mriFirst ? { date: mriFirst.date, name: `MRI: ${mriFirst.name}` } : null,
+    ].filter((x): x is { date: string; name: string } => !!x);
+    const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
+    const orphan = latest((ema?.orphan ?? []).map((o) => ({ date: o.end, name: o.medicine.name, from: o.medicine.authorised })));
+    let dp = lib;
+    if (orphan) dp = fact(orphan.date, `Orphan medicine · ${orphan.name} ${orphan.from ? formatDate(orphan.from) : ""} + 10 years`.replace("  ", " "));
+    else if (first) dp = fact(addMonths(first.date, 96), `${first.name} ${formatDate(first.date)} + 8 years`);
+    if (dp !== lib && lib.state === "date" && lib.date && lib.date !== dp.date) dp = { ...dp, source: `${dp.source} · library: ${formatDate(lib.date)}` };
     row("EU", "EU", "Europe", libMolecule("EU"), dp, libraryOthers(r, "EU", mol, filings));
   }
 
