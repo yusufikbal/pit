@@ -19,6 +19,8 @@ import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } f
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
 import { Flag } from "./Flag";
 import type { OrphanDesignation } from "@/lib/ema/orphan";
+import { checkRecord, type LibraryIssue } from "@/lib/library/check";
+import { IssueRow } from "./LibraryCheckPanel";
 import { mriFirstAuthorisation, mriProductsFor, isGenericProduct, type MriData, type MriProduct } from "@/lib/mri/model";
 import { LibraryPanel } from "./LibraryPanel";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
@@ -333,6 +335,11 @@ function RecordPage({
     [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data, components],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
+  // The library's dates against the official data loaded for this page (EPO families, EMA, MRI).
+  const check = useMemo(
+    () => (family.data || eu ? checkRecord({ record: r, today, family: family.data ?? null, ema: eu, mriFirst, foundMolecule: foundEp }) : null),
+    [r, today, family.data, eu, mriFirst, foundEp],
+  );
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||
@@ -342,6 +349,7 @@ function RecordPage({
 
   return (
     <div className="space-y-12">
+      {!loading && check && check.issues.length > 0 && <LibraryCheckNotice issues={check.issues} />}
       <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={moleculeInfo(r).kind === "combination" ? "Combination patent" : "Molecule patent"} />
       <EstimateTable rows={entry} today={today} loading={loading} />
 
@@ -1377,5 +1385,30 @@ function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: bo
         {!inList ? " · not in the library's patent list" : ""}
       </span>
     </div>
+  );
+}
+
+/** The library's values that the official data contradicts, above the PIT estimate. */
+function LibraryCheckNotice({ issues }: { issues: LibraryIssue[] }) {
+  const [open, setOpen] = useState(false);
+  const errors = issues.filter((i) => i.severity === "error").length;
+  const warnings = issues.length - errors;
+  const tone = errors ? "border-[#A12F2F]/25 bg-[#FDF4F4]" : "border-orange/30 bg-orange-50";
+  return (
+    <section aria-label="Library check" className={`overflow-hidden rounded-[10px] border ${tone}`}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 text-left">
+        <span className={`text-[14.5px] font-medium ${errors ? "text-[#A12F2F]" : "text-orange-text"}`}>
+          Library check: {[errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "", warnings ? `${warnings} to check` : ""].filter(Boolean).join(" · ")}
+        </span>
+        <span className="text-[13px] text-mute">The library may be wrong here: official data differs · {open ? "Hide" : "Show"}</span>
+      </button>
+      {open && (
+        <ul className="divide-y divide-line border-t border-line bg-white">
+          {issues.map((i, n) => (
+            <IssueRow key={n} issue={i} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

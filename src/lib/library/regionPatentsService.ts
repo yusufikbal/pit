@@ -1,0 +1,62 @@
+import "server-only";
+import { addMonths } from "../dates";
+import { EpoError } from "../epo/errors";
+import type { PatentFamily } from "../epo/familyParser";
+import { buildLatinResult } from "../latin/buildLatin";
+import { normalizePatentNumber } from "../patentNumber";
+import { getFamilyWithLegal } from "../services/familyService";
+import { grantedSpcs, spcEvents } from "../spc/fromLegal";
+import { EPO_NOT_FOUND } from "./check";
+import type { DrugRegionPatents } from "./regions";
+
+/** The family's PCT application and the national-phase deadline (earliest priority + 30 months). */
+function pctOf(fam: PatentFamily) {
+  const wo = fam.members.find((m) => m.publication.country === "WO");
+  const priorities = fam.members.flatMap((m) => m.priorities.map((p) => p.date)).filter((d): d is string => !!d).sort();
+  const filingDate = wo?.application?.date ?? null;
+  if (!wo) return null;
+  const start = priorities[0] ?? filingDate;
+  return {
+    wo: `WO${wo.publication.docNumber}${wo.publication.kind ?? ""}`,
+    filingDate,
+    priorityDate: priorities[0] ?? null,
+    deadline: start ? addMonths(start, 30) : null,
+  };
+}
+
+/** One EP patent of a drug: its US, Canadian and Latin American family members, PCT route, EP filing date and granted SPCs. */
+export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
+  try {
+    const num = normalizePatentNumber(ep);
+    const fam = await getFamilyWithLegal(num);
+    const now = new Date();
+    const ca = buildLatinResult(fam, num.display, num.number, now, "canada");
+    const la = buildLatinResult(fam, num.display, num.number, now, "latin");
+    const us = buildLatinResult(fam, num.display, num.number, now, "us");
+    return {
+      ep,
+      us: [...us.direct, ...us.related],
+      canada: [...ca.direct, ...ca.related],
+      latin: [...la.direct, ...la.related],
+      pct: pctOf(fam),
+      epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
+      spc: grantedSpcs(spcEvents(fam)),
+      error: null,
+    };
+  } catch (e) {
+    const msg = e instanceof EpoError && e.code === "PATENT_NOT_FOUND" ? EPO_NOT_FOUND : e instanceof EpoError ? e.message : "Not retrieved.";
+    if (!(e instanceof EpoError)) console.error("[PIT] drug-regions", ep, e);
+    return { ep, us: [], canada: [], latin: [], pct: null, epFiling: null, spc: [], error: msg };
+  }
+}
+
+/** Several EP numbers, three at a time, in the order given. */
+export async function regionPatentsMany(eps: string[]): Promise<DrugRegionPatents[]> {
+  const out: DrugRegionPatents[] = [];
+  let next = 0;
+  async function worker() {
+    while (next < eps.length) out.push(await regionPatents(eps[next++]));
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  return out.sort((a, b) => eps.indexOf(a.ep) - eps.indexOf(b.ep));
+}

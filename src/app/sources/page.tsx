@@ -132,6 +132,11 @@ export default async function SourcesPage() {
             Generic entry: best case = molecule patent (with SPC / CSP) and regulatory protection; worst case = also every restrictive
             patent still running (patents the library marks out of scope or not infringed are left out).
           </li>
+          <li>
+            Library check: the library&apos;s dates against official data. Patent ends against filing date + 20 years (Türkiye has no SPC);
+            EU molecule-patent ends at most first EU authorisation + 15 years and term + 5 years (+ 6 months paediatric); EU data protection as
+            above; EP numbers unknown to the EPO. Dates within 45 days count as the same.
+          </li>
         </ul>
         <p className="mt-6 text-[13.5px] text-mute">These are not official statements. Not legal advice; verify at the office concerned.</p>
       </main>
