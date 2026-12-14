@@ -8,12 +8,15 @@ import { sessionSecret, verifySession } from "@/lib/auth/session";
  * site stays closed. Pages redirect to /login; API routes answer 401.
  */
 const PUBLIC = new Set(["/login", "/api/auth/login", "/api/auth/logout"]);
+/** Called by Vercel Cron without a session; the route itself requires CRON_SECRET. */
+const CRON = new Set(["/api/cron/library-check-mail"]);
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const secret = sessionSecret();
   const session = secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
 
+  if (CRON.has(pathname)) return NextResponse.next();
   if (PUBLIC.has(pathname)) {
     if (session && pathname === "/login") return NextResponse.redirect(new URL("/", req.url));
     return NextResponse.next();

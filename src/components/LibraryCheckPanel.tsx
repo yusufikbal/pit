@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { IssueSeverity, LibraryIssue, RecordCheck } from "@/lib/library/check";
+import { buildCheckWorkbook, checkReportFileName } from "@/lib/library/checkReport";
 import type { Library } from "@/lib/library/model";
+import { FULL_CHECK_EVENT, ReportMailBox } from "./ReportMailBox";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 
 type Filter = "all" | IssueSeverity;
@@ -64,6 +66,8 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
       window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
     }
     setRunning(false);
+    // A full run that was not stopped: the e-mail box sends the report if that option is on.
+    if (!only && !stop.current) window.dispatchEvent(new Event(FULL_CHECK_EVENT));
   };
 
   const withIssues = useMemo(() => {
@@ -84,16 +88,19 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
   const target = records.length;
   const pct = target ? Math.round((total / target) * 100) : 0;
 
-  const csv = () => {
-    const rows = [["Medicine", "Excel row", "Severity", "Region", "Field", "Library", "Official data", "Problem", "Source"]];
-    for (const x of [...results].sort((a, b) => a.row - b.row))
-      for (const i of x.issues) rows.push([x.title, String(x.row), LABEL[i.severity], i.region ?? "", i.field, i.library, i.official, i.message, i.source]);
-    const text = "﻿" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const excel = () => {
+    const generatedAt = new Date().toISOString();
+    const bytes = buildCheckWorkbook(results, {
+      libraryFile: library?.meta.fileName ?? null,
+      libraryUpdatedAt: library?.meta.updatedAt ?? null,
+      libraryRecords: records.length,
+      generatedAt,
+    });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-    a.download = `pit-library-check-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.href = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = checkReportFileName(generatedAt);
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   return (
@@ -121,9 +128,9 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
               {results.length ? "Check again" : `Check ${records.length || ""} medicines`}
             </button>
           )}
-          {all.length > 0 && !running && (
-            <button type="button" onClick={csv} className="h-10 rounded-[8px] border border-line px-4 text-[14px] font-medium text-ink hover:border-ink/40">
-              Download CSV
+          {results.length > 0 && !running && (
+            <button type="button" onClick={excel} className="h-10 rounded-[8px] border border-line px-4 text-[14px] font-medium text-ink hover:border-ink/40">
+              Download Excel
             </button>
           )}
         </span>
@@ -141,7 +148,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
             {running && <span className="size-4 animate-spin rounded-full border-2 border-orange/25 border-t-orange" aria-hidden />}
           </div>
           <p className="mt-2 text-[13.5px]">
-            <span className="font-medium text-[#A12F2F]">{errors} errors</span> · <span className="font-medium text-orange-text">{warnings} to check</span> ·{" "}
+            <span className="font-medium text-[#A12F2F]">{errors} {errors === 1 ? "error" : "errors"}</span> · <span className="font-medium text-orange-text">{warnings} to check</span> ·{" "}
             <span className="text-mute">
               in {affected} of {results.length} medicines{last && !running ? ` · last run ${formatDateTime(last)}` : ""}
             </span>
@@ -206,6 +213,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
           </ul>
         </div>
       )}
+      <ReportMailBox canSend={results.length > 0 && !running} />
     </section>
   );
 }

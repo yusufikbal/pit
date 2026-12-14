@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Globe2, Pill } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addMonths, formatDate, todayIso } from "@/lib/dates";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
@@ -308,7 +308,10 @@ function RecordPage({
   }, [family.data]);
   const ingredientsParam = encodeURIComponent(r.ingredients.join(","));
   const ema = useEma(has("EU"));
-  const mri = useShared<MriData | null>(has("EU") ? "/api/mri" : null);
+  const mriShared = useShared<MriData | null>(has("EU") ? "/api/mri" : null);
+  // After an MRI export is uploaded on this page, its fresh data replaces the shared copy.
+  const [mriFresh, setMriFresh] = useState<MriData | null>(null);
+  const mri = { ...mriShared, data: mriFresh ?? mriShared.data };
   const orphanDesignations = useShared<OrphanDesignation[]>(has("EU") ? `/api/ema-orphan?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const hc = useShared<HcRegisters>(has("CA") ? "/api/canada-register" : null);
   const hcReg = useShared<{ meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null>(has("CA") ? `/api/hc-patents?ingredients=${ingredientsParam}` : null);
@@ -372,7 +375,14 @@ function RecordPage({
           <Fold title="Europe" source="EMA medicines data · uploaded MRI exports">
             <div className="space-y-8">
               <EuRegulatory record={r} ema={ema} today={today} designations={orphanDesignations} />
-              <MriBlock products={mriProducts} first={mriFirst?.product ?? null} uploaded={!!mri.data} today={today} />
+              <MriBlock
+                products={mriProducts}
+                first={mriFirst?.product ?? null}
+                uploaded={!!mri.data}
+                today={today}
+                record={r}
+                onUploaded={(data) => setMriFresh(data)}
+              />
             </div>
           </Fold>
         )}
@@ -1304,7 +1314,108 @@ function UsRegulatory({ us, today }: { us: { data: UsResult | null; error: strin
 
 /* ---------------- Europe: decentralised / mutual recognition (uploaded MRI exports) ---------------- */
 
-function MriBlock({ products, first, uploaded, today }: { products: MriProduct[]; first: MriProduct | null; uploaded: boolean; today: string }) {
+const MRI_SEARCH = "https://mri-production.cts-mrp.eu/product-search";
+
+/** The substance to type into the MRI search: a combination's products also come up under its first substance. */
+const mriTerm = (r: LibraryRecord) => (r.ingredients.length > 1 ? [...r.ingredients].sort((a, b) => a.localeCompare(b))[0] : r.ingredients[0]) ?? r.title;
+
+/**
+ * Search in MRI: copies the substance and opens the MRI product index (it exports only the rows on
+ * screen and takes no search from the address). The export is uploaded right here and added to
+ * PIT's MRI data, for every medicine.
+ */
+function MriSearch({ record, onUploaded }: { record: LibraryRecord; onUploaded: (data: MriData) => void }) {
+  const term = mriTerm(record);
+  const [state, setState] = useState<{ s: "idle" | "busy" | "done" | "error"; text?: string }>({ s: "idle" });
+  const [copied, setCopied] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const copy = () => {
+    void navigator.clipboard
+      ?.writeText(term)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => undefined);
+  };
+  const upload = async (files: File[]) => {
+    setState({ s: "busy", text: files.length > 1 ? `Adding ${files.length} files…` : "Adding the export…" });
+    let read = 0;
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/mri/upload?mode=publish", { method: "POST", body: fd, credentials: "same-origin" });
+        const b = (await res.json().catch(() => ({}))) as { ok?: boolean; data?: { rows: number }; error?: { message: string } };
+        if (!res.ok || !b.ok) throw new Error(`${files.length > 1 ? `${file.name}: ` : ""}${b.error?.message ?? `HTTP ${res.status}`}`);
+        read += b.data?.rows ?? 0;
+      }
+      const fresh = (await fetch("/api/mri", { cache: "no-store" }).then((r) => r.json())) as { ok: boolean; data?: MriData | null };
+      if (fresh.ok && fresh.data) onUploaded(fresh.data);
+      const mine = fresh.data ? mriProductsFor(record.ingredients, fresh.data).length : 0;
+      setState({ s: "done", text: `${read} products added to PIT · ${mine} with exactly these active substances.` });
+    } catch (e) {
+      setState({ s: "error", text: (e as Error).message });
+    } finally {
+      if (input.current) input.current.value = "";
+    }
+  };
+  return (
+    <div className="mb-4 rounded-[10px] border border-line bg-sand/50 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={MRI_SEARCH}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={copy}
+          className="inline-flex h-9 items-center rounded-[8px] bg-ink px-3.5 text-[13.5px] font-medium text-white hover:bg-black"
+        >
+          1 · Search “{term}” in MRI ↗
+        </a>
+        <label
+          className={`inline-flex h-9 cursor-pointer items-center rounded-[8px] border border-line bg-white px-3.5 text-[13.5px] font-medium text-ink hover:border-ink/40 ${
+            state.s === "busy" ? "pointer-events-none opacity-50" : ""
+          }`}
+        >
+          {state.s === "busy" ? state.text : "2 · Upload the MRI export"}
+          <input
+            ref={input}
+            type="file"
+            multiple
+            accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="sr-only"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              if (files.length) void upload(files);
+            }}
+          />
+        </label>
+        {copied && <span className="text-[12.5px] text-mute">“{term}” copied: paste it into the MRI search.</span>}
+      </div>
+      <p className="mt-2 text-[12.5px] text-mute">
+        In MRI: paste the name, search, show the most rows per page, then export to Excel. PIT adds the export to its MRI data.
+      </p>
+      {state.s === "done" && <p className="mt-1.5 text-[13px] font-medium text-[#256B42]">{state.text}</p>}
+      {state.s === "error" && <p className="mt-1.5 text-[13px] text-[#A12F2F]">{state.text}</p>}
+    </div>
+  );
+}
+
+function MriBlock({
+  products,
+  first,
+  uploaded,
+  today,
+  record,
+  onUploaded,
+}: {
+  products: MriProduct[];
+  first: MriProduct | null;
+  uploaded: boolean;
+  today: string;
+  record: LibraryRecord;
+  onUploaded: (data: MriData) => void;
+}) {
   return (
     <Block
       title="Decentralised / mutual recognition · MRI"
@@ -1314,6 +1425,7 @@ function MriBlock({ products, first, uploaded, today }: { products: MriProduct[]
         </a>
       }
     >
+      <MriSearch record={record} onUploaded={onUploaded} />
       {!uploaded ? (
         <p className="text-[14px] text-mute">No MRI export uploaded yet.</p>
       ) : !products.length ? (
