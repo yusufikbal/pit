@@ -14,7 +14,8 @@
  */
 import { addMonths, formatDate } from "../dates";
 import type { EuProtection } from "../ema/medicines";
-import { moleculeInfo } from "./entry";
+import { moleculeInfo, patentTypeMap } from "./entry";
+import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "./patentType";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "./model";
 import type { DrugRegionPatents } from "./regions";
 
@@ -53,6 +54,8 @@ export interface CheckInputs {
   mriFirst: { date: string; name: string } | null;
   /** Molecule patent identified by PIT when the library names none. */
   foundMolecule?: string | null;
+  /** What each EP patent protects, read from its first claim (EPO full text). */
+  types?: PatentTypeInfo[] | null;
 }
 
 /** The answer drug-regions gives for an EP number the EPO has no family for. */
@@ -158,7 +161,7 @@ function compareEnd(written: string, pat: Patent, spcAllowed: boolean): { severi
 
 const UNUSABLE_FLAGS = new Set(["revoked", "withdrawn", "invalid", "expired"]);
 
-export function checkRecord({ record: r, today, family, ema, mriFirst, foundMolecule }: CheckInputs): RecordCheck {
+export function checkRecord({ record: r, today, family, ema, mriFirst, foundMolecule, types }: CheckInputs): RecordCheck {
   const issues: LibraryIssue[] = [];
   const add = (i: LibraryIssue) => issues.push(i);
   const { notFound, unchecked } = lookups(r, family);
@@ -167,8 +170,25 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
   for (const ep of notFound)
     add({ severity: "error", region: null, field: ep, library: ep, official: "Not found at the EPO", message: "The EPO has no patent family for this number. Check the number in the library.", source: "EPO OPS" });
 
-  // 2. Molecule patent
-  const info = moleculeInfo(r);
+  // 2. Molecule patent: the one whose first claim is the compound.
+  const typeList = types ?? [];
+  const info = moleculeInfo(r, types ? patentTypeMap(types) : undefined);
+  const claimOf = (ep: string | null | undefined) => (ep ? typeList.find((t) => t.ep.replace(/[A-Z]\d?$/, "") === ep.replace(/[A-Z]\d?$/, "")) : undefined);
+  if (info.rejected?.patent.ep) {
+    const bad = claimOf(info.rejected.patent.ep);
+    const good = info.patent?.ep ? claimOf(info.patent.ep) : undefined;
+    add({
+      severity: "error",
+      region: null,
+      field: info.kind === "combination" ? "Combination patent" : "Molecule patent",
+      library: `${info.rejected.patent.ep}${info.rejected.patent.subject ? ` · ${info.rejected.patent.subject.slice(0, 40)}` : ""}`,
+      official: `${PATENT_TYPE_LABEL[info.rejected.type]} patent. Claim 1 (${bad?.publication ?? info.rejected.patent.ep}): “${bad?.claim ?? ""}”`,
+      message: info.patent?.ep
+        ? `${info.rejected.patent.ep} is not the molecule patent: its first claim is a ${PATENT_TYPE_LABEL[info.rejected.type].toLowerCase()}. The molecule patent is ${info.patent.ep} (claim 1: “${good?.claim?.slice(0, 90) ?? "compound"}”).`
+        : `${info.rejected.patent.ep} is not the molecule patent: its first claim is a ${PATENT_TYPE_LABEL[info.rejected.type].toLowerCase()}. No patent in the library claims the compound: add the molecule patent.`,
+      source: "EPO full text (claims)",
+    });
+  }
   const molLib = info.patent;
   const molEp = molLib?.ep ?? (info.kind === "molecule" ? (foundMolecule ?? null) : null);
   const mol = molLib && molLib.flag && UNUSABLE_FLAGS.has(molLib.flag) ? null : patentData(molEp, family);

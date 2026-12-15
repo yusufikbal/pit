@@ -5,9 +5,10 @@ import { mriFirstAuthorisation, mriProductsFor } from "../mri/model";
 import { loadMri } from "../mri/store";
 import { todayIso } from "../dates";
 import { checkRecord, type RecordCheck } from "./check";
-import { moleculePatent } from "./entry";
+import { moleculePatent, patentTypeMap } from "./entry";
 import type { Library, LibraryRecord } from "./model";
 import { findMoleculePatent } from "./moleculeService";
+import { recordPatentTypes } from "./patentTypeService";
 import { regionPatentsMany } from "./regionPatentsService";
 import { readRaw, writeRaw } from "./store";
 
@@ -38,10 +39,13 @@ async function saveResult(lib: Library, result: RecordCheck) {
 
 /** Checks one library record against the EPO families, EMA medicines data and the uploaded MRI exports. */
 export async function checkLibraryRecord(lib: Library, r: LibraryRecord): Promise<RecordCheck> {
+  // What each named patent protects (claim 1): the molecule patent must claim the compound.
+  const types = await recordPatentTypes(r);
+  const typeMap = patentTypeMap(types);
   let found: string | null = null;
-  if (!moleculePatent(r)) {
+  if (!moleculePatent(r, typeMap)) {
     try {
-      const f = await findMoleculePatent(r);
+      const f = await findMoleculePatent(r, false, typeMap);
       if (f.ep && (f.confidence === "high" || f.confidence === "medium")) found = f.ep;
     } catch {
       /* not found: the molecule patent is not checked */
@@ -60,7 +64,10 @@ export async function checkLibraryRecord(lib: Library, r: LibraryRecord): Promis
     ema: ema ? euProtection(r.ingredients, ema) : null,
     mriFirst: mriFirstAuthorisation(mriProductsFor(r.ingredients, mri)),
     foundMolecule: found,
+    types,
   });
+  const unread = types.filter((t) => t.type === "unknown" && t.note && !/no full-text claims/i.test(t.note));
+  for (const t of unread) result.unchecked.push(`${t.ep} claim 1: ${t.note}`);
   if (!ema) result.unchecked.push("EMA medicines data: not reachable");
   await saveResult(lib, result).catch((e) => console.warn("[PIT] library check store", (e as Error).message));
   return result;

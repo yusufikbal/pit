@@ -3,12 +3,14 @@ import { patentsForIngredients } from "../canada/patentRegister";
 import { loadPatentRegister } from "../canada/patentRegisterStore";
 import { getFamilyWithLegal } from "../services/familyService";
 import { getUsOrangeBook } from "../us/fetch";
-import { moleculePatent } from "./entry";
+import { moleculePatent, type PatentTypes } from "./entry";
 import type { LibraryRecord } from "./model";
 import { pickMolecule, type EpCandidate, type MoleculeFind } from "./moleculeFinder";
+import { PATENT_TYPE_LABEL } from "./patentType";
+import { getPatentType } from "./patentTypeService";
 import { readRaw, writeRaw } from "./store";
 
-const STORE = "pit-library/molecule-patents.json";
+const STORE = "pit-library/molecule-patents-v2.json";
 type Saved = Record<string, MoleculeFind & { at: string }>;
 let cache: Saved | null = null;
 
@@ -41,8 +43,8 @@ async function epMembers(epodoc: string): Promise<{ ep: string; filingDate: stri
  * The molecule patent of a library record: the library's own (by subject or date), else found
  * through the Orange Book substance patents and Health Canada's medicinal-ingredient patents.
  */
-export async function findMoleculePatent(r: LibraryRecord, refresh = false): Promise<MoleculeFind> {
-  const own = moleculePatent(r);
+export async function findMoleculePatent(r: LibraryRecord, refresh = false, types?: PatentTypes): Promise<MoleculeFind> {
+  const own = moleculePatent(r, types);
   if (own?.ep) return { ep: own.ep, via: "Patent library", confidence: "library", check: "named in the library", termEnd: null, candidates: [] };
   const key = `${r.title}|${r.tr.molecule.raw}|${r.eu.molecule.raw}`;
   if (!refresh) {
@@ -73,7 +75,18 @@ export async function findMoleculePatent(r: LibraryRecord, refresh = false): Pro
       /* family not found for this number */
     }
   }
-  const find = pickMolecule(r, candidates);
+  // The molecule patent claims the compound: a candidate whose first claim is a formulation, salt,
+  // use or process is passed over for the next one that fits the dates.
+  const passed = new Set<string>();
+  let find = pickMolecule(r, candidates);
+  while (find.ep && passed.size < 4) {
+    const t = await getPatentType(find.ep);
+    if (t.type === "compound" || t.type === "unknown") break;
+    passed.add(find.ep);
+    const note = `${find.ep} claims a ${PATENT_TYPE_LABEL[t.type].toLowerCase()}, not the compound`;
+    find = pickMolecule(r, candidates.filter((c) => !passed.has(c.ep)));
+    if (!find.ep) find = { ...find, check: note };
+  }
   if (sources.length) await save(key, find);
   return find;
 }

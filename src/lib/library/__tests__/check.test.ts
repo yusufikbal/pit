@@ -147,3 +147,42 @@ describe("library check: separate TR / EU ends", () => {
     expect(issues).toEqual([]);
   });
 });
+
+describe("library check: molecule patent by claim 1", () => {
+  // Cariprazine: EP1663996 claims the compound (filed 2004); EP2317852 claims a formulation (filed 2009).
+  // Both end around 2029 in the EU, so the library date alone points at the wrong one.
+  const cariprazine = (): LibraryRecord =>
+    base({
+      title: "Cariprazine",
+      ingredients: ["Cariprazine"],
+      tr: { molecule: date("2024-08-02"), dataProtection: empty },
+      eu: { molecule: date("2029-07-13", "SPC"), dataProtection: date("2025-07-13") },
+      patents: [patent("EP2317852B1", "2029-07-13", "Formulation"), patent("EP1663996B1", "2024", "Piperazine derivatives")],
+    });
+  const fams = [fam("EP2317852B1", "2009-07-13"), fam("EP1663996B1", "2004-08-02")];
+  const types = [
+    { ep: "EP2317852B1", type: "formulation" as const, publication: "EP2317852B1", claim: "A pharmaceutical formulation comprising trans-4-{2-[4-(2,3-dichlorophenyl)-piperazin-1-yl]-ethyl} …" },
+    { ep: "EP1663996B1", type: "compound" as const, publication: "EP1663996B1", claim: "A compound of formula (I) …" },
+  ];
+
+  it("without claims, the date picks the formulation patent (the reported error)", () => {
+    const issues = checkRecord({ record: cariprazine(), today, family: fams, ema: ema("2017-07-13"), mriFirst: null }).issues;
+    expect(issues.some((i) => i.source.includes("EP2317852B1"))).toBe(true);
+  });
+
+  it("with claim 1, the formulation patent is set aside and the compound patent is checked", () => {
+    const res = checkRecord({ record: cariprazine(), today, family: fams, ema: ema("2017-07-13"), mriFirst: null, types });
+    const flagged = res.issues.find((i) => i.source === "EPO full text (claims)");
+    expect(flagged).toMatchObject({ severity: "error", field: "Molecule patent" });
+    expect(flagged!.message).toMatch(/EP2317852B1 is not the molecule patent: its first claim is a formulation\. The molecule patent is EP1663996B1/);
+    // The EU date 13.07.2029 fits EP1663996: term 02.08.2024, SPC to authorisation + 15 years at most term + 5 years.
+    expect(res.issues.filter((i) => i.field === "Molecule patent" && i.region === "EU")).toEqual([]);
+  });
+
+  it("no compound patent in the library: says so", () => {
+    const r = cariprazine();
+    r.patents = r.patents.slice(0, 1);
+    const res = checkRecord({ record: r, today, family: fams.slice(0, 1), ema: ema("2017-07-13"), mriFirst: null, types: types.slice(0, 1) });
+    expect(res.issues[0].message).toMatch(/No patent in the library claims the compound/);
+  });
+});

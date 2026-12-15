@@ -11,7 +11,8 @@ import type { LatinApplication, LatinTone } from "@/lib/latin/buildLatin";
 import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
-import { exactEnd, filingDates, isCombination, moleculeInfo, moleculePatent, restrictive } from "@/lib/library/entry";
+import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, restrictive } from "@/lib/library/entry";
+import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
@@ -291,11 +292,17 @@ function RecordPage({
   const [showText, setShowText] = useState(false);
   const has = (a: Area) => areas.includes(a);
   const list = patents ?? r.patents;
-  const own = useMemo(() => moleculePatent(r), [r]);
+  // What each named patent protects, read from its first claim: the molecule patent claims the compound.
+  const libEps = useMemo(() => [...new Set(r.patents.map((p) => p.ep).filter((x): x is string => !!x))].slice(0, 20), [r.patents]);
+  const typesRes = useShared<PatentTypeInfo[]>(libEps.length ? `/api/patent-types?eps=${encodeURIComponent(libEps.join(","))}` : null);
+  const typesReady = !libEps.length || typesRes.loaded;
+  const types = useMemo(() => patentTypeMap(typesRes.data), [typesRes.data]);
+  const info = useMemo(() => moleculeInfo(r, types), [r, types]);
+  const own = info.patent;
   // The library gives only the molecule patent's date: PIT looks for its number (Orange Book, Health Canada, EPO family).
-  const found = useShared<MoleculeFind>(own ? null : `/api/molecule-patent?title=${encodeURIComponent(r.title)}`);
+  const found = useShared<MoleculeFind>(own || !typesReady ? null : `/api/molecule-patent?title=${encodeURIComponent(r.title)}`);
   const foundEp = !own && found.data?.ep && found.data.confidence !== "low" ? found.data.ep : null;
-  const molReady = !!own || found.loaded;
+  const molReady = typesReady && (!!own || found.loaded);
   const eps = useMemo(
     () => [...new Set([...r.patents.map((p) => p.ep).filter((x): x is string => !!x), ...(foundEp ? [foundEp] : [])])],
     [r.patents, foundEp],
@@ -334,14 +341,16 @@ function RecordPage({
         us: us.data,
         foundMolecule: foundEp ? { ep: foundEp, via: found.data?.via ?? null, confidence: found.data?.confidence ?? "" } : null,
         components,
+        types,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data, components],
+    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data, components, types],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   // The library's dates against the official data loaded for this page (EPO families, EMA, MRI).
   const check = useMemo(
-    () => (family.data || eu ? checkRecord({ record: r, today, family: family.data ?? null, ema: eu, mriFirst, foundMolecule: foundEp }) : null),
-    [r, today, family.data, eu, mriFirst, foundEp],
+    () =>
+      family.data || eu ? checkRecord({ record: r, today, family: family.data ?? null, ema: eu, mriFirst, foundMolecule: foundEp, types: typesRes.data }) : null,
+    [r, today, family.data, eu, mriFirst, foundEp, typesRes.data],
   );
   const loading =
     !molReady ||
@@ -353,7 +362,7 @@ function RecordPage({
   return (
     <div className="space-y-12">
       {!loading && check && check.issues.length > 0 && <LibraryCheckNotice issues={check.issues} />}
-      <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={moleculeInfo(r).kind === "combination" ? "Combination patent" : "Molecule patent"} />
+      <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"} />
       <EstimateTable rows={entry} today={today} loading={loading} />
 
       <PatentSources
@@ -367,6 +376,7 @@ function RecordPage({
         hcReg={hcReg}
         today={today}
         found={!own ? found : null}
+        types={typesRes.data}
       />
 
       <section className="space-y-3">
@@ -686,8 +696,10 @@ function PatentSources({
   hcReg,
   today,
   found,
+  types,
 }: {
   found: { data: MoleculeFind | null; loaded: boolean } | null;
+  types: PatentTypeInfo[] | null;
   record: LibraryRecord;
   list: LibraryPatent[];
   areas: Area[];
@@ -737,6 +749,7 @@ function PatentSources({
             spcLoading={hasEps && areas.includes("EU") && !family.data && !family.error}
             found={found}
             filings={filingDates(family.data)}
+            types={types}
           />
         )}
         {active === "ob" && <ObPatents us={us} today={today} />}
@@ -759,6 +772,7 @@ function LibraryPatents({
   spcLoading,
   found,
   filings,
+  types,
 }: {
   record: LibraryRecord;
   list: LibraryPatent[];
@@ -767,8 +781,11 @@ function LibraryPatents({
   spcLoading: boolean;
   found: { data: MoleculeFind | null; loaded: boolean } | null;
   filings: Map<string, string>;
+  types: PatentTypeInfo[] | null;
 }) {
-  const own = moleculePatent(record);
+  const info = moleculeInfo(record, patentTypeMap(types));
+  const own = info.patent;
+  const claimOf = (ep: string | null) => (ep ? types?.find((t) => t.ep.replace(/[A-Z]\d?$/, "") === ep.replace(/[A-Z]\d?$/, "")) : undefined);
   const f = found?.data?.ep && found.data.confidence !== "low" ? found.data : null;
   const strip = (n: string) => n.replace(/[A-Z]\d?$/, "");
   const inList = f ? list.find((p) => p.ep && strip(p.ep) === strip(f.ep!)) : undefined;
@@ -795,6 +812,7 @@ function LibraryPatents({
                 {showTr && <th className={th}>Türkiye</th>}
                 <th className={th}>Ends</th>
                 <th className={th}>Subject</th>
+                <th className={th} title="What claim 1 protects (EPO full text)">Claim 1</th>
                 <th className={th}>Role</th>
               </tr>
             </thead>
@@ -805,14 +823,17 @@ function LibraryPatents({
                 const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
                 const dim = (!!year && year < new Date().getFullYear()) || (!!p.flag && p.flag !== "revoked-appeal");
                 const spc = p.ep && areas.includes("EU") ? spcByEp.get(p.ep) : undefined;
+                const claim = claimOf(p.ep);
                 const role =
                   p === mol
                     ? own
-                      ? moleculeInfo(record).label
+                      ? `${info.label}${info.byClaims ? " · by claim 1" : ""}`
                       : "Molecule patent · identified by PIT"
-                    : restrictive(p)
-                      ? "Restrictive"
-                      : "Not restrictive (library)";
+                    : p === info.rejected?.patent
+                      ? "Not the molecule patent (claim 1)"
+                      : restrictive(p)
+                        ? "Restrictive"
+                        : "Not restrictive (library)";
                 return (
                   <tr key={`${p.ep ?? p.tr ?? p.wo}-${i}`} className={`border-t border-line align-top transition-colors hover:bg-sand/40 ${dim ? "text-ink/55" : "text-ink"}`}>
                     <td className={`${td} whitespace-nowrap`}>
@@ -840,7 +861,14 @@ function LibraryPatents({
                       {p.flag === "revoked-appeal" && <span className="block text-[12px] font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>}
                     </td>
                     <td className="py-2.5 pr-4">{p.subject ?? "—"}</td>
-                    <td className={`${td} text-[12.5px] whitespace-nowrap ${p === mol ? "font-semibold text-orange-text" : "text-mute"}`}>{role}</td>
+                    <td className={`${td} text-[12.5px] whitespace-nowrap`} title={claim?.claim ?? claim?.note ?? undefined}>
+                      {!p.ep ? "—" : !types ? <span className="animate-pulse text-mute">…</span> : (
+                        <span className={claim?.type === "compound" ? "font-medium text-ink" : claim?.type === "unknown" || !claim ? "text-mute" : "text-ink"}>
+                          {PATENT_TYPE_LABEL[claim?.type ?? "unknown"]}
+                        </span>
+                      )}
+                    </td>
+                    <td className={`${td} text-[12.5px] whitespace-nowrap ${p === mol ? "font-semibold text-orange-text" : p === info.rejected?.patent ? "font-medium text-[#A12F2F]" : "text-mute"}`}>{role}</td>
                   </tr>
                 );
               })}

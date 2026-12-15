@@ -19,6 +19,7 @@ import type { EuProtection } from "../ema/medicines";
 import type { UsResult } from "../us/orangeBook";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "./model";
 import type { DrugRegionPatents } from "./regions";
+import type { PatentTypeInfo } from "./patentType";
 import { patentEnd } from "./status";
 
 /** One protection as the sources give it. */
@@ -117,11 +118,23 @@ const FORMULATION = /\b(form[üu]lasyon\w*|formulation\w*|dosage|doz\w*|kristal\
 
 export type MoleculeKind = "molecule" | "combination" | "component";
 
+/** What each EP patent protects, read from its first claim: EP number without kind code → type. */
+export type PatentTypes = ReadonlyMap<string, PatentTypeInfo["type"]>;
+
+export function patentTypeMap(list: PatentTypeInfo[] | null | undefined): PatentTypes | undefined {
+  if (!list) return undefined;
+  return new Map(list.map((t) => [t.ep.replace(/[A-Z]\d?$/, ""), t.type]));
+}
+
 export interface MoleculeInfo {
   patent: LibraryPatent | null;
   kind: MoleculeKind;
   /** "Molecule patent", "Combination patent" or "Molecule patent (component)". */
   label: string;
+  /** The patent the library notes point to, set aside because its first claim is not the molecule. */
+  rejected?: { patent: LibraryPatent; type: PatentTypeInfo["type"] };
+  /** Chosen by its first claim (EPO), not by the library notes. */
+  byClaims?: boolean;
 }
 
 export const isCombination = (r: Pick<LibraryRecord, "ingredients">) => r.ingredients.length > 1;
@@ -142,29 +155,63 @@ function byMoleculeDate(r: LibraryRecord, list: LibraryPatent[]): LibraryPatent 
 }
 
 const endKey = (p: LibraryPatent) => p.expiry.date ?? p.expiry.eu ?? (p.expiry.year ? `${p.expiry.year}-12-31` : "");
+/** The library subject names the substance itself, not a form, use or process of it. */
+const moleculeSubject = (p: LibraryPatent) => !!p.subject && MOLECULE.test(p.subject) && !FORMULATION.test(p.subject);
+
+/** Patent types a combination's own patent can have (a composition of the actives). */
+const COMBO_TYPES = new Set(["formulation", "combination", "other", "unknown"]);
 
 /**
  * The patent behind the library's molecule-patent date. For a combination: the combination patent
  * (by subject); without one, the molecule patent of a component. For a single substance: by subject
  * (API, molecule, compound …), else the patent ending on the molecule date.
+ *
+ * With the patents' first claims (`types`), a patent whose claim 1 is not the compound (a
+ * formulation, salt, use, process) is never the molecule patent: the compound patent named in the
+ * library is taken instead, and the set-aside one is reported.
  */
-export function moleculeInfo(r: LibraryRecord): MoleculeInfo {
+export function moleculeInfo(r: LibraryRecord, types?: PatentTypes): MoleculeInfo {
   const eps = r.patents.filter((p) => p.ep);
+  const typeOf = (p: LibraryPatent) => (p.ep && types ? (types.get(epKey(p.ep)) ?? "unknown") : "unknown");
+  const fits = (p: LibraryPatent, ok: (t: string) => boolean) => ok(typeOf(p));
+  const isCompound = (t: string) => t === "compound";
+  const notCompoundKnown = (p: LibraryPatent) => !!types && typeOf(p) !== "unknown" && typeOf(p) !== "compound";
+  /** Compound patents: the one ending on the molecule date, else the earliest-ending one. */
+  const compoundPick = (list: LibraryPatent[]) => {
+    const compounds = list.filter((p) => fits(p, isCompound));
+    if (!compounds.length) return null;
+    return byMoleculeDate(r, compounds) ?? [...compounds].sort((a, b) => (endKey(a) || "9").localeCompare(endKey(b) || "9"))[0];
+  };
+
   if (isCombination(r)) {
     const combos = eps.filter((p) => p.subject && COMBINATION.test(p.subject));
-    if (combos.length) {
-      const pick = byMoleculeDate(r, combos) ?? [...combos].sort((a, b) => endKey(b).localeCompare(endKey(a)))[0];
+    const usable = types ? combos.filter((p) => fits(p, (t) => COMBO_TYPES.has(t))) : combos;
+    if (usable.length) {
+      const pick = byMoleculeDate(r, usable) ?? [...usable].sort((a, b) => endKey(b).localeCompare(endKey(a)))[0];
       return { patent: pick, kind: "combination", label: "Combination patent" };
     }
-    const component = eps.find((p) => p.subject && MOLECULE.test(p.subject)) ?? byMoleculeDate(r, eps.filter((p) => !FORMULATION.test(p.subject ?? "")));
-    return { patent: component ?? null, kind: "component", label: "Molecule patent (component)" };
+    const library = eps.find(moleculeSubject) ?? byMoleculeDate(r, eps.filter((p) => !FORMULATION.test(p.subject ?? "")));
+    if (library && notCompoundKnown(library)) {
+      const pick = compoundPick(eps);
+      return { patent: pick, kind: "component", label: "Molecule patent (component)", rejected: { patent: library, type: typeOf(library) }, byClaims: !!pick };
+    }
+    return { patent: library ?? (types ? compoundPick(eps) : null), kind: "component", label: "Molecule patent (component)", byClaims: !library && !!types };
   }
-  const bySubject = eps.find((p) => p.subject && MOLECULE.test(p.subject));
-  return { patent: bySubject ?? byMoleculeDate(r, eps), kind: "molecule", label: "Molecule patent" };
+
+  const library = eps.find(moleculeSubject) ?? byMoleculeDate(r, eps);
+  if (library && notCompoundKnown(library)) {
+    const pick = compoundPick(eps);
+    return { patent: pick, kind: "molecule", label: "Molecule patent", rejected: { patent: library, type: typeOf(library) }, byClaims: !!pick };
+  }
+  if (!library && types) {
+    const pick = compoundPick(eps);
+    if (pick) return { patent: pick, kind: "molecule", label: "Molecule patent", byClaims: true };
+  }
+  return { patent: library, kind: "molecule", label: "Molecule patent" };
 }
 
-export function moleculePatent(r: LibraryRecord): LibraryPatent | null {
-  return moleculeInfo(r).patent;
+export function moleculePatent(r: LibraryRecord, types?: PatentTypes): LibraryPatent | null {
+  return moleculeInfo(r, types).patent;
 }
 
 /**
@@ -240,6 +287,8 @@ export interface EntryInputs {
   foundMolecule?: { ep: string; via: string | null; confidence: string } | null;
   /** For a combination: the library's records of its single components. */
   components?: LibraryRecord[];
+  /** What each EP patent protects (first claim): the molecule patent must claim the compound. */
+  types?: PatentTypes;
 }
 
 const PENDING = new Set(["published", "undetermined", "grant-intended", "refusal-appealed"]);
@@ -285,10 +334,10 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us, foundMolecule, components }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us, foundMolecule, components, types }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
-  const info = moleculeInfo(r);
+  const info = moleculeInfo(r, types);
   const combo = info.kind !== "molecule";
   // A combination without its own combination patent: the latest component molecule patent.
   const comp = info.kind === "component" ? latestComponent(r, components ?? []) : null;
