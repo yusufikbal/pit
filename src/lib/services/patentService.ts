@@ -79,15 +79,29 @@ export async function getPatent(num: NormalizedPatentNumber, query: string, mode
   }
 
   // Live mode: real EPO data only — demo data is never substituted.
-  const { xml, constituents } = await fetchRegisterXml(num);
+  let { xml, constituents } = await fetchRegisterXml(num);
   let raw;
   try {
     raw = parseRegisterXml(xml);
   } catch (e) {
-    if (e instanceof RegisterParseError) {
-      throw new EpoError("EPO_API_UNAVAILABLE", "The EPO returned data that could not be interpreted.", 502, undefined, e.message);
+    if (!(e instanceof RegisterParseError)) throw e;
+    // The combined reply (biblio + events + procedural steps) could not be read: try the
+    // bibliographic data alone and report the missing parts, instead of showing nothing.
+    try {
+      xml = (await opsGet(`/rest-services/register/publication/epodoc/${encodeURIComponent(num.epodoc)}/biblio`, "application/register+xml, application/xml;q=0.9")).body;
+      raw = parseRegisterXml(xml);
+      const why = `Combined reply not readable (${e.message})`;
+      constituents = [
+        { name: "biblio", ok: true },
+        { name: "events", ok: false, message: why },
+        { name: "procedural-steps", ok: false, message: why },
+      ];
+      cache.set(num.epodoc, { xml, constituents });
+    } catch (e2) {
+      if (e2 instanceof EpoError) throw e2;
+      const detail = e2 instanceof RegisterParseError ? e2.message : e.message;
+      throw new EpoError("EPO_API_UNAVAILABLE", `The EPO returned data that could not be interpreted (${detail}).`, 502, undefined, detail);
     }
-    throw e;
   }
   // Present constituents according to what the response actually contained.
   const present = raw.constituentsPresent;

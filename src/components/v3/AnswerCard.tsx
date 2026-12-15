@@ -85,6 +85,10 @@ export function AnswerCard({
 }) {
   const asked = rows.filter((r) => question.targets.includes((r.key.startsWith("LA-") ? "LA" : r.key) as Target));
   const missingLa = question.targets.includes("LA") && !rows.some((r) => r.key.startsWith("LA-"));
+  // "When does it end?" is answered with the date and the two rights behind it.
+  const intents: Intent[] = question.intents.includes("expiry")
+    ? [...new Set<Intent>(["expiry", "molecule", "dataProtection", ...question.intents])]
+    : question.intents;
   return (
     <section aria-label="Answer" className="rounded-[10px] border-2 border-orange/40 bg-[#FFF8F2] p-5">
       <p className="flex items-center gap-1.5 text-[12px] font-semibold tracking-[0.08em] text-orange-text uppercase">
@@ -98,7 +102,7 @@ export function AnswerCard({
           <div key={row.key}>
             <h3 className="text-[14px] font-semibold text-ink">{row.label}</h3>
             <dl className="mt-1 space-y-1.5">
-              {question.intents.map((i) => {
+              {intents.map((i) => {
                 const a = answer(i, row, focus[row.key], today);
                 return (
                   <div key={i} className="grid gap-x-4 sm:grid-cols-[200px_1fr]">

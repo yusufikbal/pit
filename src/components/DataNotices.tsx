@@ -71,7 +71,7 @@ export function SiteFooter() {
           </button>
         </nav>
         <p className="text-[12px] text-black/40">
-          PIT Search Engine v2 · Not legal advice ·{" "}
+          PIT Search Engine · Not legal advice ·{" "}
           <a href="/status" className={footLink}>
             System status
           </a>
