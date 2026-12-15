@@ -1,6 +1,6 @@
 # Regression test results (15.12.2026)
 
-`npx vitest run` → 383 tests passing, 0 failing. `next build` → compiled.
+`npx vitest run` → 384 tests passing, 0 failing. `next build` → compiled.
 
 ## Reported cases (fixtures modelled on the live data of 15.12.2026)
 
@@ -23,6 +23,7 @@
 | 12 | `check.test.ts` · one-day difference reported | pass |
 | 13 | `entry.test.ts` · copy date shown; not listed in a copy = unknown | pass |
 | 14 | `entry.test.ts` · injection ignores tablet products; `moleculeService.test.ts` · tablet families not searched | pass |
+| 15 | `relations.test.ts` · MX national phase term from the PCT filing date (2041, not 2042) | pass |
 | 17 | `moleculeService.test.ts` · failed family look-up → search incomplete, not "no patent" | pass |
 
 ## Not yet covered

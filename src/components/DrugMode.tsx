@@ -498,7 +498,7 @@ const td = "py-2.5 pr-4 align-top";
 function EntryDate({ c, today }: { c: EntryCase; today: string }) {
   if (c.unknown) return <span className="font-medium text-[#8a5a00]">Assessment incomplete</span>;
   // Ended protections are not a market-entry conclusion: no "Now".
-  if (!c.date) return <span className="font-medium text-ink">{c.reason.startsWith("No ") ? "None on record" : "Ended"}</span>;
+  if (!c.date) return <span className="font-medium text-ink">{c.none ? "None on record" : "Ended"}</span>;
   if (/^\d{4}$/.test(c.date)) return <span className="font-semibold text-orange-text tabular">{c.date}</span>;
   return <D iso={c.date} today={today} />;
 }

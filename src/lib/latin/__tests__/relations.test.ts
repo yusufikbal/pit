@@ -34,6 +34,18 @@ describe("case 3 / 6: US term reference", () => {
     const us = buildLatinResult(fam, "EP4106724", "4106724", new Date("2026-12-15"), "us");
     const a = [...us.direct, ...us.related][0];
     expect(a.termEnd).toBe("2041-02-17");
-    expect(a.termBasis).toMatch(/earliest PCT filing/);
+    expect(a.termBasis).toMatch(/international filing date \(PCT\)/);
+  });
+});
+
+describe("PCT national phase term (all countries)", () => {
+  it("runs from the international filing date, not the national entry date", async () => {
+    const { termReference } = await import("../buildLatin");
+    // MX 2022009844 / CO 2022011728: national entry in 08.2022 of PCT/EP2021/053809 (filed 17.02.2021).
+    const mx = member(["MX", "2022009844"], ["MX", "2022009844", "2022-08-10"], [prio, pct809]);
+    expect(termReference([mx], "MX")).toEqual({ date: "2021-02-17", basis: "international filing date (PCT) + 20 years" });
+    // A direct national filing (no PCT) keeps its own filing date.
+    const ar = member(["AR", "121530"], ["AR", "P210100411", "2021-02-17"], [prio]);
+    expect(termReference([ar], "AR").date).toBe("2021-02-17");
   });
 });

@@ -253,21 +253,22 @@ export function relationOf(member: FamilyMember, ep: FamilyMember[]): "direct" |
 }
 
 /**
- * Term reference date. Most offices: the application's own filing date (for a PCT national phase
- * that is the international filing date). United States: the earliest PCT filing the application
- * claims, since continuations / national stages run from the earliest non-provisional filing
- * relied upon (US parent applications are not in this data: an estimate, PTA not included).
+ * Term reference date. A PCT national phase runs from the international filing date (PCT Art. 11(3)),
+ * not from the national entry date the national record may show: when an application claims a
+ * PCT application filed earlier than its own date, that PCT date is used, for every country. The
+ * United States additionally: continuations run from the earliest non-provisional filing relied
+ * upon — US parent applications are not in this data, so the result is labelled an estimate.
  */
-function termReference(members: FamilyMember[], country: string): { date: ISODate | null; basis: string | null } {
+export function termReference(members: FamilyMember[], country: string): { date: ISODate | null; basis: string | null } {
   const own = members.map((m) => m.application?.date).find(Boolean) ?? null;
-  if (country !== "US") return { date: own, basis: own ? "filing date + 20 years" : null };
   const pct = members
     .flatMap((m) => m.priorities)
     .filter((p) => p.country === "WO" && p.date)
     .map((p) => p.date!)
     .sort()[0];
-  if (pct && (!own || pct < own)) return { date: pct, basis: "earliest PCT filing claimed + 20 years (estimate: PTA, PTE, terminal disclaimers not included)" };
-  return { date: own, basis: own ? "US filing date + 20 years (estimate: parent applications, PTA, PTE not included)" : null };
+  const usNote = country === "US" ? " (estimate: US parent applications, PTA, PTE, terminal disclaimers not included)" : "";
+  if (pct && (!own || pct < own)) return { date: pct, basis: `international filing date (PCT) + 20 years${usNote}` };
+  return { date: own, basis: own ? `filing date + 20 years${usNote}` : null };
 }
 
 function displayApplication(d: DocRef | null, fallback: string): string {

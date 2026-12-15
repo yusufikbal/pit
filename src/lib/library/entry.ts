@@ -38,6 +38,8 @@ export interface EntryCase {
   date: string | null;
   reason: string;
   unknown?: boolean;
+  /** No date because nothing was ever on record (not because protection ended). */
+  none?: boolean;
 }
 
 export interface EntryRow {
@@ -116,6 +118,7 @@ function decide(
           reason: facts.some((x) => x.f.state === "ended" || x.f.state === "date")
             ? `${molName} and regulatory protection have ended (other rights: see worst case and scenarios)`
             : `No ${molName.toLowerCase()} or regulatory protection on record`,
+          none: !facts.some((x) => x.f.state === "ended" || x.f.state === "date"),
         }
       : { date: null, reason: facts.find((x) => x.f.state === "unknown")!.name + " not in the sources", unknown: true };
   const w = latest(others.filter((c) => sortKey(c.date) >= today));

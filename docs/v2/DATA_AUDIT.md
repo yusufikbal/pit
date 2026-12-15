@@ -40,6 +40,9 @@ result likely to mislead · **Medium** = inconsistent or unclear · **Low** = co
 | 13 | Medium | Canada | `canada/fetch.ts`, PIT Drug | Fallback copies used after a failed download, freshness not shown beside the result. | Canada data protection from an older copy. | Copy date and "live source unavailable" shown with the result. |
 | 14 | High | Product identity | `us/orangeBook.ts`, `entry.ts` | Orange Book matched by ingredient only: tablet products (Rybelsus, oral Wegovy) and their oral patents included for the injection. | Semaglutide - Injection lists oral dosing / SNAC patents. | Products filtered by the record's dosage form (Injection → injectable routes, Tablet → oral). |
 
+| 15 | High | Family terms (all modules) | `buildLatin.ts` · term | Found after deployment on the live data: national phase records give the **national entry date** as filing date; terms ran from it. | MX 2022009844 / CO 2022011728 (PCT/EP2021/053809, filed 17.02.2021) → 2042 instead of 17.02.2041. | Term from the international filing date when the application claims an earlier PCT (PCT Art. 11(3)), every country. |
+| 16 | Low | PIT Drug | `DrugMode.tsx` · `EntryDate` | "None on record" vs "Ended" decided from the reason text. | TR worst case "None on record" although protection had ended. | Explicit flag. |
+
 ## Shared architectural causes
 
 1. **Date fits used as identity** (molecule patent, library check tolerance).

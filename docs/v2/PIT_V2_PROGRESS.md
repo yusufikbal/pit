@@ -25,9 +25,10 @@ registry, legal / regulatory engine, future filing risks), then Phase 6 (v2 inte
 | 12 | Library check compares dates exactly (1 day reported) | `library/check.ts` |
 | 13 | Health Canada copy date shown beside the value; "not in the copy" = unknown, not "none" | `library/entry.ts`, `DrugMode.tsx` |
 | 14 | Orange Book products filtered by the record's dosage form (route group) | `library/productForm.ts`, `entry.ts`, `moleculeService.ts`, `DrugMode.tsx` |
+| 15 | PCT national phase term from the international filing date (all countries), found on live data | `latin/buildLatin.ts` (`termReference`) |
 | — | Scenario layers: worst case = confirmed rights; pending applications, future entry (open PCT national phase) and unresolved rights shown separately; no "Now" conclusion | `library/entry.ts` (`decide`), `DrugMode.tsx` (`EstimateTable`, `EntryDate`) |
 
-Tests: 383 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_RESULTS.md.
+Tests: 384 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_RESULTS.md.
 
 ## Outstanding (not done — do not report as done)
 
@@ -56,6 +57,14 @@ Tests: 383 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_
   shown as unresolved, needs the EP grant status and TÜRKPATENT data.
 - US terms are estimates (parent chains, PTA, PTE, terminal disclaimers not available).
 - EU "+1 year" market protection for a new indication is not verified.
+
+## Live verification (15.12.2026, production)
+
+- `/api/molecule-patent` Semaglutide - Injection and - Tablet → EP1863839, VERIFIED (claims the
+  compound; EU date within the SPC period); divisional EP2322546 named.
+- Semaglutide - Injection page: US molecule 05.12.2031 (US8129343, in the molecule family); US
+  confirmed worst case from an injection listing (US11318191), oral patents gone; Brazil:
+  BR112022013795 pending scenario, BR112022013746 unresolved (other PCT).
 
 ## Next actions
 
