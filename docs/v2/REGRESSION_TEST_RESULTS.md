@@ -1,6 +1,6 @@
 # Regression test results (15.12.2026)
 
-`npx vitest run` → 384 tests passing, 0 failing. `next build` → compiled.
+`npx vitest run` → 405 tests passing, 0 failing. `next build` → compiled.
 
 ## Reported cases (fixtures modelled on the live data of 15.12.2026)
 
@@ -26,9 +26,22 @@
 | 15 | `relations.test.ts` · MX national phase term from the PCT filing date (2041, not 2042) | pass |
 | 17 | `moleculeService.test.ts` · failed family look-up → search incomplete, not "no patent" | pass |
 
+## Brief §39 tests now covered
+
+| Test | File | Result |
+|---|---|---|
+| 22 Paris priority window (AR, non-PCT) | `jurisdictions/__tests__/futureRisk.test.ts` | pass |
+| 23 open PCT national phase = future risk | same | pass |
+| 24 later EP grant does not reopen a PCT route | same | pass |
+| 25 closed window ≠ no national filing | same (MX) | pass |
+| 26 reinstatement is conditional, not an extension | same (BR), `registry.test.ts` | pass |
+| 27 no PCT scenario before membership (UY 2025) | same, `registry.test.ts` | pass |
+| 28 TR EP validation judged independently | same | pass |
+| 17 API failure → source unavailable | same | pass |
+| BR historical numbers | `src/lib/__tests__/dates.test.ts` | pass |
+
 ## Not yet covered
 
-The brief's list (§39) items about Paris / PCT windows per country, restoration, PCT membership
-dates, divisional terms, Turkish EP validation routes, cross-module canonical consistency and Excel
-export parity depend on the jurisdiction registry and the future risk engine (not built yet).
+Divisional terms (29), cross-module canonical consistency (30), Excel export parity (31), coverage
+indicator (32) — depend on the canonical model and the v2 interface (not built yet).
 Representative product fixtures (Empagliflozin, Ruxolitinib, Umeclidinium …) are not yet added.

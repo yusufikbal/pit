@@ -5,8 +5,9 @@ Last update: 15.12.2026. Work branch `claude/pit-v2`; each verified step is fast
 
 ## Current phase
 
-Phase 2 (data integrity) — done for the 14 reported cases. Next: Phase 3–5 (discovery, jurisdiction
-registry, legal / regulatory engine, future filing risks), then Phase 6 (v2 interface).
+Phases 2, 4 (registry part) and 5 (future risks) done; Phase 3 partly (Brazilian numbers, claim-verified
+discovery). Next: canonical patent model, SPC records per country, research coverage, then Phase 6
+(v2 interface).
 
 ## Completed (implemented, tested, deployed)
 
@@ -26,16 +27,19 @@ registry, legal / regulatory engine, future filing risks), then Phase 6 (v2 inte
 | 13 | Health Canada copy date shown beside the value; "not in the copy" = unknown, not "none" | `library/entry.ts`, `DrugMode.tsx` |
 | 14 | Orange Book products filtered by the record's dosage form (route group) | `library/productForm.ts`, `entry.ts`, `moleculeService.ts`, `DrugMode.tsx` |
 | 15 | PCT national phase term from the international filing date (all countries), found on live data | `latin/buildLatin.ts` (`termReference`) |
+| P4 | Jurisdiction registry (WIPO data of 15.12.2026): PCT membership dates, per-country national phase limits, late entry, Rule 49.6 / 49ter.2, Paris dates; Uruguay PCT since 07.01.2025 (was treated as non-PCT) | `jurisdictions/registry.ts`, JURISDICTION_REGISTRY.md |
+| P5 | Future filing risk engine (research states §18) + Future risks table on the drug page; generic entry's future layer uses it | `jurisdictions/futureRisk.ts`, `components/FutureRisks.tsx`, FUTURE_RISK_ENGINE.md |
+| P3 | Historical Brazilian numbers (PI 0607762-5, BRPI0607762B1 …) searchable; live: finds the WO2006097537 family | `patentNumber.ts` |
 | — | Scenario layers: worst case = confirmed rights; pending applications, future entry (open PCT national phase) and unresolved rights shown separately; no "Now" conclusion | `library/entry.ts` (`decide`), `DrugMode.tsx` (`EstimateTable`, `EntryDate`) |
 
-Tests: 384 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_RESULTS.md.
+Tests: 405 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_RESULTS.md.
 
 ## Outstanding (not done — do not report as done)
 
-1. **Jurisdiction registry** (versioned country rules: PCT/EPC membership dates, national phase
-   deadlines incl. Brazil / Nicaragua 30 months + Rule 49.6 reinstatement, term rules, SPC/CSP).
-   Today: hard-coded 30-month deadline and NON_PCT set in `entry.ts`; country lists in `latin/regions`.
-2. **Future filing risk engine** with the research states of the brief (§17–18).
+1. Registry: TR EPC date / validation period and holidays (Rule 80.5) not verified; historical time
+   limits not versioned (only PCT membership dates are).
+2. Future risks: US continuations / CIPs, restoration of priority, national first filings without EPO
+   data not modelled.
 3. **Canonical patent model / identity service** (application ↔ publications, BR PI formats,
    divisional / continuation links) shared by all modules; today `buildLatin` groups by application
    number only.
@@ -47,8 +51,7 @@ Tests: 384 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_
    Patents / Future Risks, consolidated patent table, Excel export of the canonical results.
 8. **Admin data-quality screen** (§37), monitoring (§36: needs a scheduler — Vercel Cron was
    removed at the owner's request for e-mail; monitoring would need a new decision).
-9. Docs still to write: DATA_MODEL, GLOBAL_PATENT_DISCOVERY, PATENT_RELATIONSHIPS,
-   JURISDICTION_REGISTRY, COUNTRY_COVERAGE, REGULATORY_RULES, FUTURE_RISK_ENGINE, DATA_SOURCES.
+9. Docs still to write: DATA_MODEL, COUNTRY_COVERAGE, REGULATORY_RULES, DATA_SOURCES.
 
 ## Confirmed unresolved problems
 
@@ -66,11 +69,13 @@ Tests: 384 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_
   confirmed worst case from an injection listing (US11318191), oral patents gone; Brazil:
   BR112022013795 pending scenario, BR112022013746 unresolved (other PCT).
 
+- `/api/latin?number=PI 0607762-5` → WO2006097537 family (59 members), BR PI0607762 granted, term 20.03.2026.
+
 ## Next actions
 
-1. Re-run Library check; review Semaglutide - Injection / Tablet pages on production.
-2. Jurisdiction registry (data file + types + tests) and replace the hard-coded 30-month / NON_PCT logic.
-3. Future risk engine on top of the registry; then the v2 product page (Overview / Patents / Future Risks).
+1. Re-run Library check; review the Future risks table on production with real products.
+2. SPC / CSP records per country; research coverage indicator per country (§31).
+3. v2 interface (Phase 6): product page Overview / Patents / Future Risks, evidence drawer.
 
 ## Rollback
 
