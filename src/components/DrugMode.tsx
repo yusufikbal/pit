@@ -308,7 +308,7 @@ function RecordPage({
   }, [family.data]);
   const ingredientsParam = encodeURIComponent(r.ingredients.join(","));
   const ema = useEma(has("EU"));
-  const mriShared = useShared<MriData | null>(has("EU") ? "/api/mri" : null);
+  const mriShared = useShared<MriData | null>(has("EU") ? `/api/mri?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   // After an MRI export is uploaded on this page, its fresh data replaces the shared copy.
   const [mriFresh, setMriFresh] = useState<MriData | null>(null);
   const mri = { ...mriShared, data: mriFresh ?? mriShared.data };
@@ -1350,7 +1350,10 @@ function MriSearch({ record, onUploaded }: { record: LibraryRecord; onUploaded: 
         if (!res.ok || !b.ok) throw new Error(`${files.length > 1 ? `${file.name}: ` : ""}${b.error?.message ?? `HTTP ${res.status}`}`);
         read += b.data?.rows ?? 0;
       }
-      const fresh = (await fetch("/api/mri", { cache: "no-store" }).then((r) => r.json())) as { ok: boolean; data?: MriData | null };
+      const fresh = (await fetch(`/api/mri?ingredients=${encodeURIComponent(record.ingredients.join(","))}`, { cache: "no-store" }).then((r) => r.json())) as {
+        ok: boolean;
+        data?: MriData | null;
+      };
       if (fresh.ok && fresh.data) onUploaded(fresh.data);
       const mine = fresh.data ? mriProductsFor(record.ingredients, fresh.data).length : 0;
       setState({ s: "done", text: `${read} products added to PIT · ${mine} with exactly these active substances.` });

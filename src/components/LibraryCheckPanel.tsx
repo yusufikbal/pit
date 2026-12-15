@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { IssueSeverity, LibraryIssue, RecordCheck } from "@/lib/library/check";
 import { buildCheckWorkbook, checkReportFileName } from "@/lib/library/checkReport";
@@ -15,6 +15,8 @@ const BADGE: Record<IssueSeverity, string> = {
   warning: "bg-orange-50 text-orange-text border-orange/30",
 };
 const LABEL: Record<IssueSeverity, string> = { error: "Error", warning: "Check" };
+/** Medicines shown at a time: the full list can be thousands of rows. */
+const PAGE = 20;
 
 /**
  * Library check: every record's dates against official data (EPO patent families, SPCs, EMA and
@@ -29,7 +31,12 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
   const [failed, setFailed] = useState<string[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(PAGE);
   const stop = useRef(false);
+  // The list renders behind the progress (a long list must not slow the check or the typing).
+  const listResults = useDeferredValue(results);
+  const listQuery = useDeferredValue(query);
+  useEffect(() => setShown(PAGE), [filter, listQuery]);
 
   useEffect(() => {
     if (!library) return;
@@ -71,12 +78,12 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
   };
 
   const withIssues = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("en");
-    return results
+    const q = listQuery.trim().toLocaleLowerCase("en");
+    return listResults
       .map((x) => ({ ...x, issues: x.issues.filter((i) => filter === "all" || i.severity === filter) }))
       .filter((x) => x.issues.length && (!q || x.title.toLocaleLowerCase("en").includes(q)))
       .sort((a, b) => b.issues.filter((i) => i.severity === "error").length - a.issues.filter((i) => i.severity === "error").length || a.row - b.row);
-  }, [results, filter, query]);
+  }, [listResults, filter, listQuery]);
 
   const all = results.flatMap((x) => x.issues);
   const errors = all.filter((i) => i.severity === "error").length;
@@ -192,8 +199,8 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
             </p>
           )}
 
-          <ul className="mt-3 max-h-[560px] space-y-3 overflow-auto pr-1">
-            {withIssues.map((x) => (
+          <ul className="mt-3 space-y-3">
+            {withIssues.slice(0, shown).map((x) => (
               <li key={x.title} className="rounded-[8px] border border-line">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line bg-sand/60 px-3 py-2">
                   <a href={`/?drug=${encodeURIComponent(x.title)}&rec=${encodeURIComponent(x.id)}`} className="text-[14px] font-medium text-ink underline-offset-2 hover:underline">
@@ -211,9 +218,18 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
               </li>
             ))}
           </ul>
+          {withIssues.length > shown && (
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + PAGE * 2)}
+              className="mt-3 h-9 w-full rounded-[8px] border border-line text-[13.5px] font-medium text-ink hover:border-ink/40"
+            >
+              Show more ({withIssues.length - shown} more medicines)
+            </button>
+          )}
         </div>
       )}
-      <ReportMailBox canSend={results.length > 0 && !running} />
+      <ReportMailBox report={results.length ? { checked: results.length, lastRun: last } : null} running={running} />
     </section>
   );
 }

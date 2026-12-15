@@ -18,7 +18,7 @@ export function UploadsPage() {
   const lib = useLibrary();
   const [mri, setMri] = useState<{ data: MriData | null; loaded: boolean }>({ data: null, loaded: false });
   const loadMri = () =>
-    fetch("/api/mri", { cache: "no-store" })
+    fetch("/api/mri?meta=1", { cache: "no-store" })
       .then((r) => r.json())
       .then((b: { ok: boolean; data?: MriData | null }) => setMri({ data: b.ok ? (b.data ?? null) : null, loaded: true }))
       .catch(() => setMri({ data: null, loaded: true }));

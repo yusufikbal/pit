@@ -22,7 +22,8 @@ interface MailView {
 export const FULL_CHECK_EVENT = "pit:library-check-complete";
 
 /** E-mail the library check report (Excel attached) to saved recipients: now or after each full check. */
-export function ReportMailBox({ canSend }: { canSend: boolean }) {
+export function ReportMailBox({ report, running }: { report: { checked: number; lastRun: string | null } | null; running: boolean }) {
+  const canSend = !!report?.checked && !running;
   const [view, setView] = useState<MailView | null>(null);
   const [text, setText] = useState("");
   const [afterCheck, setAfterCheck] = useState(false);
@@ -82,10 +83,12 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
       setBusy(null);
     }
   };
+  /** Sends at once: recipients typed but not saved yet are saved first. */
   const send = async (reason: "manual" | "test") => {
     setBusy(reason === "test" ? "test" : "send");
     setNote(null);
     try {
+      if (dirty) apply((await call("PUT", { recipients: text, afterCheck })) as MailView);
       const r = (await call("POST", { reason })) as { to: number; view: MailView };
       setView(r.view);
       setNote({
@@ -106,14 +109,13 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
 
   if (!view) return null;
   const last = view.settings.lastSent;
-  const saved = view.settings.recipients.length > 0;
   // Why sending is not possible right now (shown instead of a silently disabled button).
   const blocked = view.problem
     ? null
-    : dirty
-      ? "Save the recipients first."
-      : !saved
-        ? "Add recipients and save."
+    : parsed.invalid.length
+      ? "Correct the addresses above."
+      : !parsed.valid.length
+        ? "Add at least one recipient."
         : null;
   return (
     <div className="mt-5 rounded-[8px] border border-line p-4">
@@ -168,13 +170,21 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
           disabled={!!busy || !!blocked || !!view.problem || !canSend}
           className="h-9 rounded-[8px] bg-ink px-4 text-[13.5px] font-medium text-white hover:bg-black disabled:opacity-50"
         >
-          {busy === "send" ? "Sending…" : "Send report now"}
+          {busy === "send" ? "Sending…" : "Send current report"}
         </button>
         {note && <span className={`text-[13px] ${note.ok ? "text-[#256B42]" : "text-[#A12F2F]"}`}>{note.text}</span>}
       </div>
+      {report?.checked ? (
+        <p className="mt-2 text-[12.5px] text-mute">
+          Current report: {report.checked} medicines checked{report.lastRun ? `, last run ${formatDateTime(report.lastRun)}` : ""}. It is sent as it is, without a new check.
+        </p>
+      ) : null}
       {(blocked || (!canSend && !view.problem)) && (
         <p className="mt-2 text-[12.5px] text-orange-text">
-          {blocked ?? "The report needs a library check: run “Check … medicines” above first. The test e-mail works without it."}
+          {blocked ??
+            (running
+              ? "The check is running: the report can be sent when it has finished (or after Stop)."
+              : "No report yet: run “Check … medicines” above once. The test e-mail works without it.")}
         </p>
       )}
       {last && (
