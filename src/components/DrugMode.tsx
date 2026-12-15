@@ -1763,7 +1763,7 @@ function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: bo
         {incomplete}
       </div>
     );
-  const tone = find.verification === "VERIFIED" || find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-orange/30 bg-[#E8F4F5]";
+  const tone = find.verification === "VERIFIED" || find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-[#B7791F]/35 bg-[#FFF8E8]";
   return (
     <div className={`mb-4 rounded-[10px] border px-4 py-3 text-[13.5px] ${tone}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -1790,11 +1790,11 @@ function LibraryCheckNotice({ issues }: { issues: LibraryIssue[] }) {
   const [open, setOpen] = useState(false);
   const errors = issues.filter((i) => i.severity === "error").length;
   const warnings = issues.length - errors;
-  const tone = errors ? "border-[#A12F2F]/25 bg-[#FDF4F4]" : "border-orange/30 bg-orange-50";
+  const tone = errors ? "border-[#A12F2F]/25 bg-[#FDF4F4]" : "border-[#B7791F]/35 bg-[#FFF8E8]";
   return (
     <section aria-label="Library check" className={`overflow-hidden rounded-[10px] border ${tone}`}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 text-left">
-        <span className={`text-[14.5px] font-medium ${errors ? "text-[#A12F2F]" : "text-orange-text"}`}>
+        <span className={`text-[14.5px] font-medium ${errors ? "text-[#A12F2F]" : "text-[#8a5a00]"}`}>
           Library check: {[errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "", warnings ? `${warnings} to check` : ""].filter(Boolean).join(" · ")}
         </span>
         <span className="text-[13px] text-mute">The library may be wrong here: official data differs · {open ? "Hide" : "Show"}</span>

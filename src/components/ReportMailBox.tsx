@@ -128,7 +128,7 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
           E-mail is set up: {view.mode === "smtp" ? "Gmail / SMTP" : "Resend"} · sender {view.from}
         </p>
       )}
-      {view.problem && <p className="mt-2 rounded-[6px] bg-orange-50 px-3 py-2 text-[13px] text-orange-text">{view.problem}</p>}
+      {view.problem && <p className="mt-2 rounded-[6px] bg-[#FFF8E8] px-3 py-2 text-[13px] text-[#8a5a00]">{view.problem}</p>}
       <label className="mt-3 block text-[12.5px] text-mute" htmlFor="pit-report-recipients">
         Recipients (one per line or separated by commas)
       </label>

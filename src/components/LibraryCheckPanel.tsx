@@ -12,7 +12,7 @@ type Filter = "all" | IssueSeverity;
 
 const BADGE: Record<IssueSeverity, string> = {
   error: "bg-[#FDF4F4] text-[#A12F2F] border-[#A12F2F]/25",
-  warning: "bg-orange-50 text-orange-text border-orange/30",
+  warning: "bg-[#FFF8E8] text-[#8a5a00] border-[#B7791F]/35",
 };
 const LABEL: Record<IssueSeverity, string> = { error: "Error", warning: "Check" };
 /** Medicines shown at a time: the full list can be thousands of rows. */
@@ -155,7 +155,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
             {running && <span className="size-4 animate-spin rounded-full border-2 border-orange/25 border-t-orange" aria-hidden />}
           </div>
           <p className="mt-2 text-[13.5px]">
-            <span className="font-medium text-[#A12F2F]">{errors} {errors === 1 ? "error" : "errors"}</span> · <span className="font-medium text-orange-text">{warnings} to check</span> ·{" "}
+            <span className="font-medium text-[#A12F2F]">{errors} {errors === 1 ? "error" : "errors"}</span> · <span className="font-medium text-[#8a5a00]">{warnings} to check</span> ·{" "}
             <span className="text-mute">
               in {affected} of {results.length} medicines{last && !running ? ` · last run ${formatDateTime(last)}` : ""}
             </span>
