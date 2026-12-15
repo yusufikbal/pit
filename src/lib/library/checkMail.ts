@@ -13,14 +13,12 @@ export interface MailSettings {
   recipients: string[];
   /** Send the report when a check of every medicine has finished. */
   afterCheck: boolean;
-  /** Send the last report every Monday morning. */
-  weekly: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
   lastSent: { at: string; to: number; by: string; error: string | null } | null;
 }
 
-const EMPTY: MailSettings = { recipients: [], afterCheck: false, weekly: false, updatedAt: null, updatedBy: null, lastSent: null };
+const EMPTY: MailSettings = { recipients: [], afterCheck: false, updatedAt: null, updatedBy: null, lastSent: null };
 
 export async function loadMailSettings(): Promise<MailSettings> {
   const raw = await readRaw(STORE).catch(() => null);

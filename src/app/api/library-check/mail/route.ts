@@ -30,13 +30,13 @@ export async function GET() {
   }
 }
 
-/** PUT /api/library-check/mail { recipients, afterCheck, weekly } — saves the settings. */
+/** PUT /api/library-check/mail { recipients, afterCheck } — saves the settings. */
 export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return fail(403, "Request not allowed.");
   const session = await signedIn(req);
   if (!session) return fail(401, "Sign in first.");
   if (!storageMode()) return fail(503, storageProblem() ?? "Storage is not set up on this server.");
-  let body: { recipients?: unknown; afterCheck?: unknown; weekly?: unknown };
+  let body: { recipients?: unknown; afterCheck?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -47,12 +47,11 @@ export async function PUT(req: NextRequest) {
   if (valid.length > MAX_RECIPIENTS) return fail(400, `At most ${MAX_RECIPIENTS} recipients.`);
   const current = await loadMailSettings();
   await saveMailSettings({
-    ...current,
     recipients: valid,
     afterCheck: body.afterCheck === true,
-    weekly: body.weekly === true,
     updatedAt: new Date().toISOString(),
     updatedBy: session.u,
+    lastSent: current.lastSent,
   });
   return NextResponse.json({ ok: true, data: await view() }, { headers: NO_STORE });
 }

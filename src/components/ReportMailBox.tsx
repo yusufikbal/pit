@@ -7,7 +7,6 @@ import { parseRecipients } from "@/lib/mail/recipients";
 interface Settings {
   recipients: string[];
   afterCheck: boolean;
-  weekly: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
   lastSent: { at: string; to: number; by: string; error: string | null } | null;
@@ -21,12 +20,11 @@ interface MailView {
 /** Fired by the check panel when a check of every medicine has finished. */
 export const FULL_CHECK_EVENT = "pit:library-check-complete";
 
-/** E-mail the library check report (Excel attached) to saved recipients: now, after each full check, weekly. */
+/** E-mail the library check report (Excel attached) to saved recipients: now or after each full check. */
 export function ReportMailBox({ canSend }: { canSend: boolean }) {
   const [view, setView] = useState<MailView | null>(null);
   const [text, setText] = useState("");
   const [afterCheck, setAfterCheck] = useState(false);
-  const [weekly, setWeekly] = useState(false);
   const [busy, setBusy] = useState<"save" | "send" | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -35,7 +33,6 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
     if (v) {
       setText(v.settings.recipients.join("\n"));
       setAfterCheck(v.settings.afterCheck);
-      setWeekly(v.settings.weekly);
     }
   };
   useEffect(() => {
@@ -70,13 +67,13 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
   const parsed = parseRecipients(text);
   const dirty =
     !!view &&
-    (parsed.valid.join(",") !== view.settings.recipients.join(",") || afterCheck !== view.settings.afterCheck || weekly !== view.settings.weekly);
+    (parsed.valid.join(",") !== view.settings.recipients.join(",") || afterCheck !== view.settings.afterCheck);
 
   const save = async () => {
     setBusy("save");
     setNote(null);
     try {
-      apply((await call("PUT", { recipients: text, afterCheck, weekly })) as MailView);
+      apply((await call("PUT", { recipients: text, afterCheck })) as MailView);
       setNote({ ok: true, text: "Saved." });
     } catch (e) {
       setNote({ ok: false, text: (e as Error).message });
@@ -124,10 +121,6 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
         <label className="inline-flex items-center gap-2">
           <input type="checkbox" checked={afterCheck} onChange={(e) => setAfterCheck(e.target.checked)} />
           Send after each full check
-        </label>
-        <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />
-          Send every Monday morning
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
