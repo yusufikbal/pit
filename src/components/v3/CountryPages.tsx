@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatDate } from "@/lib/dates";
 import type { Blocker, EntryRow, Fact } from "@/lib/library/entry";
 import type { FocusCell } from "@/lib/library/focus";
@@ -66,10 +66,6 @@ export function CountryPages({
     return new URL(window.location.href).searchParams.get("c") ?? "";
   });
   const row = useMemo(() => rows.find((r) => r.key === key) ?? rows[0], [rows, key]);
-  useEffect(() => {
-    if (!row || row.key === key) return;
-    setKey(row.key);
-  }, [row, key]);
   const pick = (k: string) => {
     setKey(k);
     setAll(false);
