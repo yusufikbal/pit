@@ -62,8 +62,8 @@ export interface CheckInputs {
 export const EPO_NOT_FOUND = "No family data at the EPO.";
 
 const DAY = 86_400_000;
-/** Library values are compared exactly: a one-day difference is reported (case 12). */
-const TOLERANCE = 0;
+/** Differences of up to one week are not reported (owner's decision, 15.12.2026). */
+const TOLERANCE = 7;
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 const near = (a: string, b: string) => Math.abs(days(a, b)) <= TOLERANCE;
 const year = (d: string) => d.slice(0, 4);

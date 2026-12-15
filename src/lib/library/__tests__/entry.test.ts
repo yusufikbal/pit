@@ -350,3 +350,33 @@ describe("case 13: Health Canada copy", () => {
     expect(ca.dataProtection.state).toBe("none");
   });
 });
+
+describe("Türkiye: never 'all ended' while patents of unknown status still run", () => {
+  const sema: LibraryRecord = {
+    ...record,
+    title: "Semaglutide - Injection",
+    ingredients: ["Semaglutide"],
+    tr: { molecule: none, dataProtection: none },
+    patents: [patent("EP1863839B1", "2026", "Molekül"), patent("EP2827885B1", "2033-03-15", "Formülasyon", { tr_validity: "unknown" })],
+  };
+  const family = [{ ep: "EP1863839", epFiling: "2006-03-20", spc: [], members: [] }] as never;
+
+  it("keeps the worst case open and names the patent", () => {
+    const tr = genericEntry({ record: sema, today: "2026-12-15", regions: ["TR"], family }).find((r) => r.key === "TR")!;
+    expect(tr.worst.unknown).toBe(true);
+    expect(tr.worst.reason).toContain("EP2827885B1");
+    expect(tr.worst.reason).toContain("15.03.2033");
+  });
+
+  it("shows the molecule patent's end from the EP filing date (no SPC in Türkiye)", () => {
+    const tr = genericEntry({ record: sema, today: "2026-12-15", regions: ["TR"], family }).find((r) => r.key === "TR")!;
+    expect(tr.molecule).toMatchObject({ state: "date", date: "2026-03-20" });
+  });
+
+  it("ends only when nothing of unknown status still runs", () => {
+    const done = { ...sema, patents: [sema.patents[0]] };
+    const tr = genericEntry({ record: done, today: "2026-12-15", regions: ["TR"], family }).find((r) => r.key === "TR")!;
+    expect(tr.worst.unknown).toBeFalsy();
+    expect(tr.worst.date).toBeNull();
+  });
+});

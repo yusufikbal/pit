@@ -107,10 +107,20 @@ export function AnswerCard({
                 return (
                   <div key={i} className="grid gap-x-4 sm:grid-cols-[200px_1fr]">
                     <dt className="text-[13px] text-mute">{i === "molecule" ? moleculeLabel[0].toUpperCase() + moleculeLabel.slice(1) : INTENT_LABEL[i]}</dt>
-                    <dd>
+                    <dd className="min-w-0">
                       <span className="text-[17px] font-semibold text-ink tabular">{a.main}</span>
                       {a.why && <span className="block text-[12.5px] text-mute">{a.why}</span>}
                       {a.extra && <span className="block text-[12.5px] text-[#8a5a00]">{a.extra}</span>}
+                      {i === "expiry" && row.unresolved.length > 0 && (
+                        <div className="mt-1 text-[12.5px] text-[#8a5a00]">
+                          Status to verify in {row.label}:
+                          <ul className="list-disc pl-5">
+                            {row.unresolved.map((u) => (
+                              <li key={u}>{u}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </dd>
                   </div>
                 );

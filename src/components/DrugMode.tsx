@@ -26,8 +26,6 @@ import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } f
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
 import { Flag } from "./Flag";
 import type { OrphanDesignation } from "@/lib/ema/orphan";
-import { checkRecord, type LibraryIssue } from "@/lib/library/check";
-import { IssueRow } from "./LibraryCheckPanel";
 import { mriFirstAuthorisation, mriProductsFor, isGenericProduct, type MriData, type MriProduct } from "@/lib/mri/model";
 import { LibraryPanel } from "./LibraryPanel";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
@@ -473,12 +471,6 @@ function RecordPage({
     for (const p of r.patents) if (p.ep && p !== mol && restrictive(p)) list.push({ patent: p, role: "Restrictive" });
     return list;
   }, [info.patent, foundEp, r.patents]);
-  // The library's dates against the official data loaded for this page (EPO families, EMA, MRI).
-  const check = useMemo(
-    () =>
-      family.data || eu ? checkRecord({ record: r, today, family: family.data ?? null, ema: eu, mriFirst, foundMolecule: foundEp, types: typesRes.data }) : null,
-    [r, today, family.data, eu, mriFirst, foundEp, typesRes.data],
-  );
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||
@@ -489,7 +481,6 @@ function RecordPage({
   return (
     <div className="space-y-5">
       {question && <AnswerCard question={question} rows={entry} focus={focus} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "combination patent" : "molecule patent"} />}
-      {!loading && check && check.issues.length > 0 && <LibraryCheckNotice issues={check.issues} />}
 
       <div role="tablist" aria-label="Result views" className="flex gap-1 border-b border-line">
         {(
@@ -1820,27 +1811,3 @@ function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: bo
   );
 }
 
-/** The library's values that the official data contradicts, above the PIT estimate. */
-function LibraryCheckNotice({ issues }: { issues: LibraryIssue[] }) {
-  const [open, setOpen] = useState(false);
-  const errors = issues.filter((i) => i.severity === "error").length;
-  const warnings = issues.length - errors;
-  const tone = errors ? "border-[#A12F2F]/25 bg-[#FDF4F4]" : "border-[#B7791F]/35 bg-[#FFF8E8]";
-  return (
-    <section aria-label="Library check" className={`overflow-hidden rounded-[10px] border ${tone}`}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 text-left">
-        <span className={`text-[14.5px] font-medium ${errors ? "text-[#A12F2F]" : "text-[#8a5a00]"}`}>
-          Library check: {[errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "", warnings ? `${warnings} to check` : ""].filter(Boolean).join(" · ")}
-        </span>
-        <span className="text-[13px] text-mute">The library may be wrong here: official data differs · {open ? "Hide" : "Show"}</span>
-      </button>
-      {open && (
-        <ul className="divide-y divide-line border-t border-line bg-white">
-          {issues.map((i, n) => (
-            <IssueRow key={n} issue={i} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}

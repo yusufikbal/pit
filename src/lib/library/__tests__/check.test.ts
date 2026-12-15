@@ -204,11 +204,15 @@ describe("library check: molecule patent by claim 1", () => {
   });
 });
 
-describe("case 12: exact comparison", () => {
-  it("a one-day difference from the term is reported", () => {
-    const r = base({ tr: { molecule: date("2027-03-02"), dataProtection: empty } });
+describe("case 12: one-week tolerance", () => {
+  it("a difference of up to 7 days is not reported", () => {
+    const r = base({ tr: { molecule: date("2027-03-08"), dataProtection: empty } });
+    expect(checkRecord({ record: r, today, family, ema: ema("2024-08-19"), mriFirst: null }).issues.find((i) => i.region === "TR")).toBeUndefined();
+  });
+  it("8 days or more is reported", () => {
+    const r = base({ tr: { molecule: date("2027-03-09"), dataProtection: empty } });
     const issue = checkRecord({ record: r, today, family, ema: ema("2024-08-19"), mriFirst: null }).issues.find((i) => i.region === "TR");
     expect(issue).toMatchObject({ severity: "warning" });
-    expect(issue!.message).toMatch(/by 1 day\b/);
+    expect(issue!.message).toMatch(/by 8 days\b/);
   });
 });

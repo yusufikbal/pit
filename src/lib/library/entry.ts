@@ -76,6 +76,8 @@ interface Cand {
   date: string;
   reason: string;
   layer?: Layer;
+  /** Unresolved because its status here is unknown (not because the relation is): keeps the worst case open. */
+  statusUnknown?: boolean;
 }
 
 const sortKey = (d: string) => (/^\d{4}$/.test(d) ? `${d}-12-31` : d);
@@ -125,10 +127,20 @@ function decide(
         }
       : { date: null, reason: facts.find((x) => x.f.state === "unknown")!.name + " not in the sources", unknown: true };
   const w = latest(others.filter((c) => sortKey(c.date) >= today));
+  // Patents whose status in this country is not known and that would still run: PIT cannot say
+  // the market is free, so the worst case stays open instead of reading "ended".
+  const open = layer("unresolved").filter((c) => c.statusUnknown && sortKey(c.date) >= today);
+  const lastOpen = latest(open);
   const worst: EntryCase =
-    w && (best.unknown || !best.date || sortKey(w.date) > sortKey(best.date))
+    w && (best.unknown || !best.date || sortKey(w.date) > sortKey(best.date)) && !(lastOpen && sortKey(lastOpen.date) > sortKey(w.date))
       ? { date: w.date, reason: w.reason }
-      : { ...best, reason: best.unknown ? best.reason : "No later confirmed restrictive patent" };
+      : lastOpen && (best.unknown || !best.date || sortKey(lastOpen.date) > sortKey(best.date))
+        ? {
+            date: null,
+            unknown: true,
+            reason: `${open.length} ${open.length === 1 ? "patent" : "patents"} with unknown status here would run until ${/^\d{4}$/.test(lastOpen.date) ? lastOpen.date : formatDate(lastOpen.date)} (${lastOpen.reason})${w ? `; latest confirmed right ${/^\d{4}$/.test(w.date) ? w.date : formatDate(w.date)}` : best.date ? `; ${best.reason} until ${/^\d{4}$/.test(best.date) ? best.date : formatDate(best.date)}` : ""}`,
+          }
+        : { ...best, reason: best.unknown ? best.reason : "No later confirmed restrictive patent" };
   const scenario = (l: Layer): EntryCase | null => {
     const c = latest(layer(l).filter((x) => sortKey(x.date) >= today));
     return c ? { date: c.date, reason: c.reason } : null;
@@ -320,7 +332,7 @@ function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryP
       // "not stated" is unresolved (no Turkish validation on record), never a date in the worst case.
       const layer: Layer =
         region !== "TR" || p.tr_validity === "validated" ? "confirmed" : p.tr_validity === "possibly" ? "pending" : "unresolved";
-      return date ? ({ date, reason: `${p.ep ?? p.tr ?? p.wo}${subject(p)}${tag}`, layer } as Cand) : null;
+      return date ? ({ date, reason: `${p.ep ?? p.tr ?? p.wo}${subject(p)}${tag}`, layer, statusUnknown: layer === "unresolved" } as Cand) : null;
     })
     .filter((c): c is Cand => !!c);
 }
@@ -385,7 +397,7 @@ function familyOthers(
     const apps = pick(f).filter((a) => a.country === country);
     for (const a of apps) {
       if (!alive(a) || !a.termEnd) continue;
-      if (a.relation === "direct") out.push({ date: a.termEnd, reason: `${appLabel(a)} · from ${f.ep}`, layer: layerOf(a) });
+      if (a.relation === "direct") out.push({ date: a.termEnd, reason: `${appLabel(a)} · from ${f.ep}`, layer: layerOf(a), statusUnknown: layerOf(a) === "unresolved" });
       else out.push({ date: a.termEnd, reason: `${appLabel(a)} · related to ${f.ep} (other application: claims not compared)`, layer: "unresolved" });
     }
     const direct = apps.filter((a) => a.relation === "direct");
@@ -450,7 +462,18 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
 
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
   const filings = filingDates(family);
-  if (want("TR")) row("TR", "TR", "Türkiye", libMolecule("TR"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol, filings));
+  if (want("TR")) {
+    // Türkiye has no SPC: the molecule patent ends at its term (EP filing date + 20 years). When the
+    // library says only "expired" or gives a year, the date is shown from the EPO filing date.
+    let trMol = libMolecule("TR");
+    const filed = mol?.ep ? filings.get(epKey(mol.ep)) : undefined;
+    if (filed && (trMol.state === "ended" || (trMol.state === "date" && /^\d{4}$/.test(trMol.date!)))) {
+      const term = addMonths(filed, 240);
+      if (trMol.state === "ended" ? term < today : term.slice(0, 4) === trMol.date)
+        trMol = { state: "date", date: term, source: `${trMol.source} · term: EP filing ${formatDate(filed)} + 20 years (Türkiye has no SPC)` };
+    }
+    row("TR", "TR", "Türkiye", trMol, libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol, filings));
+  }
 
   // Europe — three separate protections (case 11), from the first EU authorisation (EMA or MRI):
   //  data protection 8 years (a generic application may be filed after it);

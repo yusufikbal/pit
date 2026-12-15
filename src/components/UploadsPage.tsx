@@ -5,7 +5,6 @@ import type { HcPatentRegister } from "@/lib/canada/patentRegister";
 import { HcPatentPanel } from "./HcPatentPanel";
 import { MoleculeBatchPanel } from "./MoleculeBatchPanel";
 import { SiteFooter } from "./DataNotices";
-import { LibraryCheckPanel } from "./LibraryCheckPanel";
 import { LibraryPanel } from "./LibraryPanel";
 import { Logo } from "./Logo";
 import { MriPanel } from "./MriPanel";
@@ -55,7 +54,6 @@ export function UploadsPage() {
             checking={lib.loading}
             onPublished={() => void lib.reload()}
           />
-          <LibraryCheckPanel library={lib.library} />
           <MriPanel meta={mri.data?.meta ?? null} storageReady={!!lib.storage} onPublished={() => void loadMri()} />
           <HcPatentPanel meta={hc} storageReady={!!lib.storage} onPublished={() => void loadHc()} />
           <MoleculeBatchPanel library={lib.library} />
