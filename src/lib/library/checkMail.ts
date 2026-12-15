@@ -1,6 +1,6 @@
 import "server-only";
 import { formatDate, formatDateTime } from "../dates";
-import { mailProblem, sendMail } from "../mail/send";
+import { mailFrom, mailProblem, sendMail } from "../mail/send";
 import type { RecordCheck } from "./check";
 import { buildCheckWorkbook, checkReportFileName, checkTotals } from "./checkReport";
 import { loadCheckReport } from "./checkService";
@@ -15,7 +15,7 @@ export interface MailSettings {
   afterCheck: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
-  lastSent: { at: string; to: number; by: string; error: string | null } | null;
+  lastSent: { at: string; to: number; by: string; error: string | null; test?: boolean } | null;
 }
 
 const EMPTY: MailSettings = { recipients: [], afterCheck: false, updatedAt: null, updatedBy: null, lastSent: null };
@@ -76,6 +76,29 @@ ${errors
 <p style="font-size:12px;color:#5c5e62">${esc(why)} PIT calculation from public sources, not legal advice.</p>
 </div>`;
   return { html, text };
+}
+
+/** A short test e-mail to the saved recipients: shows whether sending works, without a check report. */
+export async function sendTestMail(by: string): Promise<{ to: number }> {
+  const problem = mailProblem();
+  if (problem) throw new Error(problem);
+  const settings = await loadMailSettings();
+  if (!settings.recipients.length) throw new Error("No recipients saved.");
+  const at = new Date().toISOString();
+  let error: string | null = null;
+  try {
+    await sendMail({
+      to: settings.recipients,
+      subject: "PIT test e-mail",
+      text: `This is a test e-mail from PIT, sent by ${by} at ${formatDateTime(at)}.\nLibrary check reports will come from ${mailFrom()}.`,
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#171a20"><p>This is a test e-mail from PIT, sent by ${esc(by)} at ${esc(formatDateTime(at))}.</p><p style="color:#5c5e62">Library check reports will come from ${esc(mailFrom() ?? "")}.</p></div>`,
+    });
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  await saveMailSettings({ ...settings, lastSent: { at, to: settings.recipients.length, by, error, test: true } }).catch(() => undefined);
+  if (error) throw new Error(error);
+  return { to: settings.recipients.length };
 }
 
 /** Sends the last library check (Excel attached) to the saved recipients. */

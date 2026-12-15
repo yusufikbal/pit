@@ -67,7 +67,7 @@ async function viaSmtp(mail: Mail): Promise<{ id: string | null }> {
     host: s.host,
     port: s.port,
     secure: s.secure,
-    requireTLS: !s.secure,
+    requireTLS: s.port === 587,
     auth: { user: s.user, pass: s.pass },
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,

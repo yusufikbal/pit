@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin, sessionCookieName } from "@/lib/auth/config";
 import { sessionSecret, verifySession } from "@/lib/auth/session";
-import { loadMailSettings, MAX_RECIPIENTS, saveMailSettings, sendCheckReport } from "@/lib/library/checkMail";
+import { loadMailSettings, MAX_RECIPIENTS, saveMailSettings, sendCheckReport, sendTestMail } from "@/lib/library/checkMail";
 import { loadCheckReport } from "@/lib/library/checkService";
 import { loadLibrary, storageMode, storageProblem } from "@/lib/library/store";
 import { parseRecipients } from "@/lib/mail/recipients";
-import { mailFrom, mailProblem } from "@/lib/mail/send";
+import { mailFrom, mailMode, mailProblem } from "@/lib/mail/send";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ async function signedIn(req: NextRequest) {
   return secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
 }
 
-const view = async () => ({ settings: await loadMailSettings(), problem: mailProblem(), from: mailFrom() });
+const view = async () => ({ settings: await loadMailSettings(), problem: mailProblem(), from: mailFrom(), mode: mailMode() });
 
 /** GET /api/library-check/mail — recipients, options, whether e-mail is set up. */
 export async function GET() {
@@ -56,14 +56,19 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ ok: true, data: await view() }, { headers: NO_STORE });
 }
 
-/** POST /api/library-check/mail { reason: "manual" | "after-check" } — sends the last report now. */
+/** POST /api/library-check/mail { reason: "manual" | "after-check" | "test" } — sends the last report (or a test e-mail) now. */
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return fail(403, "Request not allowed.");
   const session = await signedIn(req);
   if (!session) return fail(401, "Sign in first.");
   if (!storageMode()) return fail(503, storageProblem() ?? "Storage is not set up on this server.");
-  const reason = ((await req.json().catch(() => ({}))) as { reason?: unknown }).reason === "after-check" ? "after-check" : "manual";
+  const asked = ((await req.json().catch(() => ({}))) as { reason?: unknown }).reason;
+  const reason = asked === "after-check" || asked === "test" ? asked : "manual";
   try {
+    if (reason === "test") {
+      const r = await sendTestMail(session.u);
+      return NextResponse.json({ ok: true, data: { sent: true, to: r.to, view: await view() } }, { headers: NO_STORE });
+    }
     if (reason === "after-check") {
       const settings = await loadMailSettings();
       const lib = await loadLibrary();

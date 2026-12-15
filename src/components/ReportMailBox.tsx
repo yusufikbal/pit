@@ -9,12 +9,13 @@ interface Settings {
   afterCheck: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
-  lastSent: { at: string; to: number; by: string; error: string | null } | null;
+  lastSent: { at: string; to: number; by: string; error: string | null; test?: boolean } | null;
 }
 interface MailView {
   settings: Settings;
   problem: string | null;
   from: string | null;
+  mode: "smtp" | "resend" | null;
 }
 
 /** Fired by the check panel when a check of every medicine has finished. */
@@ -25,7 +26,7 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
   const [view, setView] = useState<MailView | null>(null);
   const [text, setText] = useState("");
   const [afterCheck, setAfterCheck] = useState(false);
-  const [busy, setBusy] = useState<"save" | "send" | null>(null);
+  const [busy, setBusy] = useState<"save" | "send" | "test" | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const apply = (v: MailView | null) => {
@@ -81,15 +82,23 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
       setBusy(null);
     }
   };
-  const send = async () => {
-    setBusy("send");
+  const send = async (reason: "manual" | "test") => {
+    setBusy(reason === "test" ? "test" : "send");
     setNote(null);
     try {
-      const r = (await call("POST", { reason: "manual" })) as { to: number; view: MailView };
+      const r = (await call("POST", { reason })) as { to: number; view: MailView };
       setView(r.view);
-      setNote({ ok: true, text: `Report sent to ${r.to} recipient(s).` });
+      setNote({
+        ok: true,
+        text: `${reason === "test" ? "Test e-mail" : "Report"} sent to ${r.to} recipient(s). Not in the inbox within a few minutes? Look in the spam folder.`,
+      });
     } catch (e) {
       setNote({ ok: false, text: (e as Error).message });
+      // The failure is also kept with the settings ("Last sent … failed").
+      fetch("/api/library-check/mail", { cache: "no-store" })
+        .then((res) => res.json())
+        .then((b: { ok: boolean; data?: MailView | null }) => b.ok && b.data && setView(b.data))
+        .catch(() => undefined);
     } finally {
       setBusy(null);
     }
@@ -97,13 +106,26 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
 
   if (!view) return null;
   const last = view.settings.lastSent;
+  const saved = view.settings.recipients.length > 0;
+  // Why sending is not possible right now (shown instead of a silently disabled button).
+  const blocked = view.problem
+    ? null
+    : dirty
+      ? "Save the recipients first."
+      : !saved
+        ? "Add recipients and save."
+        : null;
   return (
     <div className="mt-5 rounded-[8px] border border-line p-4">
       <p className="text-[14px] font-medium text-ink">Send the report by e-mail</p>
       <p className="mt-0.5 text-[12.5px] text-mute">
         The Excel report goes to these addresses, with the errors listed in the message.
-        {view.from ? ` Sender: ${view.from}.` : ""}
       </p>
+      {!view.problem && (
+        <p className="mt-1 text-[12.5px] text-[#256B42]">
+          E-mail is set up: {view.mode === "smtp" ? "Gmail / SMTP" : "Resend"} · sender {view.from}
+        </p>
+      )}
       {view.problem && <p className="mt-2 rounded-[6px] bg-orange-50 px-3 py-2 text-[13px] text-orange-text">{view.problem}</p>}
       <label className="mt-3 block text-[12.5px] text-mute" htmlFor="pit-report-recipients">
         Recipients (one per line or separated by commas)
@@ -134,19 +156,31 @@ export function ReportMailBox({ canSend }: { canSend: boolean }) {
         </button>
         <button
           type="button"
-          onClick={() => void send()}
-          disabled={!!busy || dirty || !view.settings.recipients.length || !!view.problem || !canSend}
-          className="h-9 rounded-[8px] bg-ink px-4 text-[13.5px] font-medium text-white hover:bg-black disabled:opacity-50"
-          title={dirty ? "Save the recipients first" : undefined}
+          onClick={() => void send("test")}
+          disabled={!!busy || !!blocked || !!view.problem}
+          className="h-9 rounded-[8px] border border-line px-4 text-[13.5px] font-medium text-ink hover:border-ink/40 disabled:opacity-50"
         >
-          {busy === "send" ? "Sending…" : "Send now"}
+          {busy === "test" ? "Sending…" : "Send test e-mail"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void send("manual")}
+          disabled={!!busy || !!blocked || !!view.problem || !canSend}
+          className="h-9 rounded-[8px] bg-ink px-4 text-[13.5px] font-medium text-white hover:bg-black disabled:opacity-50"
+        >
+          {busy === "send" ? "Sending…" : "Send report now"}
         </button>
         {note && <span className={`text-[13px] ${note.ok ? "text-[#256B42]" : "text-[#A12F2F]"}`}>{note.text}</span>}
       </div>
+      {(blocked || (!canSend && !view.problem)) && (
+        <p className="mt-2 text-[12.5px] text-orange-text">
+          {blocked ?? "The report needs a library check: run “Check … medicines” above first. The test e-mail works without it."}
+        </p>
+      )}
       {last && (
-        <p className="mt-2 text-[12px] text-mute">
-          Last sent {formatDateTime(last.at)} to {last.to} recipient(s) · {last.by}
-          {last.error && <span className="text-[#A12F2F]"> · failed: {last.error}</span>}
+        <p className={`mt-2 text-[12px] ${last.error ? "text-[#A12F2F]" : "text-mute"}`}>
+          {last.error ? "Last attempt failed" : `Last ${last.test ? "test e-mail" : "report"} sent`} {formatDateTime(last.at)} · {last.to} recipient(s) · {last.by}
+          {last.error && `: ${last.error}`}
         </p>
       )}
     </div>
