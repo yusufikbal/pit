@@ -16,6 +16,10 @@ export interface PatentTypeInfo {
   publication: string | null;
   /** The start of claim 1, as published. */
   claim: string | null;
+  /** Every category its independent claims cover (a patent can claim a compound and a formulation). */
+  categories?: PatentType[];
+  /** Which claims were read, e.g. "3 independent claims of EP2317852B1". */
+  basis?: string;
   /** Why the type is unknown (claims not available …). */
   note?: string;
 }
@@ -52,6 +56,8 @@ const CRYSTAL =
 const COMPOUND =
   /^(compound|compounds|verbindung|verbindungen|composé|composés|isolated antibody|antibody|antibodies|monoclonal antibody|polypeptide|peptide|protein|fusion protein|nucleic acid|bispecific|antigen[- ]binding|antikörper|anticorps|oligonucleotide|sirna|antisense)\b|\b(of|der|de) (the )?(general )?(formula|formel)\b|\bor (a |an )?(pharmaceutically|physiologically|therapeutically) acceptable (salt|ester|prodrug|solvate)|\boder ein (pharmazeutisch|physiologisch) (annehmbares|verträgliches) salz|\bou un sel pharmaceutiquement acceptable/;
 
+const PEPTIDE = /^[\w\-(),'’ ]{0,60}?\b(analog|analogue|analogs|analogues|derivative|derivatives|conjugate|conjugates|peptide|polypeptide|insulin|agonist)\b(?! (composition|formulation))/;
+
 /** The type a first claim reads as (null when it says nothing clear). */
 export function claimType(claim1: string, combination = false): PatentType {
   const text = clean(claim1);
@@ -66,6 +72,8 @@ export function claimType(claim1: string, combination = false): PatentType {
   if (/^(combination|kombination|association)\b/.test(l)) return "combination";
   if (CRYSTAL.test(l.slice(0, 220))) return "salt-crystal";
   if (COMPOUND.test(l.slice(0, 400))) return "compound";
+  // Peptides and biologics are claimed as analogues / derivatives: "A GLP-1 analog having … acylated …".
+  if (PEPTIDE.test(l.slice(0, 160))) return "compound";
   return "other";
 }
 

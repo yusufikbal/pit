@@ -40,3 +40,15 @@ describe("patent type from claim 1", () => {
     expect(e.length).toBeLessThanOrEqual(62);
   });
 });
+
+describe("case 1b: peptide compound claims", () => {
+  it("an acylated GLP-1 analog claim is the compound (EP1863839B1)", () => {
+    expect(
+      claimType("A GLP-1 analog having at least one non-proteogenic amino acid residue in positions 7 and/or 8 relative to the sequence GLP-1 (7-37), which is acylated with a moiety B-U' to the …"),
+    ).toBe("compound");
+  });
+  it("an oral composition of a GLP-1 agonist stays a formulation (EP3730127, EP2651398)", () => {
+    expect(claimType("A solid composition comprising semaglutide and a salt of N-(8-(2-hydroxybenzoyl)amino)caprylic acid.")).toBe("formulation");
+    expect(claimType("A solid composition for oral administration comprising a GLP-1 agonist and a salt of SNAC")).toBe("formulation");
+  });
+});

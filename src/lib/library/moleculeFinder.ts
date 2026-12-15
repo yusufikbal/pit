@@ -18,15 +18,24 @@ export interface EpCandidate {
   via: string;
 }
 
+export type Verification = "VERIFIED" | "SUPPORTED_CANDIDATE" | "UNVERIFIED" | "CONFLICTING" | "MANUAL_REVIEW_REQUIRED";
+
 export interface MoleculeFind {
   ep: string | null;
   via: string | null;
-  /** library: named in the library; high / medium: dates agree; low: only the year agrees. */
+  /**
+   * library: named in the library; high: claims the compound and the dates confirm it; medium:
+   * claims the compound, dates do not confirm it; low / none: no patent claiming the compound.
+   */
   confidence: "library" | "high" | "medium" | "low" | "none";
+  /** Evidence level: VERIFIED = compound claim + dates fit (or the library's own statement). */
+  verification?: Verification;
+  /** Look-ups that failed: the search is incomplete (never read as "no patent"). */
+  incomplete?: string[];
   /** How the dates compare, in a few words. */
   check: string;
   termEnd: string | null;
-  candidates: (EpCandidate & { score: number; termEnd: string | null })[];
+  candidates: (EpCandidate & { score: number; check: string; termEnd: string | null; type?: string })[];
 }
 
 const DAY = 86_400_000;
@@ -67,10 +76,11 @@ export function scoreCandidate(c: EpCandidate, r: LibraryRecord): { score: numbe
   return { score, check: checks.join(" · ") || "dates do not match", termEnd };
 }
 
-export function pickMolecule(r: LibraryRecord, candidates: EpCandidate[]): MoleculeFind {
+/** Candidates ranked by how well their term fits the library's dates; `minScore` 0 ranks without requiring a fit. */
+export function pickMolecule(r: LibraryRecord, candidates: EpCandidate[], minScore = 1): MoleculeFind {
   const scored = candidates.map((c) => ({ ...c, ...scoreCandidate(c, r) })).sort((a, b) => b.score - a.score);
   const best = scored[0];
-  if (!best || best.score < 1) {
+  if (!best || best.score < minScore) {
     return { ep: null, via: null, confidence: "none", check: candidates.length ? "No candidate matches the library's dates" : "No candidate found", termEnd: null, candidates: scored };
   }
   return {

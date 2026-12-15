@@ -21,6 +21,7 @@ import type { LibraryPatent, LibraryRecord, ProtectionValue } from "./model";
 import type { DrugRegionPatents } from "./regions";
 import type { PatentTypeInfo } from "./patentType";
 import { patentEnd } from "./status";
+import { forRouteGroup, recordRouteGroup } from "./productForm";
 
 /** One protection as the sources give it. */
 export interface Fact {
@@ -384,7 +385,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us, foundMolecule, components, types }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us: usAll, foundMolecule, components, types }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -447,8 +448,19 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   }
 
   // United States — FDA Orange Book; later rights also from the patent families (paediatric left out)
-  if (want("US") && us) {
-    const substance = latest(us.patents.filter((p) => p.substance && p.expires).map((p) => ({ date: p.expires!, n: p.number })));
+  if (want("US") && usAll) {
+    // Products of the record's dosage form only (case 14); a patent listed for both forms stays.
+    const us = forRouteGroup(usAll, recordRouteGroup(r));
+    const molFamilyUs = new Set(
+      (mol?.ep ? (family?.find((f) => f.ep === mol.ep)?.us ?? []) : [])
+        .filter((a) => a.relation === "direct")
+        .flatMap((a) => a.publications.map((p) => p.number.replace(/^US/, "").replace(/[AB]\d?$/, "").replace(/^0+/, ""))),
+    );
+    // US molecule patent: an Orange Book listing in the verified molecule patent's family (case 2).
+    // The drug-substance flag alone does not make a patent the molecule patent.
+    const inFamily = us.patents.filter((p) => p.expires && molFamilyUs.has(p.number.replace(/^0+/, "")));
+    const substance = latest(inFamily.map((p) => ({ date: p.expires!, n: p.number })));
+    const flagged = us.patents.filter((p) => p.substance && !inFamily.includes(p));
     const usCombo =
       combo && mol?.ep
         ? latest((family?.find((f) => f.ep === mol.ep)?.us ?? []).filter((a) => a.relation === "direct" && alive(a) && a.termEnd).map((a) => ({ date: a.termEnd!, a })))
@@ -456,16 +468,23 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const molecule = usCombo
       ? fact(usCombo.date, `EPO family: ${appLabel(usCombo.a)} (${molName.toLowerCase()})`)
       : !us.products.length
-      ? unknown("No product in the Orange Book")
-      : substance
-        ? fact(substance.date, `Orange Book: US ${substance.n}`)
-        : none("Orange Book: no substance patent listed");
+        ? unknown(usAll.products.length ? "No Orange Book product of this dosage form" : "No product in the Orange Book")
+        : substance
+          ? fact(substance.date, `Orange Book: US ${substance.n} · in the molecule patent's family (${mol?.ep})`)
+          : flagged.length
+            ? unknown(
+                `Review: ${flagged.length} Orange Book substance patent${flagged.length === 1 ? "" : "s"} (${flagged
+                  .slice(0, 3)
+                  .map((p) => `US ${p.number}`)
+                  .join(", ")}) not linked to a verified molecule patent family`,
+              )
+            : unknown("Orange Book lists no substance patent for this dosage form (unlisted patents not covered)");
     const nce = latest(us.exclusivities.filter((x) => x.code.split("-")[0] === "NCE").map((x) => ({ date: x.expires })));
-    const dp = !us.products.length ? unknown("No product in the Orange Book") : nce ? fact(nce.date, "Orange Book: NCE exclusivity") : none("Orange Book: no NCE exclusivity listed");
+    const dp = !us.products.length ? unknown("No Orange Book product of this dosage form") : nce ? fact(nce.date, "Orange Book: NCE exclusivity") : none("Orange Book: no NCE exclusivity listed");
     const listed = new Set(us.patents.map((p) => p.number));
     const others: Cand[] = us.patents
-      .filter((p) => !p.substance && p.expires)
-      .map((p) => ({ date: p.expires!, reason: `US ${p.number} · Orange Book ${p.product ? "product" : "use"} patent` }));
+      .filter((p) => !inFamily.includes(p) && p.expires)
+      .map((p) => ({ date: p.expires!, reason: `US ${p.number} · Orange Book ${p.substance ? "substance" : p.product ? "product" : "use"} patent` }));
     if (family?.length) {
       for (const c of familyOthers(family, restrictiveEps, "US", (f) => f.us, today, mol?.ep ?? null))
         if (![...listed].some((n) => c.reason.includes(n))) others.push(c);

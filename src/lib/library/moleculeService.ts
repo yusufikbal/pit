@@ -6,11 +6,11 @@ import { getUsOrangeBook } from "../us/fetch";
 import { moleculeInfo, type PatentTypes } from "./entry";
 import type { LibraryRecord } from "./model";
 import { pickMolecule, type EpCandidate, type MoleculeFind } from "./moleculeFinder";
-import { PATENT_TYPE_LABEL } from "./patentType";
-import { getPatentType } from "./patentTypeService";
+import { getPatentTypes } from "./patentTypeService";
+import { forRouteGroup, recordRouteGroup } from "./productForm";
 import { readRaw, writeRaw } from "./store";
 
-const STORE = "pit-library/molecule-patents-v2.json";
+const STORE = "pit-library/molecule-patents-v3.json";
 type Saved = Record<string, MoleculeFind & { at: string }>;
 let cache: Saved | null = null;
 
@@ -64,39 +64,75 @@ export async function findMoleculePatent(r: LibraryRecord, refresh = false, type
   }
 
   const sources: { epodoc: string; via: string }[] = [];
+  const incomplete: string[] = [];
   try {
-    const us = await getUsOrangeBook(r.ingredients);
-    for (const p of us.patents.filter((x) => x.substance).slice(0, 4)) sources.push({ epodoc: `US${p.number}`, via: `Orange Book substance patent US ${p.number}` });
-  } catch {
-    /* Orange Book not reachable: other sources still help */
+    // Only products of the record's dosage form (case 14): a tablet's patents say nothing about the injection.
+    const us = forRouteGroup(await getUsOrangeBook(r.ingredients), recordRouteGroup(r));
+    const substance = us.patents.filter((x) => x.substance).sort((a, b) => (a.expires ?? "9").localeCompare(b.expires ?? "9"));
+    for (const p of substance.slice(0, 6)) sources.push({ epodoc: `US${p.number}`, via: `Orange Book substance patent US ${p.number}` });
+  } catch (e) {
+    incomplete.push(`FDA Orange Book: not reachable (${(e as Error).message})`);
   }
   try {
     const reg = await loadPatentRegister();
     for (const p of patentsForIngredients(r.ingredients, reg).filter((x) => x.category && /medicinal\s+ingredient/i.test(x.category)).slice(0, 3))
       sources.push({ epodoc: `CA${p.patent}`, via: `Health Canada medicinal-ingredient patent CA ${p.patent}` });
   } catch {
-    /* register not loaded */
+    /* register not loaded: Orange Book still helps */
   }
 
   const candidates: EpCandidate[] = [];
   for (const s of sources) {
-    try {
-      for (const m of await epMembers(s.epodoc)) if (!candidates.some((c) => c.ep === m.ep)) candidates.push({ ...m, via: s.via });
-    } catch {
-      /* family not found for this number */
+    let members: { ep: string; filingDate: string | null }[] | null = null;
+    for (let attempt = 0; attempt < 2 && !members; attempt++) {
+      try {
+        members = await epMembers(s.epodoc);
+      } catch (e) {
+        if (attempt === 1) incomplete.push(`${s.via}: family not retrieved (${(e as Error).message})`);
+      }
     }
+    for (const m of members ?? []) if (!candidates.some((c) => c.ep === m.ep)) candidates.push({ ...m, via: s.via });
   }
-  // The molecule patent claims the compound: a candidate whose first claim is a formulation, salt,
-  // use or process is passed over for the next one that fits the dates.
-  const passed = new Set<string>();
-  let find = pickMolecule(r, candidates);
-  while (find.ep && passed.size < 4) {
-    const t = await getPatentType(find.ep);
-    if (t.type === "compound" || t.type === "unknown") break;
-    passed.add(find.ep);
-    const note = `${find.ep} claims a ${PATENT_TYPE_LABEL[t.type].toLowerCase()}, not the compound`;
-    find = pickMolecule(r, candidates.filter((c) => !passed.has(c.ep)));
-    if (!find.ep) find = { ...find, check: note };
+
+  // Evidence: the claims. Only a patent whose independent claims cover the compound can be the
+  // molecule patent; date and year fits rank such patents, they never establish identity (case 1).
+  const claimTypes = await getPatentTypes(candidates.slice(0, 16).map((c) => c.ep));
+  const typeOf = new Map<string, string>(claimTypes.map((t) => [t.ep, t.type]));
+  const compounds = candidates.filter((c) => typeOf.get(c.ep) === "compound");
+  const unread = candidates.filter((c) => (typeOf.get(c.ep) ?? "unknown") === "unknown");
+  const ranked = pickMolecule(r, compounds, 0);
+  const withTypes = (list: MoleculeFind["candidates"]) => list.map((c) => ({ ...c, type: typeOf.get(c.ep) ?? "unknown" }));
+  const all = withTypes(pickMolecule(r, candidates, 0).candidates);
+  let find: MoleculeFind;
+  if (ranked.ep) {
+    const best = ranked.candidates[0];
+    const tied = ranked.candidates.filter((c) => c.score === best.score).length > 1;
+    const confirmed = best.score >= 2 && !tied;
+    find = {
+      ...ranked,
+      confidence: confirmed ? "high" : "medium",
+      verification: confirmed ? "VERIFIED" : tied ? "MANUAL_REVIEW_REQUIRED" : "SUPPORTED_CANDIDATE",
+      check: `claims the compound${best.check !== "dates do not match" ? ` · ${best.check}` : " · the library's dates do not confirm it"}${tied ? ` · ${ranked.candidates.filter((c) => c.score === best.score).length} compound patents fit equally: review` : ""}`,
+      candidates: all,
+      incomplete,
+    };
+  } else {
+    find = {
+      ep: null,
+      via: null,
+      confidence: "none",
+      verification: incomplete.length || unread.length ? "UNVERIFIED" : "MANUAL_REVIEW_REQUIRED",
+      check: !candidates.length
+        ? "No candidate found"
+        : `No candidate claims the compound (${candidates.length} read${unread.length ? `, ${unread.length} without full-text claims` : ""})`,
+      termEnd: null,
+      candidates: all,
+      incomplete,
+    };
+  }
+  if (incomplete.length) {
+    // Not kept: the next look-up tries the failed sources again.
+    return find;
   }
   if (sources.length) await save(key, find);
   return find;

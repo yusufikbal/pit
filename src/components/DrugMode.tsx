@@ -13,6 +13,7 @@ import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegist
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
 import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, restrictive } from "@/lib/library/entry";
 import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
+import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
@@ -782,7 +783,7 @@ function PatentSources({
             types={types}
           />
         )}
-        {active === "ob" && <ObPatents us={us} today={today} />}
+        {active === "ob" && <ObPatents us={us} today={today} group={recordRouteGroup(r)} />}
         {active === "hc" && <HcRegisterPatents reg={hcReg} today={today} />}
         {active === "family" && <FamilyPatents areas={familyAreas} family={family} hasEps={hasEps} today={today} />}
       </div>
@@ -910,13 +911,18 @@ function LibraryPatents({
   );
 }
 
-function ObPatents({ us, today }: { us: { data: UsResult | null; error: string | null }; today: string }) {
+function ObPatents({ us: usAll, today, group }: { us: { data: UsResult | null; error: string | null }; today: string; group: RouteGroup | null }) {
+  const filtered = usAll.data ? forRouteGroup(usAll.data, group) : null;
+  const us = { ...usAll, data: filtered };
   return (
     <>
       <SourceNote>
         FDA Orange Book via the openFDA API{us.data?.updated ? ` · updated ${formatDate(us.data.updated)}` : ""} · patents listed for products with
         exactly these ingredients (paediatric listings not shown)
       </SourceNote>
+      {filtered && filtered.excluded.length > 0 && (
+        <p className="mb-3 text-[12.5px] text-mute">Other dosage forms left out: {filtered.excluded.join(" · ")}</p>
+      )}
       {us.error ? (
         <p className="text-[14px] text-[#A12F2F]">{us.error}</p>
       ) : !us.data ? (
@@ -1539,25 +1545,50 @@ function MriBlock({
 }
 
 /** What PIT found for a molecule patent the library names only by date. */
+const VERIFICATION_LABEL: Record<string, string> = {
+  VERIFIED: "Verified: claims the compound, dates confirm it",
+  SUPPORTED_CANDIDATE: "Candidate: claims the compound, the library's dates do not confirm it",
+  MANUAL_REVIEW_REQUIRED: "Review required",
+  UNVERIFIED: "Unverified",
+  CONFLICTING: "Conflicting sources",
+};
+
 function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: boolean }) {
   if (!find) return null;
-  if (!find.ep || find.confidence === "none")
-    return <p className="mb-3 text-[13px] text-mute">Molecule patent not identified: {find.check.toLowerCase()}.</p>;
-  const tone = find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-orange/30 bg-[#FFF6EE]";
+  const incomplete = find.incomplete?.length ? (
+    <span className="block text-[12.5px] text-[#8a5a00]">Search incomplete: {find.incomplete.join(" · ")}</span>
+  ) : null;
+  const read = (find.candidates ?? []).filter((c) => c.type && c.type !== "compound");
+  if (!find.ep || find.confidence === "none" || find.confidence === "low")
+    return (
+      <div className="mb-3 text-[13px] text-mute">
+        Molecule patent not identified: {find.check.toLowerCase()}.
+        {read.length > 0 && (
+          <span className="block text-[12.5px]">
+            Set aside (claims are not the compound): {read.slice(0, 6).map((c) => `${c.ep} (${c.type})`).join(", ")}
+          </span>
+        )}
+        {incomplete}
+      </div>
+    );
+  const tone = find.verification === "VERIFIED" || find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-orange/30 bg-[#FFF6EE]";
   return (
-    <div className={`mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] border px-4 py-3 text-[13.5px] ${tone}`}>
-      <span className="font-medium text-ink">
-        Molecule patent identified by PIT:{" "}
-        <a href={pageUrl.europe(find.ep)} {...newTab} className="underline decoration-black/20 underline-offset-4 hover:decoration-orange">
-          {find.ep}
-        </a>
-      </span>
-      <SearchLink number={find.ep} />
-      <span className="text-mute">
-        {find.confidence === "high" ? "Dates agree" : find.confidence === "medium" ? "Dates fit" : "Only the year agrees"} · {find.check}
-        {find.termEnd ? ` · term ${formatDate(find.termEnd)}` : ""} · via {find.via}
-        {!inList ? " · not in the library's patent list" : ""}
-      </span>
+    <div className={`mb-4 rounded-[10px] border px-4 py-3 text-[13.5px] ${tone}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="font-medium text-ink">
+          Molecule patent identified by PIT:{" "}
+          <a href={pageUrl.europe(find.ep)} {...newTab} className="underline decoration-black/20 underline-offset-4 hover:decoration-orange">
+            {find.ep}
+          </a>
+        </span>
+        <SearchLink number={find.ep} />
+        <span className="text-mute">
+          {VERIFICATION_LABEL[find.verification ?? ""] ?? find.check} · {find.check}
+          {find.termEnd ? ` · term ${formatDate(find.termEnd)}` : ""} · via {find.via}
+          {!inList ? " · not in the library's patent list" : ""}
+        </span>
+      </div>
+      {incomplete}
     </div>
   );
 }

@@ -11,6 +11,32 @@ import { claimExcerpt, claimType, type PatentTypeInfo } from "./patentType";
  * often its pages are opened. EPO errors (quota, throttling, outage) are not kept.
  */
 const KEEP = 14 * 24 * 3600;
+const MAX_CLAIM = 700;
+
+/** The independent claims as kept in the cache (text, not the type: a better reader applies at once). */
+interface ClaimsRead {
+  publication: string | null;
+  claims: { number: number; text: string }[];
+}
+
+/**
+ * The type from the independent claims: the compound when any independent claim claims it (a
+ * molecule patent often also claims compositions and uses); otherwise what claim 1 claims.
+ */
+export function typeFromClaims(ep: string, read: ClaimsRead): PatentTypeInfo {
+  if (!read.claims.length) return { ep, type: "unknown", publication: null, claim: null, note: "The EPO has no full-text claims for this patent." };
+  const types = read.claims.map((c) => claimType(c.text));
+  const categories = [...new Set(types)];
+  const first = read.claims[0];
+  return {
+    ep,
+    type: categories.includes("compound") ? "compound" : types[0],
+    publication: read.publication,
+    claim: claimExcerpt((categories.includes("compound") ? read.claims[types.indexOf("compound")] : first).text),
+    categories,
+    basis: `${read.claims.length} independent claim${read.claims.length === 1 ? "" : "s"} of ${read.publication}`,
+  };
+}
 /** Granted (B) publications first: their claims are what is in force. B3 / A2 are rare: not tried. */
 const KINDS = ["B1", "B2", "A1"];
 
@@ -25,20 +51,22 @@ export async function getPatentType(ep: string): Promise<PatentTypeInfo> {
   const own = /([AB]\d)$/.exec(ep.replace(/\s+/g, "").toUpperCase())?.[1];
   const kinds = own ? [own, ...KINDS.filter((k) => k !== own)] : KINDS;
   try {
-    return await persistent(["patent-type-v2", num.number], KEEP, async (): Promise<PatentTypeInfo> => {
+    const read = await persistent(["patent-claims-v3", num.number], KEEP, async (): Promise<ClaimsRead> => {
       for (const kind of kinds) {
         try {
           const doc = await getClaims(num, kind);
-          const first = doc.set.claims.find((c) => c.number === 1) ?? doc.set.claims[0];
-          if (!first?.text) continue;
-          return { ep, type: claimType(first.text), publication: doc.publicationNumber, claim: claimExcerpt(first.text) } satisfies PatentTypeInfo;
+          const independent = doc.set.claims.filter((c) => c.independent && c.text);
+          const list = (independent.length ? independent : doc.set.claims.slice(0, 1)).slice(0, 12);
+          if (!list.length) continue;
+          return { publication: doc.publicationNumber, claims: list.map((c) => ({ number: c.number, text: c.text.slice(0, MAX_CLAIM) })) };
         } catch (e) {
           if (e instanceof EpoError && (e.code === "CLAIMS_NOT_AVAILABLE" || e.code === "PATENT_NOT_FOUND")) continue;
           throw e;
         }
       }
-      return { ep, type: "unknown", publication: null, claim: null, note: "The EPO has no full-text claims for this patent." };
+      return { publication: null, claims: [] };
     });
+    return typeFromClaims(ep, read);
   } catch (e) {
     const note = e instanceof EpoError ? e.message : "Claims not retrieved.";
     if (!(e instanceof EpoError)) console.warn("[PIT] patent type", ep, (e as Error).message);

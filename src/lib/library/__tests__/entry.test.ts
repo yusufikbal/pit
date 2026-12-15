@@ -82,8 +82,34 @@ describe("generic entry", () => {
         { code: "PED", expires: "2029-01-01" },
       ],
     };
-    const row = genericEntry({ record, today: "2026-12-08", us }).find((r) => r.key === "US")!;
+    // Case 2: the substance flag alone is not enough — the listing must be in the molecule patent's family.
+    const usFam = (num: string) => ({
+      country: "US", countryName: "United States", applicationNumber: `US ${num}`, filingDate: null,
+      publications: [{ number: `US${num}B2`, kind: "B2", date: null }], relation: "direct" as const,
+      status: { code: "granted", label: "Granted", tone: "positive", date: null, basis: "", verified: true },
+      flags: [], lastEvent: null, events: [], termEnd: "2027-01-01", termBasis: null, office: null, espacenetUrl: "",
+    });
+    const family = [{ ep: "EP2376080B1", us: [usFam("1")], canada: [], latin: [], pct: null, epFiling: null, spc: [], error: null }] as never;
+    const row = genericEntry({ record, today: "2026-12-08", us, family }).find((r) => r.key === "US")!;
+    expect(row.molecule).toMatchObject({ state: "date", date: "2027-10-05" });
+    expect(row.molecule.source).toContain("in the molecule patent's family (EP2376080B1)");
     expect(row.best).toEqual({ date: "2027-10-05", reason: "Molecule patent" });
+    expect(row.worst).toMatchObject({ date: "2031-01-24" });
+
+    // Without the family link the flagged patent is only a candidate for review — no molecule date.
+    const unlinked = genericEntry({ record, today: "2026-12-08", us }).find((r) => r.key === "US")!;
+    expect(unlinked.molecule.state).toBe("unknown");
+    expect(unlinked.molecule.source).toMatch(/^Review: 1 Orange Book substance patent \(US 1\)/);
+  });
+
+  it("case 14: an injection record ignores tablet products and their patents", () => {
+    const tablet = { brand: "Tab", application: "NDA 2", holder: null, approval: null, forms: ["tablet · oral"], marketing: [], exclusivities: [],
+      patents: [{ number: "9", expires: "2034-05-02", ped: null, substance: true, product: true, uses: [] }] };
+    const inj = { brand: "Inj", application: "NDA 1", holder: null, approval: null, forms: ["solution · subcutaneous"], marketing: [], exclusivities: [],
+      patents: [{ number: "2", expires: "2031-01-24", ped: null, substance: false, product: true, uses: [] }] };
+    const us = { updated: null, products: [inj, tablet], patents: [...inj.patents, ...tablet.patents], exclusivities: [] };
+    const row = genericEntry({ record: { ...record, title: "Dolutegravir - Injection", aliases: ["Injection"] }, today: "2026-12-08", us }).find((r) => r.key === "US")!;
+    expect(row.worst.reason).not.toContain("US 9");
     expect(row.worst).toMatchObject({ date: "2031-01-24" });
   });
 
