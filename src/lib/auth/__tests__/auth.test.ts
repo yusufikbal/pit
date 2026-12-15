@@ -172,6 +172,16 @@ describe("temporary public access", () => {
     }
   });
 
+  it("/login leads visitors on to the site; ?signin=1 still shows the sign-in page", async () => {
+    delete process.env.PIT_PUBLIC_ACCESS;
+    const { middleware } = await import("../../../middleware");
+    const old = await middleware(req("/login?next=%2Fuploads"));
+    expect(old.status).toBe(307);
+    expect(old.headers.get("location")).toBe("http://pit.test/uploads");
+    expect((await middleware(req("/login"))).headers.get("location")).toBe("http://pit.test/");
+    expect((await middleware(req("/login?signin=1&next=%2Fuploads"))).headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("PIT_PUBLIC_ACCESS=0 closes it again", async () => {
     process.env.PIT_PUBLIC_ACCESS = "0";
     const { middleware } = await import("../../../middleware");

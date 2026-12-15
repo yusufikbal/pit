@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { publicAccess, sessionCookieName } from "@/lib/auth/config";
+import { publicAccess, safeNext, sessionCookieName } from "@/lib/auth/config";
 import { sessionSecret, verifySession } from "@/lib/auth/session";
 
 /**
@@ -16,6 +16,10 @@ export async function middleware(req: NextRequest) {
 
   if (PUBLIC.has(pathname)) {
     if (session && pathname === "/login") return NextResponse.redirect(new URL("/", req.url));
+    // While the site is open, the sign-in page shows only when asked for (?signin=1): links and
+    // bookmarks to /login lead visitors straight to the page they were going to.
+    if (pathname === "/login" && publicAccess() && !req.nextUrl.searchParams.has("signin"))
+      return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get("next")), req.url));
     return NextResponse.next();
   }
   if (session) {

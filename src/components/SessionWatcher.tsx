@@ -19,7 +19,7 @@ export function SessionWatcher() {
         if (u.origin === window.location.origin && u.pathname.startsWith("/api/") && !u.pathname.startsWith("/api/auth/")) {
           redirecting = true;
           const next = window.location.pathname + window.location.search;
-          window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+          window.location.replace(`/login?signin=1&next=${encodeURIComponent(next)}`);
         }
       }
       return res;
@@ -36,6 +36,6 @@ export async function signOut() {
   try {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
   } finally {
-    window.location.replace("/login");
+    window.location.replace("/login?signin=1");
   }
 }
