@@ -20,11 +20,11 @@ const ob = {
 };
 const families: Record<string, { ep: string; filed: string } | "fail"> = {
   US8536122: { ep: "1863839", filed: "2006-03-20" },
-  US8129343: { ep: "1863839", filed: "2006-03-20" },
+  US8129343: { ep: "2322546", filed: "2006-03-20" },
   US11382957: { ep: "3730127", filed: "2011-12-16" },
   US10278923: { ep: "2991671", filed: "2014-05-02" },
 };
-const types: Record<string, string> = { EP1863839: "compound", EP3730127: "formulation", EP2991671: "use" };
+const types: Record<string, string> = { EP1863839: "compound", EP2322546: "compound", EP3730127: "formulation", EP2991671: "use" };
 const looked: string[] = [];
 
 vi.mock("../../us/fetch", () => ({ getUsOrangeBook: async () => ob }));
@@ -54,7 +54,7 @@ const record = (title: string, aliases: string[]): LibraryRecord => ({
 
 beforeEach(() => {
   looked.length = 0;
-  families.US8129343 = { ep: "1863839", filed: "2006-03-20" };
+  families.US8129343 = { ep: "2322546", filed: "2006-03-20" };
 });
 
 describe("molecule finder (cases 1, 2, 7, 14)", () => {
@@ -63,6 +63,8 @@ describe("molecule finder (cases 1, 2, 7, 14)", () => {
     expect(f.ep).toBe("EP1863839");
     expect(f.verification).toBe("VERIFIED");
     expect(f.check).toMatch(/claims the compound/);
+    // The divisional EP2322546 (same filing, same term) is named, not a reason for review.
+    expect(f.check).toMatch(/same term also claimed by EP2322546/);
     // Case 14: tablet listings are not searched for the injection.
     expect(looked).not.toContain("US11382957");
     expect(looked).not.toContain("US10278923");

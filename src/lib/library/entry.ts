@@ -46,6 +46,10 @@ export interface EntryRow {
   label: string;
   molecule: Fact;
   dataProtection: Fact;
+  /** EU: market protection (no generic on the market before it), separate from data protection. */
+  marketProtection?: Fact;
+  /** EU: orphan market exclusivity — for the orphan indication(s) only; independent of data protection. */
+  orphan?: Fact;
   best: EntryCase;
   /** Worst case from confirmed rights only (granted / validated, or listed in an official patent register). */
   worst: EntryCase;
@@ -93,13 +97,12 @@ function decide(
   all: Cand[],
   today: string,
   molName = "Molecule patent",
+  /** Protections that decide when a generic may be marketed, instead of data protection (EU: market protection, orphan exclusivity). */
+  market?: { f: Fact; name: string }[],
 ): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved"> {
   const layer = (l: Layer) => all.filter((c) => (c.layer ?? "confirmed") === l);
   const others = layer("confirmed");
-  const facts = [
-    { f: molecule, name: molName },
-    { f: dp, name: "Data protection" },
-  ];
+  const facts = [{ f: molecule, name: molName }, ...(market?.length ? market : [{ f: dp, name: "Data protection" }])];
   const running = facts
     .filter((x) => x.f.state === "date" && x.f.date && sortKey(x.f.date) >= today)
     .map((x) => ({ date: x.f.date!, reason: x.name }));
@@ -111,8 +114,8 @@ function decide(
       ? {
           date: null,
           reason: facts.some((x) => x.f.state === "ended" || x.f.state === "date")
-            ? `${molName} and data protection have ended`
-            : `No ${molName.toLowerCase()} or data protection on record`,
+            ? `${molName} and regulatory protection have ended (other rights: see worst case and scenarios)`
+            : `No ${molName.toLowerCase()} or regulatory protection on record`,
         }
       : { date: null, reason: facts.find((x) => x.f.state === "unknown")!.name + " not in the sources", unknown: true };
   const w = latest(others.filter((c) => sortKey(c.date) >= today));
@@ -320,6 +323,8 @@ export interface EntryInputs {
   mriFirst?: { date: string; name: string } | null;
   family?: DrugRegionPatents[] | null;
   canada?: CanadaRegulatory | null;
+  /** Freshness of the Health Canada registers: live, or PIT's earlier copy (case 13). */
+  canadaFreshness?: { source: "live" | "snapshot"; asOf: string | null } | null;
   /** Health Canada Patent Register: patents listed for products with these ingredients. */
   hcPatents?: ListedPatent[] | null;
   us?: UsResult | null;
@@ -385,7 +390,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, hcPatents, us: usAll, foundMolecule, components, types }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -429,9 +434,12 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   const filings = filingDates(family);
   if (want("TR")) row("TR", "TR", "Türkiye", libMolecule("TR"), libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol, filings));
 
-  // Europe — data protection 8 years from the first EU authorisation (EMA or MRI); an orphan medicine
-  // (authorised as orphan, EMA) 10 years of market exclusivity from its authorisation. The library's
-  // date is used when the authorisation is not known, and shown next to the calculation when it differs.
+  // Europe — three separate protections (case 11), from the first EU authorisation (EMA or MRI):
+  //  data protection 8 years (a generic application may be filed after it);
+  //  market protection 10 years (no generic marketed before it; + 1 year for a new indication with
+  //  significant clinical benefit authorised in the first 8 years — not verified by PIT);
+  //  orphan market exclusivity 10 years from the orphan authorisation, for the orphan indication only.
+  // The library's date is used when the authorisation is not known, and shown when it differs.
   if (want("EU")) {
     const lib = libraryFact(r.eu.dataProtection, "Library");
     const firsts = [
@@ -441,10 +449,33 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
     const orphan = latest((ema?.orphan ?? []).map((o) => ({ date: o.end, name: o.medicine.name, from: o.medicine.authorised })));
     let dp = lib;
-    if (orphan) dp = fact(orphan.date, `Orphan medicine · ${orphan.name} ${orphan.from ? formatDate(orphan.from) : ""} + 10 years`.replace("  ", " "));
-    else if (first) dp = fact(addMonths(first.date, 96), `${first.name} ${formatDate(first.date)} + 8 years`);
+    if (first) dp = fact(addMonths(first.date, 96), `${first.name} ${formatDate(first.date)} + 8 years`);
     if (dp !== lib && lib.state === "date" && lib.date && lib.date !== dp.date) dp = { ...dp, source: `${dp.source} · library: ${formatDate(lib.date)}` };
-    row("EU", "EU", "Europe", libMolecule("EU"), dp, libraryOthers(r, "EU", mol, filings));
+    const market: Fact = first
+      ? fact(addMonths(first.date, 120), `${first.name} ${formatDate(first.date)} + 10 years (+ 1 year possible for a new indication: not verified)`)
+      : unknown("First EU authorisation not known");
+    const orphanFact: Fact = orphan
+      ? fact(orphan.date, `Orphan market exclusivity · ${orphan.name}${orphan.from ? ` ${formatDate(orphan.from)}` : ""} + 10 years · orphan indication(s) only`)
+      : ema
+        ? none("No orphan authorisation (EMA)")
+        : unknown("EMA data not loaded");
+    const molEu = libMolecule("EU");
+    const facts = [
+      { f: market, name: "Market protection" },
+      ...(orphanFact.state === "date" ? [{ f: orphanFact, name: "Orphan market exclusivity (orphan indication)" }] : []),
+    ];
+    // Without a known authorisation, fall back to the data protection value (library) for the best case.
+    const marketFacts = market.state === "unknown" ? [{ f: dp, name: "Data protection" }, ...facts.slice(1)] : facts;
+    rows.push({
+      key: "EU",
+      country: "EU",
+      label: "Europe",
+      molecule: molEu,
+      dataProtection: dp,
+      marketProtection: market,
+      orphan: orphanFact,
+      ...decide(molEu, dp, libraryOthers(r, "EU", mol, filings), today, molName, marketFacts),
+    });
   }
 
   // United States — FDA Orange Book; later rights also from the patent families (paediatric left out)
@@ -543,7 +574,15 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       }
     }
     const base = latest((canada?.dataProtection ?? []).map((m) => ({ date: addMonths(m.row.noc, 96), drug: m.row.drug })));
-    const dp = !canada ? unknown("Health Canada register not loaded") : base ? fact(base.date, `Health Canada: ${base.drug} + 8 years`) : none("Not in the Register of Innovative Drugs");
+    // A copy is still useful when canada.ca cannot be read, with its date beside the value (case 13).
+    const fresh = canadaFreshness?.source === "snapshot" ? ` · PIT copy of ${canadaFreshness.asOf ? formatDate(canadaFreshness.asOf) : "an earlier date"} (live source unavailable)` : "";
+    const dp = !canada
+      ? unknown("Health Canada register not loaded")
+      : base
+        ? fact(base.date, `Health Canada: ${base.drug} + 8 years${fresh}`)
+        : canadaFreshness?.source === "snapshot"
+          ? unknown(`Not in PIT's copy of the Register of Innovative Drugs${fresh}`)
+          : none("Not in the Register of Innovative Drugs");
     row("CA", "CA", "Canada", molFact, dp, others, molFact.source.startsWith("Patent Register") ? "Molecule patent" : molName);
   }
 

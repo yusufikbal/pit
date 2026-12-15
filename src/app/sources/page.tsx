@@ -50,7 +50,7 @@ export default async function SourcesPage() {
             name="European Medicines Agency · Medicines data"
             href={EMA_MEDICINES_URL}
             items={[["Centrally authorised human medicines", "PIT Drug · Europe: first EU authorisation, data exclusivity, market protection, orphan exclusivity"]]}
-            note="Refreshed every 12 hours. A medicine authorised as an orphan medicine gets 10 years of market exclusivity instead of 8 years of data protection."
+            note="Refreshed every 12 hours. Data protection (8 years), market protection (10 years, + 1 year for a qualifying new indication) and orphan market exclusivity (10 years, orphan indication only) are separate protections; orphan exclusivity does not replace data protection."
           />
           <Source
             name="European Medicines Agency · Orphan designations"
@@ -120,8 +120,10 @@ export default async function SourcesPage() {
           <li>Opposition and appeal time limits.</li>
           <li>Patent term end: filing date + 20 years, without extensions.</li>
           <li>
-            EU data protection: 8 years from the first EU authorisation (centralised or DCP / MRP); an orphan medicine: 10 years of market
-            exclusivity from its authorisation.
+            EU, from the first EU authorisation (centralised or DCP / MRP), three separate protections: data protection 8 years (a generic
+            application may be filed after it), market protection 10 years (no generic marketed before it; + 1 year for a qualifying new
+            indication, not verified by PIT), and for an orphan medicine, orphan market exclusivity 10 years from its orphan authorisation, for
+            the orphan indication only. Orphan exclusivity does not replace data protection.
           </li>
           <li>SPC: a country counts only when a grant is recorded; filed or refused applications are left out.</li>
           <li>

@@ -64,7 +64,9 @@ describe("generic entry", () => {
     const ema = { reference: { name: "Dovato", authorised: "2019-07-01" } as never, dataExclusivityEnd: null, marketProtectionEnd: null, marketProtectionMaxEnd: null, orphan: [], medicines: [], generics: 0 };
     const eu1 = genericEntry({ ...base, ema }).find((r) => r.key === "EU")!;
     expect(eu1.dataProtection).toEqual({ state: "date", date: "2027-07-01", source: "EMA: Dovato 01.07.2019 + 8 years" });
-    expect(eu1.best).toEqual({ date: "2027-07-01", reason: "Data protection" });
+    // Case 11: market protection (10 years) decides when a generic may be marketed; data protection stays its own value.
+    expect(eu1.marketProtection).toMatchObject({ state: "date", date: "2029-07-01" });
+    expect(eu1.best).toEqual({ date: "2029-07-01", reason: "Market protection" });
     const eu2 = genericEntry({ ...base, ema, mriFirst: { date: "2018-03-01", name: "Product X (DCP)" } }).find((r) => r.key === "EU")!;
     expect(eu2.dataProtection.date).toBe("2026-03-01");
   });
@@ -113,12 +115,15 @@ describe("generic entry", () => {
     expect(row.worst).toMatchObject({ date: "2031-01-24" });
   });
 
-  it("says 'now' when nothing runs any more", () => {
+  it("ended protections are not a market-entry conclusion", () => {
     const rows = genericEntry({
       record: { ...record, tr: { molecule: none, dataProtection: none }, patents: [] },
       today: "2026-12-08",
     });
-    expect(rows.find((r) => r.key === "TR")!.best).toMatchObject({ date: null, reason: "Molecule patent and data protection have ended" });
+    expect(rows.find((r) => r.key === "TR")!.best).toMatchObject({
+      date: null,
+      reason: "Molecule patent and regulatory protection have ended (other rights: see worst case and scenarios)",
+    });
   });
 });
 
@@ -320,10 +325,26 @@ describe("EU data protection: 8 years, orphan 10 years", () => {
     expect(eu.dataProtection).toEqual({ state: "date", date: "2029-08-26", source: "EMA: Voxzogo 26.08.2021 + 8 years · library: 01.07.2027" });
   });
 
-  it("an orphan medicine: 10 years from its authorisation", () => {
+  it("case 11: orphan market exclusivity is its own value; data protection is not replaced", () => {
     const eu = genericEntry({ record: base, today: "2026-12-08", regions: ["EU"], ema: ema(true) })[0];
-    expect(eu.dataProtection).toMatchObject({ date: "2031-08-26" });
-    expect(eu.dataProtection.source).toContain("Orphan medicine · Voxzogo 26.08.2021 + 10 years");
-    expect(eu.best).toEqual({ date: "2031-08-26", reason: "Data protection" });
+    expect(eu.dataProtection).toMatchObject({ date: "2029-08-26" });
+    expect(eu.orphan).toMatchObject({ state: "date", date: "2031-08-26" });
+    expect(eu.orphan!.source).toContain("orphan indication(s) only");
+    expect(eu.marketProtection).toMatchObject({ date: "2031-08-26" });
+    expect(eu.best.date).toBe("2031-08-26");
+  });
+});
+
+describe("case 13: Health Canada copy", () => {
+  const canada = { dataProtection: [], csp: [], notListed: ["Dolutegravir"] } as never;
+  const fam = [{ ep: "EP2376080B1", us: [], canada: [], latin: [], pct: null, epFiling: null, spc: [], error: null }] as never;
+  it("not listed in an earlier copy is unknown, with the copy's date — not 'no data protection'", () => {
+    const ca = genericEntry({ record, today: "2026-12-08", regions: ["CA"], family: fam, canada, canadaFreshness: { source: "snapshot", asOf: "2026-06-01" } })[0];
+    expect(ca.dataProtection.state).toBe("unknown");
+    expect(ca.dataProtection.source).toContain("PIT copy of 01.06.2026 (live source unavailable)");
+  });
+  it("not listed in the live register is 'none'", () => {
+    const ca = genericEntry({ record, today: "2026-12-08", regions: ["CA"], family: fam, canada, canadaFreshness: { source: "live", asOf: "2026-12-01" } })[0];
+    expect(ca.dataProtection.state).toBe("none");
   });
 });

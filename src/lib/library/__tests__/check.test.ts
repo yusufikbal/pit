@@ -105,8 +105,12 @@ describe("library check", () => {
     const tenYears = run(base({ eu: { molecule: date("2032-03-01"), dataProtection: date("2034-08-19") } }));
     expect(tenYears[0]).toMatchObject({ severity: "error", field: "Data protection" });
     expect(tenYears[0].official).toMatch(/19\.08\.2032/);
-    const orphan = run(base({ eu: { molecule: date("2032-03-01"), dataProtection: date("2034-08-19") } }), { ema: ema("2024-08-19", true) });
-    expect(orphan).toEqual([]);
+    // Case 11: orphan exclusivity does not replace data protection. A plain library date is still checked against 8 years…
+    const plain = run(base({ eu: { molecule: date("2032-03-01"), dataProtection: date("2034-08-19") } }), { ema: ema("2024-08-19", true) });
+    expect(plain[0]).toMatchObject({ field: "Data protection" });
+    // …and a value the library marks as orphan is checked against the orphan exclusivity.
+    const marked = run(base({ eu: { molecule: date("2032-03-01"), dataProtection: date("2034-08-19", "orphan") } }), { ema: ema("2024-08-19", true) });
+    expect(marked).toEqual([]);
   });
 
   it("other patents: written end against filing + 20 years; SPC noted allows later", () => {

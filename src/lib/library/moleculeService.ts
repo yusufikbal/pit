@@ -106,13 +106,24 @@ export async function findMoleculePatent(r: LibraryRecord, refresh = false, type
   let find: MoleculeFind;
   if (ranked.ep) {
     const best = ranked.candidates[0];
-    const tied = ranked.candidates.filter((c) => c.score === best.score).length > 1;
-    const confirmed = best.score >= 2 && !tied;
+    const equal = ranked.candidates.filter((c) => c.score === best.score);
+    // Several compound patents with the same term (a parent and its divisionals): one molecule date,
+    // the parent (earliest number) is shown and the others are named. Different terms need review.
+    const sameTerm = equal.filter((c) => c.termEnd === best.termEnd);
+    const tied = equal.length > sameTerm.length;
+    const parent = [...sameTerm].sort((a, b) => a.ep.localeCompare(b.ep))[0];
+    const siblings = sameTerm.filter((c) => c !== parent).map((c) => c.ep);
+    const confirmed = parent.score >= 2 && !tied;
     find = {
       ...ranked,
+      ep: parent.ep,
+      via: parent.via,
+      termEnd: parent.termEnd,
       confidence: confirmed ? "high" : "medium",
       verification: confirmed ? "VERIFIED" : tied ? "MANUAL_REVIEW_REQUIRED" : "SUPPORTED_CANDIDATE",
-      check: `claims the compound${best.check !== "dates do not match" ? ` · ${best.check}` : " · the library's dates do not confirm it"}${tied ? ` · ${ranked.candidates.filter((c) => c.score === best.score).length} compound patents fit equally: review` : ""}`,
+      check: `claims the compound${parent.check !== "dates do not match" ? ` · ${parent.check}` : " · the library's dates do not confirm it"}${
+        siblings.length ? ` · same term also claimed by ${siblings.join(", ")} (divisional / same filing)` : ""
+      }${tied ? ` · ${equal.length} compound patents with different terms fit equally: review` : ""}`,
       candidates: all,
       incomplete,
     };

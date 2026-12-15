@@ -284,9 +284,11 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
       });
   }
 
-  // 3. EU data protection: 8 years from the first EU authorisation; orphan medicine 10 years.
+  // 3. EU data protection: 8 years from the first EU authorisation. Orphan market exclusivity is a
+  // separate protection (case 11): compared only when the library marks its value as orphan.
   const orphan = (ema?.orphan ?? []).map((o) => ({ date: o.end, name: o.medicine.name, from: o.medicine.authorised })).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const dp = orphan
+  const libIsOrphan = /orphan|yetim/i.test(r.eu.dataProtection.note ?? "") || /orphan|yetim/i.test(r.eu.dataProtection.raw ?? "");
+  const dp = orphan && libIsOrphan
     ? { date: orphan.date, text: `${formatDate(orphan.date)} (orphan medicine ${orphan.name}${orphan.from ? ` ${formatDate(orphan.from)}` : ""} + 10 years)`, source: "EMA medicines data (orphan)" }
     : firstAuth
       ? { date: addMonths(firstAuth.date, 96), text: `${formatDate(addMonths(firstAuth.date, 96))} (${firstAuth.name} ${formatDate(firstAuth.date)} + 8 years)`, source: firstAuth.name.startsWith("MRI") ? "Uploaded MRI exports" : "EMA medicines data" }

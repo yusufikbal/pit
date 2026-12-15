@@ -338,13 +338,14 @@ function RecordPage({
         mriFirst,
         family: family.data,
         canada,
+        canadaFreshness: hc.data ? { source: hc.data.source, asOf: hc.data.innovativeDrugs.asOf } : null,
         hcPatents: hcReg.data?.patents ?? null,
         us: us.data,
         foundMolecule: foundEp ? { ep: foundEp, via: found.data?.via ?? null, confidence: found.data?.confidence ?? "" } : null,
         components,
         types,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hcReg.data, us.data, foundEp, found.data, components, types],
+    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   // The library's dates against the official data loaded for this page (EPO families, EMA, MRI).
@@ -495,8 +496,9 @@ const td = "py-2.5 pr-4 align-top";
 /* ---------------- Generic entry ---------------- */
 
 function EntryDate({ c, today }: { c: EntryCase; today: string }) {
-  if (c.unknown) return <span className="text-mute">—</span>;
-  if (!c.date) return <span className="font-semibold text-[#256B42]">Now</span>;
+  if (c.unknown) return <span className="font-medium text-[#8a5a00]">Assessment incomplete</span>;
+  // Ended protections are not a market-entry conclusion: no "Now".
+  if (!c.date) return <span className="font-medium text-ink">{c.reason.startsWith("No ") ? "None on record" : "Ended"}</span>;
   if (/^\d{4}$/.test(c.date)) return <span className="font-semibold text-orange-text tabular">{c.date}</span>;
   return <D iso={c.date} today={today} />;
 }
@@ -551,14 +553,16 @@ function TableCard({ title, note, loading, children }: { title: string; note?: R
 
 /** Table 1: the molecule patent and data protection per region, each with its source. */
 function FactsTable({ rows, today, loading, moleculeLabel }: { rows: EntryRow[]; today: string; loading: boolean; moleculeLabel: string }) {
+  const hasMarket = rows.some((e) => e.marketProtection);
   return (
-    <TableCard title={`${moleculeLabel} & data protection`} loading={loading}>
-      <table className="w-full min-w-[640px] text-left text-[14px]">
+    <TableCard title={`${moleculeLabel} & regulatory protection`} loading={loading}>
+      <table className="w-full min-w-[760px] text-left text-[14px]">
         <thead>
           <tr className="bg-sand/50">
             <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
             <th className={`${th} pt-3`}>{moleculeLabel}</th>
             <th className={`${th} pt-3`}>Data protection</th>
+            {hasMarket && <th className={`${th} pt-3`}>Market protection · orphan exclusivity</th>}
           </tr>
         </thead>
         <tbody>
@@ -571,6 +575,24 @@ function FactsTable({ rows, today, loading, moleculeLabel }: { rows: EntryRow[];
               <td className={td}>
                 <FactCell f={e.dataProtection} today={today} />
               </td>
+              {hasMarket && (
+                <td className={td}>
+                  {e.marketProtection ? (
+                    <>
+                      <FactCell f={e.marketProtection} today={today} />
+                      {e.orphan && e.orphan.state === "date" && (
+                        <div className="mt-1.5 border-t border-line pt-1.5">
+                          <FactCell f={e.orphan} today={today} />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[12.5px] text-mute" title="This country's model has no separate market protection">
+                      Not a separate protection here
+                    </span>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
