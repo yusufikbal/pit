@@ -23,10 +23,13 @@ import type { PatentTypeInfo } from "./patentType";
 import { patentEnd } from "./status";
 import { forRouteGroup, recordRouteGroup } from "./productForm";
 import { futureRisk } from "../jurisdictions/futureRisk";
+import { LA_DATA_PROTECTION } from "../jurisdictions/dataProtection";
+import type { NationalStatus } from "../epo/nationalStatus";
+import { PATENT_TYPE_LABEL } from "./patentType";
 
 /** One protection as the sources give it. */
 export interface Fact {
-  /** "date": runs (or ran) until `date`; "ended": expired / invalid without a date; "none": the source lists none; "unknown": not in the sources. */
+  /** "date": runs (or ran) until `date`; "ended": lapsed / revoked / invalid (date: when, if known); "none": the source lists none; "unknown": not in the sources. */
   state: "date" | "ended" | "none" | "unknown";
   /** ISO date or a year ("2031"). */
   date: string | null;
@@ -41,6 +44,24 @@ export interface EntryCase {
   unknown?: boolean;
   /** No date because nothing was ever on record (not because protection ended). */
   none?: boolean;
+}
+
+/** A right that could stop a generic, with PIT's assessment of it. */
+export interface Blocker {
+  /** Patent or application number, e.g. "EP4106724", "CA 3045912", "US 10335462". */
+  id: string;
+  /** What it protects (from claim 1 when read, else the library note or the source). */
+  what: string;
+  /** ISO date or a year. */
+  end: string;
+  /**
+   * in-force: granted / validated / listed and in force; pending: application, counted as if granted;
+   * assumed: status here not confirmed, counted as in force; related: other application of a
+   * restrictive family, counted until its claims are compared; may-enter: not filed here yet, the
+   * filing route is still open.
+   */
+  status: "in-force" | "pending" | "assumed" | "related" | "may-enter";
+  note: string;
 }
 
 export interface EntryRow {
@@ -64,6 +85,15 @@ export interface EntryRow {
   unresolved: string[];
   /** Other rights still running, per layer (the molecule patent not counted). */
   counts: { confirmed: number; pending: number; future: number; unresolved: number };
+  /** Every right that could still stop a generic here, latest first, each assessed by PIT. */
+  blockers: Blocker[];
+  /**
+   * PIT's worst case: the latest date among the molecule patent, regulatory protection and all
+   * blockers (pending, unconfirmed and related rights counted as if in force). null: nothing blocks.
+   */
+  worstCase: { date: string | null; by: string };
+  /** Rights PIT checked and found not to block here (lapsed, not validated …), with the reason. */
+  cleared: string[];
 }
 
 /**
@@ -78,6 +108,10 @@ interface Cand {
   layer?: Layer;
   /** Unresolved because its status here is unknown (not because the relation is): keeps the worst case open. */
   statusUnknown?: boolean;
+  /** Number and subject, for the blocker list (else read from `reason`). */
+  id?: string;
+  what?: string;
+  note?: string;
 }
 
 const sortKey = (d: string) => (/^\d{4}$/.test(d) ? `${d}-12-31` : d);
@@ -106,7 +140,7 @@ function decide(
   molName = "Molecule patent",
   /** Protections that decide when a generic may be marketed, instead of data protection (EU: market protection, orphan exclusivity). */
   market?: { f: Fact; name: string }[],
-): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved" | "counts"> {
+): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved" | "counts" | "blockers" | "worstCase"> {
   const layer = (l: Layer) => all.filter((c) => (c.layer ?? "confirmed") === l);
   const others = layer("confirmed");
   const facts = [{ f: molecule, name: molName }, ...(market?.length ? market : [{ f: dp, name: "Data protection" }])];
@@ -145,9 +179,39 @@ function decide(
     const c = latest(layer(l).filter((x) => sortKey(x.date) >= today));
     return c ? { date: c.date, reason: c.reason } : null;
   };
+  const blockers: Blocker[] = all
+    .filter((c) => sortKey(c.date) >= today)
+    .map((c) => {
+      const l = c.layer ?? "confirmed";
+      const [id, ...rest] = c.reason.split(" · ");
+      const status: Blocker["status"] =
+        l === "confirmed" ? "in-force" : l === "pending" ? "pending" : l === "future" ? "may-enter" : c.statusUnknown ? "assumed" : "related";
+      return {
+        id: c.id ?? id,
+        what: c.what ?? rest.join(" · "),
+        end: c.date,
+        status,
+        note:
+          c.note ??
+          (status === "in-force"
+            ? "In force"
+            : status === "pending"
+              ? "Application pending — counted as if granted"
+              : status === "may-enter"
+                ? "Not filed here yet — the filing route is still open"
+                : status === "assumed"
+                  ? "Status here not confirmed — counted as in force"
+                  : "Related application of a restrictive family — counted until its claims are compared"),
+      };
+    })
+    .sort((a, b) => sortKey(b.end).localeCompare(sortKey(a.end)));
+  const own = facts.filter((x) => x.f.state === "date" && x.f.date && sortKey(x.f.date) >= today).map((x) => ({ date: x.f.date!, by: x.name }));
+  const top = [...own, ...blockers.map((b) => ({ date: b.end, by: `${b.id} · ${b.what || "patent"}` }))].sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)))[0];
   return {
     best,
     worst,
+    blockers,
+    worstCase: top ? { date: top.date, by: top.by } : { date: null, by: "Nothing found that would still block a generic" },
     pending: scenario("pending"),
     future: scenario("future"),
     unresolved: layer("unresolved").map((c) => `${c.reason}${c.date ? ` (would end ${/^\d{4}$/.test(c.date) ? c.date : formatDate(c.date)})` : ""}`),
@@ -313,26 +377,45 @@ export function exactEnd(end: string | null, p: LibraryPatent, filings: Map<stri
   return term.slice(0, 4) === end ? { end: term, exact: true } : { end, exact: false };
 }
 
-function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryPatent | null, filings: Map<string, string> = new Map()): Cand[] {
+function libraryOthers(
+  r: LibraryRecord,
+  region: "TR" | "EU",
+  molecule: LibraryPatent | null,
+  filings: Map<string, string> = new Map(),
+  opts: { national?: Map<string, NationalStatus>; cleared?: string[]; types?: PatentTypes } = {},
+): Cand[] {
   return r.patents
     .filter((p) => p !== molecule && restrictive(p) && (region === "EU" || p.tr_validity !== "invalid") && p.tr_validity !== "expired")
     .map((p) => {
       const raw = patentEnd(p, region);
       const end = exactEnd(raw && /^\d{4}(-\d{2}-\d{2})?$/.test(raw) ? raw : raw ? (/\d{4}/.exec(raw)?.[0] ?? null) : null, p, filings).end;
       const date = end;
-      const tag =
-        p.flag === "revoked-appeal"
-          ? " (revoked, under appeal)"
-          : region === "TR" && p.tr_validity === "possibly"
-            ? " (may be validated)"
-            : region === "TR" && p.tr_validity === "unknown"
-              ? " (TR status not stated)"
-              : "";
-      // Türkiye: only a validated patent is a confirmed right; "may be validated" is a scenario;
-      // "not stated" is unresolved (no Turkish validation on record), never a date in the worst case.
-      const layer: Layer =
-        region !== "TR" || p.tr_validity === "validated" ? "confirmed" : p.tr_validity === "possibly" ? "pending" : "unresolved";
-      return date ? ({ date, reason: `${p.ep ?? p.tr ?? p.wo}${subject(p)}${tag}`, layer, statusUnknown: layer === "unresolved" } as Cand) : null;
+      const id = p.ep ?? p.tr ?? p.wo ?? "Patent";
+      const t = p.ep ? opts.types?.get(epKey(p.ep)) : undefined;
+      const what = t && t !== "unknown" ? PATENT_TYPE_LABEL[t] : (p.subject ?? "").replace(/\s*[-–]\s*$/, "").slice(0, 60) || "Restrictive patent (library)";
+      const appeal = p.flag === "revoked-appeal" ? " (revoked, under appeal)" : "";
+      const appealNote = (n: string) => (appeal ? "Revoked, appeal pending — counted as if upheld" : n);
+      if (region === "EU") return date ? ({ date, reason: `${id}${subject(p)}${appeal}`, layer: "confirmed", id, what, note: appealNote("In force (library)") } as Cand) : null;
+      // Türkiye: what TÜRKPATENT reported to the EPO (annual fees, lapses) comes first; then the library.
+      const nat = p.ep ? opts.national?.get(epKey(p.ep)) : undefined;
+      if (nat?.state === "lapsed") {
+        opts.cleared?.push(`${id} · ${what}: ${nat.neverValidated ? "not validated in Türkiye" : "lapsed in Türkiye"} (${nat.basis})`);
+        return null;
+      }
+      if (!date) return null;
+      if (nat?.state === "in-force") return { date, reason: `${id}${subject(p)}${appeal}`, layer: "confirmed", id, what, note: appealNote(`In force in Türkiye — ${nat.basis}`) } as Cand;
+      if (p.tr_validity === "validated") return { date, reason: `${id}${subject(p)}${appeal}`, layer: "confirmed", id, what, note: appealNote("Validated in Türkiye (library)") } as Cand;
+      if (p.tr_validity === "possibly")
+        return { date, reason: `${id}${subject(p)} (may be validated)`, layer: "pending", id, what, note: "May still be validated in Türkiye — counted as if validated" } as Cand;
+      return {
+        date,
+        reason: `${id}${subject(p)} (TR status not stated)`,
+        layer: "unresolved",
+        statusUnknown: true,
+        id,
+        what,
+        note: nat ? `Turkish status not confirmed: ${nat.basis.charAt(0).toLowerCase()}${nat.basis.slice(1)} — counted as in force` : "Turkish status not confirmed — counted as in force",
+      } as Cand;
     })
     .filter((c): c is Cand => !!c);
 }
@@ -367,6 +450,26 @@ const alive = (a: LatinApplication) => a.status.code === "granted" || PENDING.ha
 const appLabel = (a: LatinApplication) =>
   `${a.applicationNumber}${a.status.code === "granted" ? "" : a.status.code === "undetermined" ? " (status not determined)" : " (pending application)"}`;
 const layerOf = (a: LatinApplication): Layer => (a.status.code === "granted" ? "confirmed" : PENDING.has(a.status.code) ? "pending" : "unresolved");
+/**
+ * The molecule patent in one country from its family members there (direct counterparts): the
+ * latest one still alive, else the one that ended (lapsed, refused, withdrawn) with its date.
+ * "none" only when the family has no member in the country at all.
+ */
+function counterpartFact(apps: LatinApplication[], what = "Molecule patent"): Fact | null {
+  const direct = apps.filter((a) => a.relation === "direct");
+  if (!direct.length) return null;
+  const live = latest(direct.filter((a) => alive(a) && a.termEnd).map((a) => ({ date: a.termEnd!, a })));
+  if (live) return fact(live.date, `${appLabel(live.a)} (EPO family)`);
+  const a = direct[direct.length - 1];
+  const eff = /Effective DATE\s+(\d{4})(\d{2})(\d{2})/.exec(a.lastEvent?.text.join(" ") ?? "");
+  const when = eff ? `${eff[1]}-${eff[2]}-${eff[3]}` : (a.status.date ?? null);
+  return {
+    state: "ended",
+    date: when,
+    source: `${a.applicationNumber} · ${what.toLowerCase()} ${a.status.label.toLowerCase()}${when ? ` ${formatDate(when)}` : ""}: not in force (EPO family, ${a.status.basis ?? "INPADOC"})`,
+  };
+}
+
 const MOLECULE_CATEGORY = /medicinal\s+ingredient|ingr[ée]dient|substance|compound/i;
 
 /**
@@ -456,12 +559,13 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const cv = region === "TR" ? comp.record.tr.molecule : comp.record.eu.molecule;
     return libraryFact(cv, `Latest component · ${comp.record.title}${comp.patent?.ep ? ` · ${comp.patent.ep}` : ""}`);
   };
-  const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName) =>
-    rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today, name) });
+  const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName, cleared: string[] = []) =>
+    rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today, name), cleared });
   const restrictiveEps = new Set(r.patents.filter((p) => p.ep && p !== mol && restrictive(p)).map((p) => p.ep!));
 
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
   const filings = filingDates(family);
+  const national = new Map((family ?? []).filter((f) => f.national?.TR).map((f) => [epKey(f.ep), f.national!.TR]));
   if (want("TR")) {
     // Türkiye has no SPC: the molecule patent ends at its term (EP filing date + 20 years). When the
     // library says only "expired" or gives a year, the date is shown from the EPO filing date.
@@ -472,7 +576,13 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       if (trMol.state === "ended" ? term < today : term.slice(0, 4) === trMol.date)
         trMol = { state: "date", date: term, source: `${trMol.source} · term: EP filing ${formatDate(filed)} + 20 years (Türkiye has no SPC)` };
     }
-    row("TR", "TR", "Türkiye", trMol, libraryFact(r.tr.dataProtection, "Library"), libraryOthers(r, "TR", mol, filings));
+    // Reported to the EPO by TÜRKPATENT: a lapse before the term ends the molecule patent in Türkiye.
+    const natMol = mol?.ep ? national.get(epKey(mol.ep)) : undefined;
+    if (natMol?.state === "lapsed" && natMol.date && (trMol.state !== "date" || sortKey(natMol.date) < sortKey(trMol.date!)))
+      trMol = { state: "date", date: natMol.date, source: `${mol!.ep} ${natMol.neverValidated ? "not validated" : "lapsed"} in Türkiye · ${natMol.basis}` };
+    const cleared: string[] = [];
+    const others = libraryOthers(r, "TR", mol, filings, { national, cleared, types });
+    row("TR", "TR", "Türkiye", trMol, libraryFact(r.tr.dataProtection, "Library"), others, molName, cleared);
   }
 
   // Europe — three separate protections (case 11), from the first EU authorisation (EMA or MRI):
@@ -515,7 +625,8 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       dataProtection: dp,
       marketProtection: market,
       orphan: orphanFact,
-      ...decide(molEu, dp, libraryOthers(r, "EU", mol, filings), today, molName, marketFacts),
+      ...decide(molEu, dp, libraryOthers(r, "EU", mol, filings, { types }), today, molName, marketFacts),
+      cleared: [],
     });
   }
 
@@ -537,8 +648,14 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       combo && mol?.ep
         ? latest((family?.find((f) => f.ep === mol.ep)?.us ?? []).filter((a) => a.relation === "direct" && alive(a) && a.termEnd).map((a) => ({ date: a.termEnd!, a })))
         : null;
+    // Not listed in the Orange Book: the molecule patent's US counterpart from the EPO family (term without any PTE).
+    const usFamily = !usCombo && !substance && mol?.ep ? counterpartFact((family?.find((f) => epKey(f.ep) === epKey(mol.ep!))?.us ?? []).filter((a) => a.country === "US"), molName) : null;
     const molecule = usCombo
       ? fact(usCombo.date, `EPO family: ${appLabel(usCombo.a)} (${molName.toLowerCase()})`)
+      : usFamily
+        ? usFamily.state === "date"
+          ? { ...usFamily, source: `${usFamily.source} · not listed in the Orange Book for this dosage form; term without any patent term extension` }
+          : usFamily
       : !us.products.length
         ? unknown(usAll.products.length ? "No Orange Book product of this dosage form" : "No product in the Orange Book")
         : substance
@@ -607,7 +724,10 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
         }
       }
     }
-    if (molFact.state === "unknown" && mol?.ep && family?.length) molFact = none("No Canadian counterpart of the molecule patent");
+    if (molFact.state === "unknown" && mol?.ep && family?.length) {
+      const fam = family.find((f) => epKey(f.ep) === epKey(mol.ep!));
+      molFact = (fam && counterpartFact(fam.canada.filter((a) => a.country === "CA"), molName)) ?? none("The molecule patent's family has no Canadian member (EPO data)");
+    }
     if (family?.length) {
       for (const c of familyOthers(family, restrictiveEps, "CA", (f) => f.canada, today, mol?.ep ?? null)) {
         const n = /CA\s*(\d+)/.exec(c.reason)?.[1];
@@ -627,18 +747,23 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     row("CA", "CA", "Canada", molFact, dp, others, molFact.source.startsWith("Patent Register") ? "Molecule patent" : molName);
   }
 
-  // Latin America — EPO family, per country with any live member; no public data protection register
+  // Latin America — EPO family, per country with any member of the drug's patent families
   if (want("LA") && family?.length) {
     const countries = new Map<string, string>();
-    for (const f of family) for (const a of f.latin) if (alive(a)) countries.set(a.country, a.countryName);
+    for (const f of family) for (const a of f.latin) countries.set(a.country, a.countryName);
+    const molFam = mol?.ep ? family.find((f) => epKey(f.ep) === epKey(mol.ep!)) : undefined;
     for (const [cc, name] of [...countries.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-      let molecule: Fact = mol?.ep ? none("No counterpart of the molecule patent") : unknown("Molecule patent not identified");
-      const molApps = family.find((f) => f.ep === mol?.ep)?.latin.filter((a) => a.country === cc && a.relation === "direct" && alive(a) && a.termEnd) ?? [];
-      const m = latest(molApps.map((a) => ({ date: a.termEnd!, a })));
-      if (m) molecule = fact(m.date, `EPO family: ${appLabel(m.a)}`);
+      const molecule: Fact = !mol?.ep
+        ? unknown("Molecule patent not identified")
+        : (molFam && counterpartFact(molFam.latin.filter((a) => a.country === cc), molName)) ?? none(`The molecule patent's family has no member in ${name} (EPO data)`);
       const others = familyOthers(family, restrictiveEps, cc, (f) => f.latin, today, mol?.ep ?? null);
-      // No public data protection register: unknown, so an ended molecule patent alone never reads as "open now".
-      row(`LA-${cc}`, cc, name, molecule, unknown("No public register"), others);
+      const rule = LA_DATA_PROTECTION[cc];
+      const dp: Fact = !rule
+        ? unknown("No national source for data protection")
+        : rule.years === null
+          ? none(`${rule.rule} (${rule.basis})`)
+          : unknown(`${rule.rule} — approval date not in PIT's sources (${rule.basis})`);
+      row(`LA-${cc}`, cc, name, molecule, dp, others);
     }
   }
 

@@ -138,8 +138,9 @@ export function PitSearchApp() {
   // An Advisor question names its own countries ("… tr …"); the buttons then show and change those.
   const shown = view.view === "advisor" ? view.route.targets : targets;
   const toggleTarget = (t: Target | "ALL") => {
-    const next = t === "ALL" ? [...TARGETS] : shown.length === TARGETS.length ? [t] : shown.includes(t) ? shown.filter((x) => x !== t) : TARGETS.filter((x) => x === t || shown.includes(x));
-    if (!next.length) return;
+    // All → one country; clicking a selected country removes it; removing the last one returns to All.
+    const picked = t === "ALL" ? [...TARGETS] : shown.length === TARGETS.length ? [t] : shown.includes(t) ? shown.filter((x) => x !== t) : TARGETS.filter((x) => x === t || shown.includes(x));
+    const next = picked.length ? picked : [...TARGETS];
     if (view.view === "advisor") {
       setView({ ...view, route: { ...view.route, targets: next } });
       setUrl({ q: view.route.question, m: null, in: next.join(",") }, "replace");

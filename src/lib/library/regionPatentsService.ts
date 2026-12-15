@@ -6,6 +6,7 @@ import { buildLatinResult } from "../latin/buildLatin";
 import { normalizePatentNumber } from "../patentNumber";
 import { getFamilyWithLegal } from "../services/familyService";
 import { grantedSpcs, spcEvents } from "../spc/fromLegal";
+import { nationalStatus } from "../epo/nationalStatus";
 import { EPO_NOT_FOUND } from "./check";
 import type { DrugRegionPatents } from "./regions";
 
@@ -30,6 +31,12 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
     const num = normalizePatentNumber(ep);
     const fam = await getFamilyWithLegal(num);
     const now = new Date();
+    const epGrant =
+      fam.members
+        .filter((m) => m.publication.country === "EP" && m.publication.docNumber === num.number && /^B/.test(m.publication.kind ?? ""))
+        .map((m) => m.publication.date)
+        .filter((d): d is string => !!d)
+        .sort()[0] ?? null;
     const ca = buildLatinResult(fam, num.display, num.number, now, "canada");
     const la = buildLatinResult(fam, num.display, num.number, now, "latin");
     const us = buildLatinResult(fam, num.display, num.number, now, "us");
@@ -40,12 +47,9 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
       latin: [...la.direct, ...la.related],
       pct: pctOf(fam),
       epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
-      epGrant:
-        fam.members
-          .filter((m) => m.publication.country === "EP" && m.publication.docNumber === num.number && /^B/.test(m.publication.kind ?? ""))
-          .map((m) => m.publication.date)
-          .filter((d): d is string => !!d)
-          .sort()[0] ?? null,
+      epGrant,
+      // Türkiye: validation and annual fees reported by TÜRKPATENT to the EPO (only for a granted EP).
+      national: epGrant ? { TR: nationalStatus(fam, num.number, "TR", epGrant) } : {},
       spc: grantedSpcs(spcEvents(fam)),
       error: null,
     };

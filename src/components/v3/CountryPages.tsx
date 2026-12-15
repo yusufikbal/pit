@@ -1,0 +1,201 @@
+"use client";
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { formatDate } from "@/lib/dates";
+import type { Blocker, EntryRow, Fact } from "@/lib/library/entry";
+import type { FocusCell } from "@/lib/library/focus";
+import type { Coverage } from "../v2/CountryOverview";
+
+const isYear = (d: string) => /^\d{4}$/.test(d);
+const show = (d: string) => (isYear(d) ? d : formatDate(d));
+const past = (d: string, today: string) => (isYear(d) ? `${d}-12-31` : d) < today;
+
+/** A protection in plain words: "Until …", "Ended …", "Not in force since …", "None". */
+function plain(f: Fact | undefined, today: string): { text: string; tone: string } {
+  if (!f) return { text: "Not applicable", tone: "text-mute" };
+  if (f.state === "date" && f.date) return past(f.date, today) ? { text: `Ended ${show(f.date)}`, tone: "text-mute" } : { text: `Until ${show(f.date)}`, tone: "text-ink" };
+  if (f.state === "ended") return { text: f.date ? `Not in force since ${show(f.date)}` : "Not in force", tone: "text-mute" };
+  if (f.state === "none") return { text: "None", tone: "text-mute" };
+  return { text: "Not determined", tone: "text-[#8a5a00]" };
+}
+
+const STATUS: Record<Blocker["status"], { label: string; tone: string }> = {
+  "in-force": { label: "In force", tone: "bg-[#FDEBEB] text-[#A12F2F]" },
+  pending: { label: "Pending", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
+  assumed: { label: "Not confirmed", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
+  related: { label: "Related", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
+  "may-enter": { label: "May be filed", tone: "bg-sand text-mute" },
+};
+
+function Line({ label, value, tone = "text-ink", sub }: { label: string; value: ReactNode; tone?: string; sub?: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-0.5 border-t border-line py-3 first:border-t-0 sm:grid-cols-[190px_1fr]">
+      <dt className="text-[13.5px] text-mute">{label}</dt>
+      <dd className="min-w-0">
+        <span className={`text-[16px] font-medium ${tone}`}>{value}</span>
+        {sub && <span className="mt-0.5 block text-[12.5px] leading-snug text-mute">{sub}</span>}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The result for one country at a time: the four facts that matter, then PIT's worst case with
+ * every patent that could still stop a generic, each with PIT's assessment.
+ */
+export function CountryPages({
+  rows,
+  focus,
+  coverage,
+  today,
+  loading,
+  moleculeLabel,
+  notes = [],
+}: {
+  rows: EntryRow[];
+  focus: Record<string, { extension: FocusCell; product: FocusCell }>;
+  coverage: Record<string, Coverage>;
+  today: string;
+  loading: boolean;
+  moleculeLabel: string;
+  notes?: string[];
+}) {
+  const [key, setKey] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return new URL(window.location.href).searchParams.get("c") ?? "";
+  });
+  const row = useMemo(() => rows.find((r) => r.key === key) ?? rows[0], [rows, key]);
+  useEffect(() => {
+    if (!row || row.key === key) return;
+    setKey(row.key);
+  }, [row, key]);
+  const pick = (k: string) => {
+    setKey(k);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("c", k);
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* not kept */
+    }
+  };
+  if (!row) return <p className="text-[14px] text-mute">{loading ? "Loading the sources…" : "No country selected."}</p>;
+  const f = focus[row.key];
+  const cov = coverage[row.key];
+  const mol = plain(row.molecule, today);
+  const dp = plain(row.dataProtection, today);
+  const mp = row.marketProtection ? plain(row.marketProtection, today) : null;
+  const w = row.worstCase;
+
+  return (
+    <section aria-label="Countries" className="space-y-4">
+      <div role="tablist" aria-label="Country" className="flex flex-wrap gap-1.5">
+        {rows.map((r) => (
+          <button
+            key={r.key}
+            role="tab"
+            type="button"
+            aria-selected={r.key === row.key}
+            onClick={() => pick(r.key)}
+            className={`rounded-[8px] border px-3.5 py-2 text-[14px] font-medium transition-colors ${
+              r.key === row.key ? "border-orange bg-orange text-white" : "border-black/12 bg-white text-ink hover:border-orange"
+            }`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+
+      <article className="rounded-[10px] border border-line bg-white">
+        <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3">
+          <h2 className="text-[20px] font-semibold text-ink">{row.label}</h2>
+          {loading && <span className="animate-pulse text-[12.5px] text-mute">Sources still loading — values may change</span>}
+        </header>
+
+        <dl className="px-5">
+          <Line label={moleculeLabel} value={mol.text} tone={mol.tone} sub={row.molecule.source} />
+          {f && <Line label="SPC / extension" value={f.extension.main + (f.extension.sub ? ` · ${f.extension.sub}` : "")} sub={f.extension.detail.map(([k, v]) => `${k}: ${v}`).join(" · ")} />}
+          {f && <Line label="Product on market" value={f.product.main + (f.product.sub ? ` · ${f.product.sub}` : "")} sub={f.product.detail.map(([k, v]) => `${k}: ${v}`).join(" · ")} />}
+          <Line
+            label="Data protection"
+            value={dp.text}
+            tone={dp.tone}
+            sub={
+              <>
+                {row.dataProtection.source}
+                {mp && row.marketProtection && (
+                  <span className="mt-1 block">
+                    <span className="text-ink">Market protection: {mp.text}</span> — {row.marketProtection.source}
+                  </span>
+                )}
+                {row.orphan?.state === "date" && (
+                  <span className="mt-1 block">
+                    <span className="text-ink">Orphan market exclusivity: {plain(row.orphan, today).text}</span> — {row.orphan.source}
+                  </span>
+                )}
+              </>
+            }
+          />
+        </dl>
+
+        <div className="border-t-2 border-orange/50 bg-[#FFF8F2] px-5 py-4">
+          <p className="text-[12px] font-semibold tracking-[0.08em] text-orange-text uppercase">Worst case</p>
+          <p className="mt-1 text-[26px] leading-tight font-semibold text-ink tabular">
+            {w.date ? `Generic entry not before ${show(w.date)}` : "Nothing found that would still block a generic"}
+          </p>
+          {w.date && <p className="mt-1 text-[13.5px] text-mute">Longest-running right: {w.by}</p>}
+          {row.worst.date && w.date && row.worst.date !== w.date && !row.worst.unknown && (
+            <p className="mt-1 text-[13px] text-mute">Counting confirmed rights only: {show(row.worst.date)}.</p>
+          )}
+        </div>
+
+        <div className="px-5 py-4">
+          <h3 className="text-[14.5px] font-semibold text-ink">
+            Patents that could block a generic {row.blockers.length ? `(${row.blockers.length})` : ""}
+          </h3>
+          {row.blockers.length ? (
+            <ul className="mt-2 divide-y divide-line">
+              {row.blockers.map((b, i) => (
+                <li key={`${b.id}-${i}`} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[150px_1fr_110px_120px] sm:items-baseline">
+                  <span className="text-[14px] font-medium text-ink tabular">{b.id}</span>
+                  <span className="text-[13.5px] text-ink">
+                    {b.what || "Patent"}
+                    <span className="block text-[12.5px] text-mute">{b.note}</span>
+                  </span>
+                  <span className="text-[14px] text-ink tabular">{show(b.end)}</span>
+                  <span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${STATUS[b.status].tone}`}>{STATUS[b.status].label}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-[13.5px] text-mute">{loading ? "Still loading." : "None found in the library, the patent families or the national listings PIT reads."}</p>
+          )}
+          {row.cleared.length > 0 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-[13px] text-mute">Checked and not blocking here ({row.cleared.length})</summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[12.5px] text-mute">
+                {row.cleared.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+
+        {cov && (
+          <p className="border-t border-line px-5 py-2.5 text-[12px] text-mute">
+            Sources checked: {cov.checked.join(" · ") || "none"}
+            {cov.missing.length > 0 && <> · Not available to PIT: {cov.missing.join(" · ")}</>}
+          </p>
+        )}
+      </article>
+      {notes.map((n) => (
+        <p key={n} className="text-[12.5px] text-mute">
+          {n}
+        </p>
+      ))}
+    </section>
+  );
+}

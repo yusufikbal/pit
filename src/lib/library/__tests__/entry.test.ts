@@ -380,3 +380,71 @@ describe("Türkiye: never 'all ended' while patents of unknown status still run"
     expect(tr.worst.date).toBeNull();
   });
 });
+
+describe("molecule patent per country from the family, also when it ended", () => {
+  const member = (country: string, num: string, code: string, label: string, termEnd: string | null, effective?: string) =>
+    ({
+      country,
+      countryName: country === "BR" ? "Brazil" : country,
+      applicationNumber: `${country} ${num}`,
+      filingDate: "2006-03-20",
+      publications: [],
+      relation: "direct",
+      status: { code, label, tone: "neutral", date: "2020-10-13", basis: "INPADOC event MKLA", verified: true },
+      flags: [],
+      lastEvent: effective ? { code: "MKLA", country, description: "LAPSED", date: "2020-10-13", influence: "-", text: [`${country} ${num}A 2020-10-13MKLA-LAPSED Effective DATE ${effective}`] } : null,
+      events: [],
+      termEnd,
+      termBasis: null,
+      office: null,
+      espacenetUrl: "",
+    }) as never;
+  const sema: LibraryRecord = { ...record, title: "Semaglutide", ingredients: ["Semaglutide"], patents: [patent("EP1863839B1", "2026", "Molekül")] };
+  const family = [
+    {
+      ep: "EP1863839B1",
+      us: [],
+      canada: [member("CA", "2601784", "lapsed", "Lapsed / expired", null, "20200831")],
+      latin: [member("BR", "PI0607762", "granted", "Granted", "2026-03-20")],
+      pct: null,
+      epFiling: "2006-03-20",
+      spc: [],
+      error: null,
+    },
+  ] as never;
+
+  it("Canada: the lapsed counterpart is the molecule patent, with its lapse date (never 'no counterpart')", () => {
+    const ca = genericEntry({ record: sema, today: "2026-12-15", regions: ["CA"], family }).find((r) => r.key === "CA")!;
+    expect(ca.molecule).toMatchObject({ state: "ended", date: "2020-08-31" });
+    expect(ca.molecule.source).toContain("CA 2601784");
+  });
+
+  it("Latin America: counterpart term; data protection rule with its legal basis", () => {
+    const br = genericEntry({ record: sema, today: "2026-12-15", regions: ["LA"], family }).find((r) => r.key === "LA-BR")!;
+    expect(br.molecule).toMatchObject({ state: "date", date: "2026-03-20" });
+    expect(br.dataProtection.state).toBe("none");
+    expect(br.dataProtection.source).toContain("10.603");
+  });
+});
+
+describe("PIT worst case: every blocking right assessed", () => {
+  it("counts unconfirmed Turkish rights as in force and lists them; a reported lapse clears a patent", () => {
+    const r: LibraryRecord = {
+      ...record,
+      tr: { molecule: none, dataProtection: none },
+      patents: [
+        patent("EP2376080B1", "2029", "API"),
+        patent("EP4106724B1", "2041-02-17", "Formülasyon", { tr_validity: "unknown" }),
+        patent("EP3474820B1", "2038-08-24", "Formülasyon", { tr_validity: "unknown" }),
+      ],
+    };
+    const lapsed = { country: "TR", state: "lapsed", date: "2020-01-01", feeYear: null, neverValidated: true, basis: "INPADOC PG25 (TR): lapsed" };
+    const family = [{ ep: "EP3474820B1", us: [], canada: [], latin: [], pct: null, epFiling: "2018-08-24", spc: [], error: null, national: { TR: lapsed } }] as never;
+    const tr = genericEntry({ record: r, today: "2026-12-15", regions: ["TR"], family }).find((x) => x.key === "TR")!;
+    expect(tr.worstCase.date).toBe("2041-02-17");
+    expect(tr.blockers).toHaveLength(1);
+    expect(tr.blockers[0]).toMatchObject({ id: "EP4106724B1", status: "assumed" });
+    expect(tr.cleared[0]).toContain("EP3474820B1");
+    expect(tr.cleared[0]).toContain("not validated in Türkiye");
+  });
+});

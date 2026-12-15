@@ -1,5 +1,6 @@
 import type { LatinApplication } from "../latin/buildLatin";
 import type { SpcCountry } from "../spc/fromLegal";
+import type { NationalStatus } from "../epo/nationalStatus";
 
 /** PCT route of a family: national phases can still be entered until `deadline` (30 months from priority). */
 export interface PctInfo {
@@ -21,6 +22,8 @@ export interface DrugRegionPatents {
   epFiling: string | null;
   /** Publication date of the EP grant (B publication); null when no grant is published in the family data. */
   epGrant?: string | null;
+  /** Status of the granted EP patent in designated countries PIT follows (TR), from INPADOC PGFP / PG25. */
+  national?: Record<string, NationalStatus>;
   /** Countries with a granted SPC (INPADOC legal events). */
   spc: SpcCountry[];
   error: string | null;

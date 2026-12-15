@@ -17,12 +17,13 @@ import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/
 import { FutureRisks, type RiskInvention } from "./FutureRisks";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
 import { AnswerCard, type AdvisorQuestion } from "./v3/AnswerCard";
-import { CountryOverview, type Coverage } from "./v2/CountryOverview";
+import { type Coverage } from "./v2/CountryOverview";
+import { CountryPages } from "./v3/CountryPages";
 import { PatentsTable } from "./v2/PatentsTable";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
-import { genericEntry, type EntryCase, type EntryRow, type Fact as EntryFact } from "@/lib/library/entry";
+import { genericEntry } from "@/lib/library/entry";
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
 import { Flag } from "./Flag";
 import type { OrphanDesignation } from "@/lib/ema/orphan";
@@ -125,8 +126,8 @@ export function DrugMode({
   useEffect(() => setAreas(initialAreas(region)), [region]);
   const areas = targets?.length ? targets : ownAreas;
   const toggleArea = (a: Area) => {
-    const next = areas.includes(a) ? areas.filter((x) => x !== a) : AREAS.filter((x) => x === a || areas.includes(x));
-    if (!next.length) return;
+    const picked = areas.includes(a) ? areas.filter((x) => x !== a) : AREAS.filter((x) => x === a || areas.includes(x));
+    const next = picked.length ? picked : [...AREAS];
     setAreas(next);
     try {
       localStorage.setItem(AREA_KEY, JSON.stringify(next));
@@ -504,27 +505,21 @@ function RecordPage({
       </div>
 
       {tab === "overview" && (
-        <CountryOverview
+        <CountryPages
           rows={entry}
+          focus={focus}
+          coverage={coverage}
           today={today}
           loading={loading}
-          coverage={coverage}
           moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"}
-          focus={focus}
           notes={
-            has("LA") && !loading && !entry.some((e) => e.key.startsWith("LA-"))
+            has("LA") && !loading
               ? [
                   family.data
-                    ? "Latin America: no member of these patent families found in the EPO data (national registers not searched). Open filing routes: see Future risks."
+                    ? `Latin American countries not listed: no member of this medicine's patent families in the EPO data${entry.some((e) => e.key.startsWith("LA-")) ? "" : " (none in any country)"}. Filing routes still open: see Future risks.`
                     : "Latin America: patent families not loaded.",
                 ]
               : []
-          }
-          detailed={
-            <>
-              <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"} />
-              <EstimateTable rows={entry} today={today} loading={loading} />
-            </>
           }
         />
       )}
@@ -691,183 +686,11 @@ const td = "py-2.5 pr-4 align-top";
 
 /* ---------------- Generic entry ---------------- */
 
-function EntryDate({ c, today }: { c: EntryCase; today: string }) {
-  if (c.unknown) return <span className="font-medium text-[#8a5a00]">Assessment incomplete</span>;
-  // Ended protections are not a market-entry conclusion: no "Now".
-  if (!c.date) return <span className="font-medium text-ink">{c.none ? "None on record" : "Ended"}</span>;
-  if (/^\d{4}$/.test(c.date)) return <span className="font-semibold text-orange-text tabular">{c.date}</span>;
-  return <D iso={c.date} today={today} />;
-}
 
-function FactCell({ f, today }: { f: EntryFact; today: string }) {
-  return (
-    <>
-      {f.state === "date" && f.date ? (
-        /^\d{4}$/.test(f.date) ? (
-          <span className={`tabular ${f.date >= today.slice(0, 4) ? "text-ink" : "text-mute"}`}>{f.date}</span>
-        ) : (
-          <span className={`tabular ${f.date >= today ? "text-ink" : "text-mute"}`}>{formatDate(f.date)}</span>
-        )
-      ) : f.state === "ended" ? (
-        <span className="text-mute">Ended</span>
-      ) : (
-        <span className="text-mute">—</span>
-      )}
-      <span className="block text-[12px] leading-snug text-mute">{f.source}</span>
-    </>
-  );
-}
 
-function AreaCell({ e }: { e: EntryRow }) {
-  return (
-    <td className={`${td} font-medium`}>
-      <span className="inline-flex items-center gap-2">
-        <Flag code={e.country} title={e.label} />
-        {e.label}
-      </span>
-    </td>
-  );
-}
 
-function TableCard({ title, note, loading, children }: { title: string; note?: ReactNode; loading: boolean; children: ReactNode }) {
-  return (
-    <section className="pit-rise">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[20px] font-medium tracking-[-0.01em] text-ink">{title}</h2>
-        {loading && (
-          <span className="inline-flex items-center gap-2 text-[12.5px] text-mute">
-            <span className="size-3 animate-spin rounded-full border-2 border-orange/25 border-t-orange" aria-hidden />
-            Loading sources…
-          </span>
-        )}
-      </div>
-      <div className="mt-3 overflow-x-auto rounded-[12px] border border-line bg-white">{children}</div>
-      {note && <p className="mt-2 text-[12.5px] text-mute">{note}</p>}
-    </section>
-  );
-}
 
-/** Table 1: the molecule patent and data protection per region, each with its source. */
-function FactsTable({ rows, today, loading, moleculeLabel }: { rows: EntryRow[]; today: string; loading: boolean; moleculeLabel: string }) {
-  const hasMarket = rows.some((e) => e.marketProtection);
-  return (
-    <TableCard title={`${moleculeLabel} & regulatory protection`} loading={loading}>
-      <table className="w-full min-w-[760px] text-left text-[14px]">
-        <thead>
-          <tr className="bg-sand/50">
-            <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
-            <th className={`${th} pt-3`}>{moleculeLabel}</th>
-            <th className={`${th} pt-3`}>Data protection</th>
-            {hasMarket && <th className={`${th} pt-3`}>Market protection · orphan exclusivity</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((e) => (
-            <tr key={e.key} className="border-t border-line align-top [&>td:first-child]:pl-5 sm:[&>td:first-child]:pl-6">
-              <AreaCell e={e} />
-              <td className={td}>
-                <FactCell f={e.molecule} today={today} />
-              </td>
-              <td className={td}>
-                <FactCell f={e.dataProtection} today={today} />
-              </td>
-              {hasMarket && (
-                <td className={td}>
-                  {e.marketProtection ? (
-                    <>
-                      <FactCell f={e.marketProtection} today={today} />
-                      {e.orphan && e.orphan.state === "date" && (
-                        <div className="mt-1.5 border-t border-line pt-1.5">
-                          <FactCell f={e.orphan} today={today} />
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-[12.5px] text-mute" title="This country's model has no separate market protection">
-                      Not a separate protection here
-                    </span>
-                  )}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableCard>
-  );
-}
 
-/** Table 2: PIT Estimate — best and worst case of generic entry. */
-function EstimateTable({ rows, today, loading }: { rows: EntryRow[]; today: string; loading: boolean }) {
-  const scenario = (c: EntryCase | null, empty: string) =>
-    c ? (
-      <>
-        <EntryDate c={c} today={today} />
-        <span className="block max-w-[300px] text-[12px] leading-snug text-mute">{c.reason}</span>
-      </>
-    ) : (
-      <span className="text-[12.5px] text-mute">{empty}</span>
-    );
-  return (
-    <TableCard
-      title="PIT Estimate · generic entry"
-      loading={loading}
-      note={
-        <>
-          Best case: the later of the molecule patent and data protection. Worst case: confirmed rights only (granted, validated, or listed in
-          an official patent register). Pending applications, open filing routes and unresolved rights are separate scenarios, never part of
-          the worst case. Patents the library marks out of scope are left out; paediatric extensions are not included.
-        </>
-      }
-    >
-      <table className="w-full min-w-[860px] text-left text-[14px]">
-        <thead>
-          <tr className="bg-[linear-gradient(90deg,#fff6ee,#ffffff)]">
-            <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
-            <th className={`${th} pt-3`}>Best case</th>
-            <th className={`${th} pt-3`}>Worst case · confirmed</th>
-            <th className={`${th} pt-3`}>Pending applications</th>
-            <th className={`${th} pt-3`}>Future entry</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((e) => (
-            <Fragment key={e.key}>
-              <tr className="border-t border-line align-top [&>td:first-child]:pl-5 sm:[&>td:first-child]:pl-6">
-                <AreaCell e={e} />
-                <td className={td}>
-                  <EntryDate c={e.best} today={today} />
-                  <span className="block text-[12px] leading-snug text-mute">{e.best.reason}</span>
-                </td>
-                <td className={td}>
-                  <EntryDate c={e.worst} today={today} />
-                  <span className="block max-w-[300px] text-[12px] leading-snug text-mute">{e.worst.reason}</span>
-                </td>
-                <td className={td}>{scenario(e.pending, "None found")}</td>
-                <td className={td}>{scenario(e.future, "None found")}</td>
-              </tr>
-              {e.unresolved.length > 0 && (
-                <tr className="align-top">
-                  <td></td>
-                  <td colSpan={4} className="pb-3 pr-4">
-                    <details className="text-[12.5px] text-[#8a5a00]">
-                      <summary className="cursor-pointer">Unresolved: {e.unresolved.length} right(s) not placed — review required</summary>
-                      <ul className="mt-1 list-disc pl-5 text-mute">
-                        {e.unresolved.map((u, i) => (
-                          <li key={i}>{u}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
-    </TableCard>
-  );
-}
 
 /* ---------------- Türkiye / Europe (library) ---------------- */
 
