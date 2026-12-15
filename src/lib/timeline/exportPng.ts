@@ -205,7 +205,7 @@ export function buildExportSvg(
         ? `Demo data. ${result.demo.label}, transcribed from Register printouts; not retrieved live from the EPO.`
         : "Demo data. Fictional case for demonstration; not retrieved from the EPO.";
     for (const line of wrapText(demoLine, contentW, 13, 700)) {
-      parts.push(`<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#B8540B">${escapeXml(line)}</text>`);
+      parts.push(`<text x="${M}" y="${y}" font-size="13" font-weight="700" fill="#087F8C">${escapeXml(line)}</text>`);
       y += 18;
     }
   }

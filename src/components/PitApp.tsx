@@ -18,7 +18,6 @@ import { LatinMode } from "./LatinMode";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { DataQualityNotice, ResultFooter, SiteFooter } from "./DataNotices";
 import { ErrorState } from "./ErrorState";
-import { HeroMotif } from "./HeroMotif";
 import { HistoryList } from "./HistoryList";
 import { HorizontalTimeline } from "./HorizontalTimeline";
 import { LoadingState } from "./LoadingState";
@@ -442,8 +441,8 @@ export function PitApp() {
 
   const searched = state.phase !== "idle";
   const searchProps = {
-    placeholder: "Active ingredient or patent number (EP, WO, US …)",
-    label: "Active ingredient or patent number",
+    placeholder: "Search a drug, ingredient, brand or patent number",
+    label: "Search a drug, ingredient, brand or patent number",
     suggestions: drugSuggestions,
     onType: setDrugTyped,
   };
@@ -478,26 +477,37 @@ export function PitApp() {
   const ownSearch = state.phase === "manual";
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-sand">
       <SessionWatcher />
       {!searched ? (
         <>
-          <section className="relative isolate flex min-h-[100svh] flex-col items-center overflow-hidden bg-[linear-gradient(180deg,#ffffff_0%,#ffffff_45%,#fff6ee_100%)] px-5">
-            <HeroMotif />
-            <div className="relative flex w-full max-w-[640px] flex-1 flex-col items-center justify-center pb-28">
-              <div className="pit-rise" style={{ animationDelay: "40ms" }}>
-                <Logo height={72} showTagline />
+          <header className="border-b border-line bg-white">
+            <nav className="mx-auto flex h-12 max-w-6xl items-center justify-end gap-5 px-5 text-[13px] text-mute sm:px-8" aria-label="Secondary">
+              <a href="/batch" className="hover:text-ink">Batch lookup</a>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- plain server page */}
+              <a href="/preview" className="hover:text-ink">Patent library</a>
+              <a href="/uploads" className="hover:text-ink">Uploads</a>
+              <a href="/sources" className="hover:text-ink">Sources</a>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load: PIT reads the mode from the URL on start */}
+              <a href="/?manual=1" className="hover:text-ink">Manual</a>
+            </nav>
+          </header>
+          <section className="px-5 pt-[14vh] pb-10">
+            <div className="mx-auto flex w-full max-w-[680px] flex-col items-center">
+              <div className="flex items-end gap-3">
+                <Logo height={56} />
+                <span className="mb-1 text-[12px] font-medium tracking-[0.08em] text-mute uppercase">Search Engine v2</span>
               </div>
-              <div className="pit-rise mt-12 w-full" style={{ animationDelay: "140ms" }}>
+              <div className="mt-9 w-full">
                 <PatentSearch key={searchKey} initialValue="" onSearch={runSearch} {...searchProps} />
               </div>
-              <div className="pit-rise mt-6" style={{ animationDelay: "240ms" }}>
+              <div className="mt-4">
                 <ModeSwitch mode={appMode} onChange={changeMode} />
                 {homeMode === "global" && <GlobalRegionPicker selected={globalRegions} onToggle={toggleGlobalRegion} />}
               </div>
             </div>
           </section>
-          <div className="mx-auto w-full max-w-[720px] px-5 py-16">
+          <div className="mx-auto w-full max-w-[720px] flex-1 px-5 pb-16">
             <HistoryList onOpen={openEntry} />
           </div>
         </>
@@ -552,7 +562,7 @@ export function PitApp() {
               </div>
             )}
             {state.phase === "success" && resolvedFrom && (
-              <div className="border-t border-black/[0.06] bg-[#FFF6EE]">
+              <div className="border-t border-black/[0.06] bg-[#E8F4F5]">
                 <p className="mx-auto max-w-6xl px-5 py-1.5 text-[13px] text-ink/75 sm:px-8">
                   <span className="font-medium text-ink">{resolvedFrom}</span> → {state.data.patent.publicationNumber} · European patent of the same family
                 </p>
@@ -562,7 +572,7 @@ export function PitApp() {
               <div className="border-t border-black/[0.06] bg-[#0E1015] text-white">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 text-[13px] sm:px-8">
                   <span className="text-white/60">
-                    Opened from <span className="font-semibold text-[#F9C98F]">PIT Global</span> · {backToGlobal.number}
+                    Opened from <span className="font-semibold text-[#9FD3D8]">PIT Global</span> · {backToGlobal.number}
                   </span>
                   <a
                     href={pageUrl.global(backToGlobal.number, backToGlobal.regions)}
@@ -695,7 +705,7 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
             >
               <input type="checkbox" checked={on} onChange={() => onToggle(r)} className="sr-only" />
               <span
-                className={`grid size-4 place-items-center rounded-full text-[10px] ${on ? "bg-[#F07F22] text-white" : "border border-black/25"}`}
+                className={`grid size-4 place-items-center rounded-full text-[10px] ${on ? "bg-[#087F8C] text-white" : "border border-black/25"}`}
                 aria-hidden
               >
                 {on ? "✓" : ""}

@@ -21,7 +21,7 @@ type State =
 const TONE: Record<LatinTone, { dot: string; text: string; bg: string }> = {
   positive: { dot: "#2E7D4F", text: "#256B42", bg: "#F3FAF5" },
   negative: { dot: "#B83A3A", text: "#A12F2F", bg: "#FDF4F4" },
-  pending: { dot: "#F07F22", text: "#B8540B", bg: "#FFF6EE" },
+  pending: { dot: "#087F8C", text: "#087F8C", bg: "#E8F4F5" },
   neutral: { dot: "#8A8580", text: "#5E5A55", bg: "#F4F4F4" },
 };
 

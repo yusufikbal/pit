@@ -171,7 +171,7 @@ export function HcPatentPanel({ meta, storageReady, onPublished }: { meta: HcPat
             </div>
           )}
           {step.parsed.warnings.map((w) => (
-            <p key={w} className="mt-2 text-[13px] text-[#B8540B]">
+            <p key={w} className="mt-2 text-[13px] text-[#087F8C]">
               {w}
             </p>
           ))}

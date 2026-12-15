@@ -46,7 +46,7 @@ export function statusColor(code: LegalStatusCode): {
       bg: "#F6F4F1",
       border: "#E6E2DD",
     };
-  return { dot: "#F07F22", text: "#B8540B", bg: "#FFF6EE", border: "#FDE7D4" };
+  return { dot: "#087F8C", text: "#087F8C", bg: "#E8F4F5", border: "#FDE7D4" };
 }
 
 /** Compact status label (lists). */
@@ -122,7 +122,7 @@ function Breakdown({ status, large, dark }: { status: LegalStatusT; large: boole
   const b = status.breakdown!;
   const caption = dark ? "text-white/55" : "text-mute";
   const value = large ? "text-[22px] leading-tight font-medium tracking-[-0.01em]" : "text-[14px] font-medium";
-  const color = dark ? "#ffffff" : "#171A20";
+  const color = dark ? "#ffffff" : "#17232D";
   const rows = [
     { k: "Opposition outcome", v: b.oppositionOutcome, date: b.decisionDate },
     { k: "Appeal status", v: b.appealStatus, date: null },

@@ -30,6 +30,7 @@ discovery). Next: canonical patent model, SPC records per country, research cove
 | P4 | Jurisdiction registry (WIPO data of 15.12.2026): PCT membership dates, per-country national phase limits, late entry, Rule 49.6 / 49ter.2, Paris dates; Uruguay PCT since 07.01.2025 (was treated as non-PCT) | `jurisdictions/registry.ts`, JURISDICTION_REGISTRY.md |
 | P5 | Future filing risk engine (research states §18) + Future risks table on the drug page; generic entry's future layer uses it | `jurisdictions/futureRisk.ts`, `components/FutureRisks.tsx`, FUTURE_RISK_ENGINE.md |
 | P3 | Historical Brazilian numbers (PI 0607762-5, BRPI0607762B1 …) searchable; live: finds the WO2006097537 family | `patentNumber.ts` |
+| P6 | v2 interface, first release: v2 palette (teal accent, graphite text, neutral background) through the shared tokens; simple homepage (logo + "Search Engine v2", one search bar, compact modes, recent searches, secondary menu); compact product header with identity (ingredients · dosage form · Excel row) and country picker; product page tabs **Overview / Patents / Future risks**; Overview = country comparison table with research coverage, every value opens the evidence drawer (Esc closes), detailed tables behind a toggle; Patents = one consolidated table (library + Orange Book of the dosage form + Health Canada) with filters and drawer, source tables behind a toggle; System status page holds the EPO quota and registry info | `components/v2/CountryOverview.tsx`, `v2/PatentsTable.tsx`, `DrugMode.tsx`, `PitApp.tsx`, `app/status/page.tsx`, `globals.css` |
 | — | Scenario layers: worst case = confirmed rights; pending applications, future entry (open PCT national phase) and unresolved rights shown separately; no "Now" conclusion | `library/entry.ts` (`decide`), `DrugMode.tsx` (`EstimateTable`, `EntryDate`) |
 
 Tests: 405 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_RESULTS.md.
@@ -47,8 +48,10 @@ Tests: 405 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_
    no authorised API wired; needs access decisions.
 5. **SPC records per country** (certificate, product, MA, status) instead of INPADOC grant flags.
 6. **Research coverage indicator** per country (§31) and evidence drawer (§30).
-7. **v2 interface** (§23–30): homepage, grouped autocomplete, product page with Overview /
-   Patents / Future Risks, consolidated patent table, Excel export of the canonical results.
+7. **v2 interface — still to do**: grouped autocomplete (substance / products / brands), product
+   variant switcher (dosage form, reference product), favourite countries / saved groups, column
+   configuration and sorting in the overview, grouping by family in Patents, Excel export of the
+   canonical results (8 sheets), restyle of PIT Europe / US / Canada / Latin / Global result pages.
 8. **Admin data-quality screen** (§37), monitoring (§36: needs a scheduler — Vercel Cron was
    removed at the owner's request for e-mail; monitoring would need a new decision).
 9. Docs still to write: DATA_MODEL, COUNTRY_COVERAGE, REGULATORY_RULES, DATA_SOURCES.
@@ -75,7 +78,7 @@ Tests: 405 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_
 
 1. Re-run Library check; review the Future risks table on production with real products.
 2. SPC / CSP records per country; research coverage indicator per country (§31).
-3. v2 interface (Phase 6): product page Overview / Patents / Future Risks, evidence drawer.
+3. Phase 6 continued: grouped autocomplete, canonical Excel export, remaining module pages.
 
 ## Rollback
 

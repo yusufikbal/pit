@@ -158,7 +158,7 @@ export function SelectInput<T extends string>({
 export function CheckInput({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="mt-6 inline-flex cursor-pointer items-center gap-2 text-[13px] text-stone-700">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[#F07F22]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[#087F8C]" />
       {label}
     </label>
   );

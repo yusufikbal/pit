@@ -23,25 +23,26 @@
   --font-mono: var(--font-sans);
   --font-type: "Courier Prime", "Courier New", ui-monospace, monospace; /* typewriter, for legal documents */
 
-  /* Palette: orange and white, charcoal ink. Change the brand here only. */
-  --color-orange: #f07f22;        /* brand orange (fills, rules, accents) */
-  --color-orange-strong: #d9650c; /* hover / pressed */
-  --color-orange-text: #b8540b;   /* orange text on white (WCAG AA) */
-  --color-orange-50: #fff6ee;
-  --color-orange-100: #fde7d4;
-  --color-ink: #171a20;           /* headings, primary text */
-  --color-mute: #5c5e62;          /* secondary text */
-  --color-sand: #f4f4f4;          /* alternate section background */
+  /* PIT Search Engine v2 palette. Change the brand here only. The token names "orange-*" are kept
+     (used across the app) and now carry the v2 accent: a restrained teal. */
+  --color-orange: #087f8c;        /* primary accent (fills, rules, active states) */
+  --color-orange-strong: #066a75; /* hover / pressed */
+  --color-orange-text: #087f8c;   /* accent text on white (WCAG AA) */
+  --color-orange-50: #e8f4f5;
+  --color-orange-100: #cfe8ea;
+  --color-ink: #17232d;           /* primary text */
+  --color-mute: #637381;          /* secondary text */
+  --color-sand: #f5f7f9;          /* page background, alternate rows */
 
-  /* Legacy token names, mapped onto the new palette */
-  --color-navy: #171a20;
-  --color-brand-blue: #b8540b;
-  --color-brand-light: #f9b27a;
-  --color-amber: #f07f22;
-  --color-amber-text: #b8540b;
+  /* Legacy token names, mapped onto the palette */
+  --color-navy: #142b35;          /* dark navigation accent */
+  --color-brand-blue: #087f8c;
+  --color-brand-light: #9fd3d8;
+  --color-amber: #b7791f;         /* amber: status only */
+  --color-amber-text: #8a5a00;
   --color-appeal-text: #2b2b2b;
-  --color-surface: #f4f4f4;
-  --color-line: #e5e5e5;
+  --color-surface: #f5f7f9;
+  --color-line: #e1e7eb;
 }
 
 html {
@@ -50,8 +51,8 @@ html {
 }
 
 body {
-  background: #ffffff;
-  color: #171a20;
+  background: #f5f7f9;
+  color: #17232d;
   font-family: var(--font-sans);
   font-feature-settings: "kern", "tnum";
   letter-spacing: -0.005em;
@@ -181,17 +182,17 @@ body {
   color: #171A20;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(120deg, #F07F22, #F9C98F 45%, #F07F22 70%, #8A4A16) border-box;
+    linear-gradient(120deg, #087F8C, #9FD3D8 45%, #087F8C 70%, #05535B) border-box;
   border: 1.5px solid transparent;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.pit-global-pill:hover { box-shadow: 0 4px 16px -4px rgba(240, 127, 34, 0.45); }
+.pit-global-pill:hover { box-shadow: 0 4px 16px -4px rgba(8, 127, 140, 0.45); }
 .pit-global-pill--on {
   color: #ffffff;
   background:
     linear-gradient(135deg, #22252d, #171A20) padding-box,
-    linear-gradient(120deg, #F07F22, #FFE0B8 45%, #F07F22 70%, #C2540A) border-box;
-  box-shadow: 0 0 0 3px rgba(240, 127, 34, 0.18), 0 6px 22px -6px rgba(240, 127, 34, 0.7);
+    linear-gradient(120deg, #087F8C, #CFE8EA 45%, #087F8C 70%, #066A75) border-box;
+  box-shadow: 0 0 0 3px rgba(8, 127, 140, 0.18), 0 6px 22px -6px rgba(8, 127, 140, 0.7);
 }
 
 /* PIT Global page: slow golden sheen across the headline. */
@@ -237,7 +238,7 @@ body {
 .pit-swap { animation: pit-swap 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
 /* A thin warm line under the sticky header. */
-.pit-header-line { background-image: linear-gradient(90deg, rgba(240,127,34,0) 0%, rgba(240,127,34,0.55) 50%, rgba(240,127,34,0) 100%); }
+.pit-header-line { background-image: linear-gradient(90deg, rgba(8,127,140,0) 0%, rgba(8,127,140,0.55) 50%, rgba(8,127,140,0) 100%); }
 
 @media (prefers-reduced-motion: reduce) {
   .pit-drift, .pit-swap { animation: none; }

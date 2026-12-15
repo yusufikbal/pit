@@ -20,7 +20,7 @@ export const GLOBAL_REGION_LABEL: Record<GlobalRegion, { mode: string; name: str
 const TONE: Record<LatinTone, string> = {
   positive: "#4ADE80",
   negative: "#F87171",
-  pending: "#F9B27A",
+  pending: "#9FD3D8",
   neutral: "#A8A29E",
 };
 
@@ -103,8 +103,8 @@ export function GlobalMode({
   return (
     <section className="relative isolate min-h-[calc(100svh-64px)] overflow-hidden bg-[#0E1015] text-white">
       {/* Atmosphere: warm glows and a faint meridian grid */}
-      <div className="pointer-events-none absolute -top-48 left-1/2 -z-10 size-[760px] -translate-x-1/2 rounded-full bg-[#F07F22]/20 blur-[140px]" aria-hidden />
-      <div className="pointer-events-none absolute -right-40 bottom-0 -z-10 size-[520px] rounded-full bg-[#FFD9AE]/10 blur-[120px]" aria-hidden />
+      <div className="pointer-events-none absolute -top-48 left-1/2 -z-10 size-[760px] -translate-x-1/2 rounded-full bg-[#087F8C]/20 blur-[140px]" aria-hidden />
+      <div className="pointer-events-none absolute -right-40 bottom-0 -z-10 size-[520px] rounded-full bg-[#CFE8EA]/10 blur-[120px]" aria-hidden />
       <div
         className="pointer-events-none absolute inset-0 -z-10 opacity-[0.07]"
         style={{
@@ -116,7 +116,7 @@ export function GlobalMode({
 
       <div className="mx-auto max-w-6xl px-5 pt-14 pb-20 sm:px-8 sm:pt-20">
         <div className="pit-rise text-center">
-          <p className="inline-flex items-center gap-2 rounded-full border border-[#F9B27A]/30 bg-white/[0.04] px-3.5 py-1 text-[12px] font-semibold tracking-[0.18em] text-[#F9C98F] uppercase">
+          <p className="inline-flex items-center gap-2 rounded-full border border-[#9FD3D8]/30 bg-white/[0.04] px-3.5 py-1 text-[12px] font-semibold tracking-[0.18em] text-[#9FD3D8] uppercase">
             <Globe2 className="size-3.5" aria-hidden />
             Global Patent Search
           </p>
@@ -203,11 +203,11 @@ function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalR
         {data.regions.map((r, i) => (
           <article
             key={r}
-            className="pit-rise group relative flex flex-col overflow-hidden rounded-[18px] border border-white/10 bg-[linear-gradient(160deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))] p-6 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)] transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-[#F9B27A]/40"
+            className="pit-rise group relative flex flex-col overflow-hidden rounded-[18px] border border-white/10 bg-[linear-gradient(160deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))] p-6 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)] transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-[#9FD3D8]/40"
             style={{ animationDelay: `${80 + i * 90}ms` }}
           >
-            <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#F9B27A,transparent)] opacity-60" aria-hidden />
-            <p className="text-[11.5px] font-semibold tracking-[0.18em] text-[#F9C98F] uppercase">{GLOBAL_REGION_LABEL[r].mode}</p>
+            <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,#9FD3D8,transparent)] opacity-60" aria-hidden />
+            <p className="text-[11.5px] font-semibold tracking-[0.18em] text-[#9FD3D8] uppercase">{GLOBAL_REGION_LABEL[r].mode}</p>
             <h2 className="mt-1 text-[22px] font-medium">{GLOBAL_REGION_LABEL[r].name}</h2>
             <div className="mt-5 flex-1">
               {r === "europe" ? <EuropeSummary part={data.europe} /> : <RegionSummary part={data[r]} />}
@@ -216,7 +216,7 @@ function GlobalReady({ data, onOpen }: { data: GlobalResult; onOpen: (r: GlobalR
               <a
                 href={r === "europe" ? pageUrl.europe(data.ep ?? data.number) : pageUrl[r](data.number)}
                 onClick={inPage(() => onOpen(r))}
-                className="mt-6 inline-flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.06] px-4 py-3 text-[14px] font-medium transition-colors hover:border-[#F9B27A]/50 hover:bg-[#F07F22]/15"
+                className="mt-6 inline-flex items-center justify-between gap-3 rounded-[10px] border border-white/10 bg-white/[0.06] px-4 py-3 text-[14px] font-medium transition-colors hover:border-[#9FD3D8]/50 hover:bg-[#087F8C]/15"
               >
                 Open {GLOBAL_REGION_LABEL[r].mode}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />

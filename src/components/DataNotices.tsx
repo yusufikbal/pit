@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { signOut } from "./SessionWatcher";
-import { UsageMeter } from "./UsageMeter";
 import { formatDateTime } from "@/lib/dates";
 import type { PatentResult } from "@/lib/types";
 
@@ -71,8 +70,12 @@ export function SiteFooter() {
             Sign out
           </button>
         </nav>
-        <UsageMeter />
-        <p className="text-[12px] text-black/40">Not legal advice.</p>
+        <p className="text-[12px] text-black/40">
+          PIT Search Engine v2 · Not legal advice ·{" "}
+          <a href="/status" className={footLink}>
+            System status
+          </a>
+        </p>
       </div>
     </footer>
   );

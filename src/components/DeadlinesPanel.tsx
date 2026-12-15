@@ -5,7 +5,7 @@ const STATE: Record<DeadlineState, { label: (d: Deadline) => string; color: stri
   upcoming: { label: (d) => `${d.daysRemaining} days remaining`, color: "#1C1C1C" },
   "due-soon": {
     label: (d) => (d.daysRemaining === 0 ? "Due today" : `Due in ${d.daysRemaining} day${d.daysRemaining === 1 ? "" : "s"}`),
-    color: "#B8540B",
+    color: "#087F8C",
   },
   ended: { label: (d) => (d.period ? "Expired, no act recorded" : "Expired"), color: "#8A8580" },
   met: { label: (d) => `Complied with on ${formatDate(d.metBy?.date)}`, color: "#256B42" },

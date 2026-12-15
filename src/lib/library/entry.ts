@@ -62,6 +62,8 @@ export interface EntryRow {
   future: EntryCase | null;
   /** Rights PIT could not place: unknown status, related (not direct) family members, unverified validation. */
   unresolved: string[];
+  /** Other rights still running, per layer (the molecule patent not counted). */
+  counts: { confirmed: number; pending: number; future: number; unresolved: number };
 }
 
 /**
@@ -102,7 +104,7 @@ function decide(
   molName = "Molecule patent",
   /** Protections that decide when a generic may be marketed, instead of data protection (EU: market protection, orphan exclusivity). */
   market?: { f: Fact; name: string }[],
-): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved"> {
+): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved" | "counts"> {
   const layer = (l: Layer) => all.filter((c) => (c.layer ?? "confirmed") === l);
   const others = layer("confirmed");
   const facts = [{ f: molecule, name: molName }, ...(market?.length ? market : [{ f: dp, name: "Data protection" }])];
@@ -137,6 +139,12 @@ function decide(
     pending: scenario("pending"),
     future: scenario("future"),
     unresolved: layer("unresolved").map((c) => `${c.reason}${c.date ? ` (would end ${/^\d{4}$/.test(c.date) ? c.date : formatDate(c.date)})` : ""}`),
+    counts: {
+      confirmed: layer("confirmed").filter((c) => sortKey(c.date) >= today).length,
+      pending: layer("pending").filter((c) => sortKey(c.date) >= today).length,
+      future: layer("future").filter((c) => sortKey(c.date) >= today).length,
+      unresolved: layer("unresolved").length,
+    },
   };
 }
 

@@ -17,7 +17,7 @@ const OUTCOME: Record<string, string> = {
 };
 
 const STATUS: Record<Appeal["status"], { label: string; color: string }> = {
-  pending: { label: "Pending", color: "#B8540B" },
+  pending: { label: "Pending", color: "#087F8C" },
   decided: { label: "Decided", color: "#44403C" },
   withdrawn: { label: "Withdrawn", color: "#57534E" },
   unknown: { label: "Status could not be verified", color: "#78716C" },
@@ -105,7 +105,7 @@ function AppealCard({ appeal, result }: { appeal: Appeal; result: PatentResult }
         <>
           <DocHeading n={3}>Schedule of appeals</DocHeading>
           <details className="group">
-            <summary className="font-type cursor-pointer list-none text-[13px] font-bold text-[#C2540A] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]">
+            <summary className="font-type cursor-pointer list-none text-[13px] font-bold text-[#066A75] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]">
               <span className="group-open:hidden">▼ Show all {appeal.filings.length} appeals</span>
               <span className="hidden group-open:inline">▲ Hide</span>
             </summary>

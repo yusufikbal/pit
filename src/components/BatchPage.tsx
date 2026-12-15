@@ -18,7 +18,7 @@ interface Row {
   note: string | null;
 }
 
-const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#B8540B", neutral: "#5E5A55" };
+const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#087F8C", neutral: "#5E5A55" };
 const COUNTRIES: { value: string; label: string; region: Region }[] = [
   { value: "BR", label: "Brazil", region: "latin" },
   { value: "MX", label: "Mexico", region: "latin" },

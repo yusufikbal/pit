@@ -91,8 +91,8 @@ export function ClaimsPanel({ result, number, tone }: { result: PatentResult; nu
           <DocHeading n={1}>Published versions</DocHeading>
           <VersionLedger versions={versions} selected={version.number} onSelect={setSelected} />
           {notice && (
-            <p className="font-type mt-5 border-l-[3px] border-[#C2540A] bg-[#C2540A]/[0.06] py-2.5 pr-3 pl-4 text-[13.5px] leading-relaxed text-[#4a3f2c]">
-              <span className="font-bold text-[#C2540A]">NOTE. </span>
+            <p className="font-type mt-5 border-l-[3px] border-[#066A75] bg-[#066A75]/[0.06] py-2.5 pr-3 pl-4 text-[13.5px] leading-relaxed text-[#4a3f2c]">
+              <span className="font-bold text-[#066A75]">NOTE. </span>
               {notice}
             </p>
           )}
@@ -103,7 +103,7 @@ export function ClaimsPanel({ result, number, tone }: { result: PatentResult; nu
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls={bodyId}
-            className="group flex w-full items-center justify-between gap-4 rounded-[3px] border border-dashed border-[#2b2418]/35 bg-white/40 px-5 py-4 text-left transition-colors hover:border-[#C2540A] hover:bg-[#C2540A]/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+            className="group flex w-full items-center justify-between gap-4 rounded-[3px] border border-dashed border-[#2b2418]/35 bg-white/40 px-5 py-4 text-left transition-colors hover:border-[#066A75] hover:bg-[#066A75]/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
           >
             <span>
               <span className="font-type block text-[16px] font-bold tracking-[0.03em] text-[#1f1a10]">
@@ -116,7 +116,7 @@ export function ClaimsPanel({ result, number, tone }: { result: PatentResult; nu
             </span>
             <span
               aria-hidden
-              className={`font-type grid size-9 shrink-0 place-items-center rounded-full border border-[#2b2418]/30 text-[15px] text-[#2b2418] transition-transform duration-300 group-hover:border-[#C2540A] group-hover:text-[#C2540A] ${open ? "rotate-180" : ""}`}
+              className={`font-type grid size-9 shrink-0 place-items-center rounded-full border border-[#2b2418]/30 text-[15px] text-[#2b2418] transition-transform duration-300 group-hover:border-[#066A75] group-hover:text-[#066A75] ${open ? "rotate-180" : ""}`}
             >
               ▼
             </span>
@@ -150,7 +150,7 @@ function VersionLedger({
             <li key={v.number}>
               <label
                 className={`grid cursor-pointer grid-cols-[22px_56px_1fr] items-baseline gap-x-3 gap-y-1 py-3 pr-2 pl-2 transition-colors sm:grid-cols-[22px_56px_minmax(0,1fr)_110px_120px_130px] ${
-                  on ? "bg-[#C2540A]/[0.07]" : "hover:bg-[#2b2418]/[0.04]"
+                  on ? "bg-[#066A75]/[0.07]" : "hover:bg-[#2b2418]/[0.04]"
                 }`}
               >
                 <input
@@ -159,7 +159,7 @@ function VersionLedger({
                   value={v.number}
                   checked={on}
                   onChange={() => onSelect(v.number)}
-                  className="size-3.5 translate-y-[1px] accent-[#C2540A]"
+                  className="size-3.5 translate-y-[1px] accent-[#066A75]"
                 />
                 <span className="text-[17px] font-bold text-[#1f1a10]">{v.kind}</span>
                 <span className="min-w-0 text-[14.5px] text-[#1f1a10]">
@@ -219,7 +219,7 @@ function ClaimBody({ text, images, onShowImage }: { text: string; images: ClaimI
             type="button"
             onClick={onShowImage}
             title="Shown as an image in the EPO publication — open the original pages"
-            className="mx-0.5 my-1 inline-flex items-center gap-2 rounded-[3px] border border-dashed border-[#C2540A]/60 bg-[#C2540A]/[0.06] px-2.5 py-1 align-middle text-[12.5px] leading-tight font-bold text-[#C2540A] hover:bg-[#C2540A]/[0.12]"
+            className="mx-0.5 my-1 inline-flex items-center gap-2 rounded-[3px] border border-dashed border-[#066A75]/60 bg-[#066A75]/[0.06] px-2.5 py-1 align-middle text-[12.5px] leading-tight font-bold text-[#066A75] hover:bg-[#066A75]/[0.12]"
           >
             <span aria-hidden>▣</span>
             {imageLabel(img)}
@@ -290,7 +290,7 @@ function ClaimsText({ version, onClose }: { version: ClaimVersion; onClose: () =
             <button
               type="button"
               onClick={() => setAttempt((a) => a + 1)}
-              className="font-bold text-[#C2540A] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]"
+              className="font-bold text-[#066A75] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]"
             >
               ↻ Try again
             </button>
@@ -344,7 +344,7 @@ function ClaimsText({ version, onClose }: { version: ClaimVersion; onClose: () =
     <div className="pit-rise mt-6">
       {!english && (
         <p className="font-type mb-4 text-[13px] text-[#4a3f2c]">
-          <span className="font-bold text-[#C2540A]">NOTE. </span>
+          <span className="font-bold text-[#066A75]">NOTE. </span>
           The EPO publishes no English text of these claims. Shown in {LANG_NAME[set.lang] ?? set.lang}, the language of the publication.
         </p>
       )}
@@ -361,7 +361,7 @@ function ClaimsText({ version, onClose }: { version: ClaimVersion; onClose: () =
             type="button"
             onClick={() => setOnlyIndependent((x) => !x)}
             aria-pressed={onlyIndependent}
-            className="font-bold text-[#C2540A] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]"
+            className="font-bold text-[#066A75] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]"
           >
             {onlyIndependent ? "Show all claims" : "Independent claims only"}
           </button>
@@ -389,7 +389,7 @@ function ClaimsText({ version, onClose }: { version: ClaimVersion; onClose: () =
             key={c.number}
             id={anchor(c.number)}
             className={`grid scroll-mt-28 grid-cols-[34px_1fr] gap-x-3 py-5 transition-colors sm:grid-cols-[52px_1fr] sm:gap-x-5 ${
-              c.independent ? "relative before:absolute before:top-5 before:bottom-5 before:-left-3 before:w-[3px] before:bg-[#C2540A] sm:before:-left-5" : ""
+              c.independent ? "relative before:absolute before:top-5 before:bottom-5 before:-left-3 before:w-[3px] before:bg-[#066A75] sm:before:-left-5" : ""
             }`}
           >
             <span
@@ -400,7 +400,7 @@ function ClaimsText({ version, onClose }: { version: ClaimVersion; onClose: () =
             <div className="min-w-0">
               <p className="mb-2 text-[10.5px] font-semibold tracking-[0.16em] uppercase">
                 {c.independent ? (
-                  <span className="text-[#C2540A]">Independent claim</span>
+                  <span className="text-[#066A75]">Independent claim</span>
                 ) : (
                   <span className="text-[#8a7a5e]">
                     Refers to {c.refersTo.length > 1 ? "claims" : "claim"}{" "}
@@ -410,7 +410,7 @@ function ClaimsText({ version, onClose }: { version: ClaimVersion; onClose: () =
                         <button
                           type="button"
                           onClick={() => jumpTo(r)}
-                          className="font-type text-[12px] font-bold tracking-normal text-[#4a3f2c] underline decoration-dotted underline-offset-2 hover:text-[#C2540A]"
+                          className="font-type text-[12px] font-bold tracking-normal text-[#4a3f2c] underline decoration-dotted underline-offset-2 hover:text-[#066A75]"
                         >
                           {r}
                         </button>

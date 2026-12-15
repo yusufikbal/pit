@@ -75,7 +75,7 @@ export function OpponentTable({
           type="button"
           onClick={() => setAll((x) => !x)}
           aria-expanded={all}
-          className="font-type mt-3 text-[13px] font-bold text-[#C2540A] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]"
+          className="font-type mt-3 text-[13px] font-bold text-[#066A75] underline decoration-dotted underline-offset-4 hover:text-[#2b2418]"
         >
           {all ? "▲ Show fewer" : `▼ Show all ${opponents.length} opponents`}
         </button>

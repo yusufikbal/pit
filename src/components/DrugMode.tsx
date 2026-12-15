@@ -15,6 +15,8 @@ import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, rest
 import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
 import { FutureRisks, type RiskInvention } from "./FutureRisks";
+import { CountryOverview, type Coverage } from "./v2/CountryOverview";
+import { PatentsTable } from "./v2/PatentsTable";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
@@ -36,6 +38,16 @@ export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA";
 export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "US", "CA", "LA"];
 type Area = Exclude<DrugRegion, "ALL">;
 const AREAS: Area[] = ["TR", "EU", "US", "CA", "LA"];
+const ROUTE_LABEL: Record<RouteGroup, string> = {
+  oral: "Oral",
+  injectable: "Injection",
+  topical: "Topical",
+  inhalation: "Inhalation",
+  ophthalmic: "Ophthalmic",
+  nasal: "Nasal",
+  "rectal-vaginal": "Rectal / vaginal",
+  transdermal: "Transdermal",
+};
 const AREA_KEY = "pit.drug.areas.v1";
 const AREA_FLAG: Record<Area, string> = { TR: "TR", EU: "EU", US: "US", CA: "CA", LA: "BR" };
 
@@ -122,35 +134,39 @@ export function DrugMode({
 
   return (
     <div>
-      <section className="relative isolate overflow-hidden bg-ink text-white">
-        <div className="pit-drift pointer-events-none absolute -top-40 -right-40 -z-10 size-[520px] rounded-full bg-orange/20 blur-[120px]" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-48 left-[10%] -z-10 size-[420px] rounded-full bg-[#F9B27A]/10 blur-[110px]" aria-hidden />
-        <div className="mx-auto max-w-6xl px-5 pt-10 pb-8 sm:px-8">
-          <p className="flex items-center gap-2 text-[13px] font-medium tracking-[0.08em] text-orange uppercase">
-            <Pill className="size-4" aria-hidden />
+      <section className="border-b border-line bg-white">
+        <div className="mx-auto max-w-6xl px-5 pt-5 pb-4 sm:px-8">
+          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold tracking-[0.08em] text-mute uppercase">
+            <Pill className="size-3.5" aria-hidden />
             PIT Drug
           </p>
-          <h1 className="pit-rise mt-3 text-[36px] leading-[1.08] font-medium tracking-[-0.02em] sm:text-[40px]">
-            {record ? record.title : query || "Drug patent library"}
-          </h1>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-ink">{record ? record.title : query || "Drug patent library"}</h1>
+            {record && (
+              <span className="text-[13.5px] text-mute">
+                {record.ingredients.join(" + ")}
+                {recordRouteGroup(record) ? ` · ${ROUTE_LABEL[recordRouteGroup(record)!]}` : " · dosage form not stated"} · Excel row {record.row}
+              </span>
+            )}
+          </div>
           {record && hits.length > 1 && (
             <a
               href={pageUrl.drug(query, region)}
               onClick={inPage(() => onOpenRecord(""))}
-              className="mt-3 inline-block text-[13.5px] text-white/65 underline-offset-4 hover:text-white hover:underline"
+              className="mt-1 inline-block text-[13px] text-orange-text underline-offset-4 hover:underline"
             >
               ← {hits.length} results for “{query}”
             </a>
           )}
           {record && (
-            <div className="mt-7">
+            <div className="mt-3">
               <RegionPicker selected={areas} onToggle={toggleArea} />
             </div>
           )}
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+      <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         {(showPanel || noLibrary) && !record && (
           <div className="mb-10">
             <LibraryPanel
@@ -217,7 +233,7 @@ function ResultList({ hits, query, region, onOpen }: { hits: SearchHit[]; query:
                   <a
                     href={pageUrl.drug(query, region, h.record.title)}
                     onClick={inPage(() => onOpen(h.record.title))}
-                    className="group relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-[linear-gradient(90deg,#fff6ee_0%,#ffffff_70%)] sm:px-6"
+                    className="group relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-[linear-gradient(90deg,#e8f4f5_0%,#ffffff_70%)] sm:px-6"
                   >
                     <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-full bg-orange transition-transform duration-300 group-hover:scale-y-100" />
                     <span className="text-[16.5px] font-medium text-ink transition-colors group-hover:text-orange-text">{h.record.title}</span>
@@ -253,20 +269,21 @@ function Until({ label, until, none }: { label: string; until: string | null; no
 /** Regions to show and load; only the picked ones are requested from the sources. */
 function RegionPicker({ selected, onToggle }: { selected: Area[]; onToggle: (a: Area) => void }) {
   return (
-    <fieldset>
-      <legend className="text-[12px] font-medium tracking-[0.12em] text-white/50 uppercase">Regions</legend>
-      <div className="mt-2.5 flex flex-wrap gap-2">
+    <fieldset className="flex flex-wrap items-center gap-2">
+      <legend className="sr-only">Countries</legend>
+      <span className="mr-1 text-[12px] font-medium text-mute" aria-hidden>Countries</span>
+      <div className="flex flex-wrap gap-1.5">
         {AREAS.map((a) => {
           const on = selected.includes(a);
           return (
             <label
               key={a}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13.5px] font-medium transition-all duration-200 ${
-                on ? "border-white bg-white text-ink shadow-[0_4px_18px_rgba(240,127,34,0.25)]" : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[13px] font-medium transition-colors ${
+                on ? "border-orange bg-orange-50 text-ink" : "border-line bg-white text-mute hover:border-ink/30 hover:text-ink"
               }`}
             >
               <input type="checkbox" checked={on} onChange={() => onToggle(a)} className="sr-only" />
-              <span className={`grid size-4 place-items-center rounded-full ${on ? "bg-orange text-white" : "border border-white/30"}`} aria-hidden>
+              <span className={`grid size-3.5 place-items-center rounded-[3px] ${on ? "bg-orange text-white" : "border border-line"}`} aria-hidden>
                 {on && <Check className="size-3" strokeWidth={3} />}
               </span>
               {a === "LA" ? null : <Flag code={AREA_FLAG[a]} />}
@@ -349,6 +366,67 @@ function RecordPage({
     [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
+  // Result view (kept in the address so a link opens the same view).
+  const [tab, setTab] = useState<"overview" | "patents" | "risks">(() => {
+    if (typeof window === "undefined") return "overview";
+    const t = new URL(window.location.href).searchParams.get("tab");
+    return t === "patents" || t === "risks" ? t : "overview";
+  });
+  const selectTab = (t: "overview" | "patents" | "risks") => {
+    setTab(t);
+    try {
+      const url = new URL(window.location.href);
+      if (t === "overview") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", t);
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  };
+  // Research coverage per country: which sources were checked, which are not available to PIT.
+  const coverage = useMemo<Record<string, Coverage>>(() => {
+    const out: Record<string, Coverage> = {};
+    const famOk = !!family.data && !family.data.some((f) => f.error);
+    const famFailed = !!family.error || !!family.data?.some((f) => f.error && !/No family data/.test(f.error));
+    const fam = family.data ? (famOk ? "EPO patent families (INPADOC)" : "EPO patent families (partly)") : null;
+    for (const row of entry) {
+      const checked: string[] = [];
+      const missing: string[] = [];
+      let label: Coverage["label"];
+      if (row.key === "TR") {
+        checked.push("Patent library");
+        if (fam) checked.push(fam);
+        missing.push("TÜRKPATENT register (no automated access)");
+        label = fam ? "Partial coverage" : "Limited coverage";
+      } else if (row.key === "EU") {
+        checked.push("Patent library");
+        if (fam) checked.push(fam, "SPC grants (INPADOC events)");
+        if (eu) checked.push("EMA medicines data");
+        if (mri.data) checked.push("Uploaded MRI exports");
+        missing.push("National SPC registers");
+        label = fam && eu ? "Multiple sources checked" : "Partial coverage";
+      } else if (row.key === "US") {
+        if (us.data) checked.push("FDA Orange Book");
+        if (fam) checked.push(fam);
+        missing.push("USPTO PTA / PTE", "Patents not listed in the Orange Book");
+        label = us.error ? "Source unavailable" : us.data && fam ? "Partial coverage" : "Limited coverage";
+      } else if (row.key === "CA") {
+        if (hc.data) checked.push(hc.data.source === "live" ? "Health Canada registers (live)" : "Health Canada registers (PIT copy)");
+        if (hcReg.data) checked.push("Health Canada Patent Register");
+        if (fam) checked.push(fam);
+        missing.push("CIPO register");
+        label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
+      } else {
+        if (fam) checked.push(fam);
+        missing.push("National patent register", "Regulatory data protection register");
+        label = "Limited coverage";
+      }
+      if (famFailed) label = "Source unavailable";
+      else if (row.molecule.state === "unknown" && row.molecule.source.startsWith("Review")) label = "Review required";
+      out[row.key] = { label, checked, missing };
+    }
+    return out;
+  }, [entry, family.data, family.error, eu, mri.data, us.data, us.error, hc.data, hcReg.data]);
   // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
   const riskInventions = useMemo<RiskInvention[]>(() => {
     const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);
@@ -376,19 +454,81 @@ function RecordPage({
     (has("EU") && !ema.data && !ema.error);
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-5">
       {!loading && check && check.issues.length > 0 && <LibraryCheckNotice issues={check.issues} />}
-      <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"} />
-      <EstimateTable rows={entry} today={today} loading={loading} />
 
-      <FutureRisks
-        family={family.data}
-        inventions={riskInventions}
-        areas={areas}
-        today={today}
-        loading={!molReady || (needsFamily && !family.data && !family.error)}
-      />
+      <div role="tablist" aria-label="Result views" className="flex gap-1 border-b border-line">
+        {(
+          [
+            ["overview", "Overview"],
+            ["patents", "Patents"],
+            ["risks", "Future risks"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            type="button"
+            aria-selected={tab === k}
+            onClick={() => selectTab(k)}
+            className={`-mb-px border-b-2 px-3 py-2 text-[14px] font-medium ${tab === k ? "border-orange text-ink" : "border-transparent text-mute hover:text-ink"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
+      {tab === "overview" && (
+        <CountryOverview
+          rows={entry}
+          today={today}
+          loading={loading}
+          coverage={coverage}
+          moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"}
+          notes={
+            has("LA") && !loading && !entry.some((e) => e.key.startsWith("LA-"))
+              ? [
+                  family.data
+                    ? "Latin America: no member of these patent families found in the EPO data (national registers not searched). Open filing routes: see Future risks."
+                    : "Latin America: patent families not loaded.",
+                ]
+              : []
+          }
+          detailed={
+            <>
+              <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"} />
+              <EstimateTable rows={entry} today={today} loading={loading} />
+            </>
+          }
+        />
+      )}
+
+      {tab === "risks" && (
+        <FutureRisks
+          family={family.data}
+          inventions={riskInventions}
+          areas={areas}
+          today={today}
+          loading={!molReady || (needsFamily && !family.data && !family.error)}
+        />
+      )}
+
+      {tab === "patents" && (
+        <PatentsTable
+          library={list}
+          molecule={info.patent}
+          types={typesRes.data}
+          us={has("US") && us.data ? forRouteGroup(us.data, recordRouteGroup(r)) : null}
+          hc={has("CA") ? (hcReg.data?.patents ?? null) : null}
+          filings={filingDates(family.data)}
+          today={today}
+        />
+      )}
+
+      {tab === "patents" && (
+      <details className="rounded-[6px] border border-line bg-white">
+        <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Source tables (library, Orange Book, Health Canada, EPO families)</summary>
+        <div className="border-t border-line p-4">
       <PatentSources
         record={r}
         list={list}
@@ -402,9 +542,14 @@ function RecordPage({
         found={!own ? found : null}
         types={typesRes.data}
       />
+        </div>
+      </details>
+      )}
 
-      <section className="space-y-3">
-        <h2 className="text-[20px] font-medium tracking-[-0.01em] text-ink">Regulatory data</h2>
+      {tab === "overview" && (
+      <details className="rounded-[6px] border border-line bg-white">
+        <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Regulatory details (EMA, MRI, Orange Book, Health Canada)</summary>
+      <section className="space-y-3 border-t border-line p-4">
         {has("EU") && (
           <Fold title="Europe" source="EMA medicines data · uploaded MRI exports">
             <div className="space-y-8">
@@ -445,6 +590,9 @@ function RecordPage({
           </ul>
         )}
       </section>
+
+      </details>
+      )}
 
       <div className="border-t border-line pt-4">
         <button type="button" onClick={() => setShowText((x) => !x)} aria-expanded={showText} className="text-[13px] font-medium text-mute hover:text-ink">
@@ -491,7 +639,7 @@ function D({ iso, today }: { iso: string | null | undefined; today: string }) {
 }
 
 const STATE_STYLE: Record<string, { text: string; color: string }> = {
-  active: { text: "", color: "#B8540B" },
+  active: { text: "", color: "#087F8C" },
   ended: { text: "", color: "#8A8580" },
   expired: { text: "Expired", color: "#8A8580" },
   invalid: { text: "Invalid", color: "#8A8580" },
@@ -648,7 +796,7 @@ function EstimateTable({ rows, today, loading }: { rows: EntryRow[]; today: stri
     >
       <table className="w-full min-w-[860px] text-left text-[14px]">
         <thead>
-          <tr className="bg-[linear-gradient(90deg,#fff6ee,#ffffff)]">
+          <tr className="bg-[linear-gradient(90deg,#e8f4f5,#ffffff)]">
             <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
             <th className={`${th} pt-3`}>Best case</th>
             <th className={`${th} pt-3`}>Worst case · confirmed</th>
@@ -706,7 +854,7 @@ const FLAG: Record<NonNullable<LibraryPatent["flag"]>, string> = {
 };
 
 const TR_COLOR: Record<LibraryPatent["tr_validity"], string> = {
-  validated: "#B8540B",
+  validated: "#087F8C",
   possibly: "#5E5A55",
   invalid: "#256B42",
   expired: "#8A8580",
@@ -1282,7 +1430,7 @@ function CanadaDataProtection({ canada, error, hc, today }: { canada: CanadaRegu
 
 /* ---------------- Canada / Latin America patents ---------------- */
 
-const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#B8540B", neutral: "#5E5A55" };
+const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#087F8C", neutral: "#5E5A55" };
 
 function FamilyPatents({
   areas,
@@ -1565,7 +1713,7 @@ function MriBlock({
               </thead>
               <tbody>
                 {products.map((p, i) => (
-                  <tr key={i} className={`border-t border-line align-top ${p === first ? "bg-[#FFF6EE]" : ""}`}>
+                  <tr key={i} className={`border-t border-line align-top ${p === first ? "bg-[#E8F4F5]" : ""}`}>
                     <td className={td}>
                       {p.name}
                       {p.holder && <span className="block text-[12px] text-mute">{p.holder}</span>}
@@ -1615,7 +1763,7 @@ function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: bo
         {incomplete}
       </div>
     );
-  const tone = find.verification === "VERIFIED" || find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-orange/30 bg-[#FFF6EE]";
+  const tone = find.verification === "VERIFIED" || find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-orange/30 bg-[#E8F4F5]";
   return (
     <div className={`mb-4 rounded-[10px] border px-4 py-3 text-[13.5px] ${tone}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
