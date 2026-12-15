@@ -65,7 +65,7 @@ export function UsageMeter() {
   }
 
   const left = usage.remainingPercent;
-  const color = left > 50 ? "#1F6B3E" : left > 15 ? "#087F8C" : "#B3261E";
+  const color = left > 50 ? "#1F6B3E" : left > 15 ? "#F07F22" : "#B3261E";
   const title = `Fair-use quota: ${bytes(usage.limitBytes)} per week. Used this week: ${bytes(usage.usedBytes)}. Measured ${
     usage.source === "headers" ? "from the EPO response headers" : "from the EPO usage statistics (updated hourly)"
   } at ${usage.measuredAt ? when(usage.measuredAt) : "—"}. The weekly renewal time is an estimate (Monday 00:00 UTC).`;

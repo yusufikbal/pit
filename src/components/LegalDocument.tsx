@@ -10,7 +10,7 @@ export type StampTone = "red" | "green" | "orange" | "ink";
 const STAMP_COLOR: Record<StampTone, string> = {
   red: "#B3261E",
   green: "#1F6B3E",
-  orange: "#066A75",
+  orange: "#C2540A",
   ink: "#2F3B66",
 };
 

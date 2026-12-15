@@ -55,7 +55,7 @@ export function ModeSwitch({
             mode === "drug" ? "border-ink bg-ink text-white" : "border-black/15 bg-white text-ink hover:border-ink/40"
           }`}
         >
-          <Pill className={`size-3.5 ${mode === "drug" ? "text-[#9FD3D8]" : "text-[#087F8C]"}`} aria-hidden />
+          <Pill className={`size-3.5 ${mode === "drug" ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           PIT Drug
         </Opt>
         <Opt
@@ -66,7 +66,7 @@ export function ModeSwitch({
             global ? "pit-global-pill--on" : ""
           }`}
         >
-          <Globe2 className={`size-3.5 transition-transform duration-500 group-hover:rotate-[20deg] ${global ? "text-[#9FD3D8]" : "text-[#087F8C]"}`} aria-hidden />
+          <Globe2 className={`size-3.5 transition-transform duration-500 group-hover:rotate-[20deg] ${global ? "text-[#F9B27A]" : "text-[#F07F22]"}`} aria-hidden />
           Global Patent Search
         </Opt>
         <div className={`relative z-10 inline-flex rounded-full p-1 text-[13px] ${dark ? "bg-white/10" : "bg-[#F1EFEC]"}`}>

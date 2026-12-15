@@ -477,7 +477,7 @@ export function PitApp() {
   const ownSearch = state.phase === "manual";
 
   return (
-    <div className="flex min-h-screen flex-col bg-sand">
+    <div className="flex min-h-screen flex-col bg-white">
       <SessionWatcher />
       {!searched ? (
         <>
@@ -562,7 +562,7 @@ export function PitApp() {
               </div>
             )}
             {state.phase === "success" && resolvedFrom && (
-              <div className="border-t border-black/[0.06] bg-[#E8F4F5]">
+              <div className="border-t border-black/[0.06] bg-[#FFF6EE]">
                 <p className="mx-auto max-w-6xl px-5 py-1.5 text-[13px] text-ink/75 sm:px-8">
                   <span className="font-medium text-ink">{resolvedFrom}</span> → {state.data.patent.publicationNumber} · European patent of the same family
                 </p>
@@ -572,7 +572,7 @@ export function PitApp() {
               <div className="border-t border-black/[0.06] bg-[#0E1015] text-white">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 text-[13px] sm:px-8">
                   <span className="text-white/60">
-                    Opened from <span className="font-semibold text-[#9FD3D8]">PIT Global</span> · {backToGlobal.number}
+                    Opened from <span className="font-semibold text-[#F9C98F]">PIT Global</span> · {backToGlobal.number}
                   </span>
                   <a
                     href={pageUrl.global(backToGlobal.number, backToGlobal.regions)}
@@ -705,7 +705,7 @@ function GlobalRegionPicker({ selected, onToggle }: { selected: GlobalRegion[]; 
             >
               <input type="checkbox" checked={on} onChange={() => onToggle(r)} className="sr-only" />
               <span
-                className={`grid size-4 place-items-center rounded-full text-[10px] ${on ? "bg-[#087F8C] text-white" : "border border-black/25"}`}
+                className={`grid size-4 place-items-center rounded-full text-[10px] ${on ? "bg-[#F07F22] text-white" : "border border-black/25"}`}
                 aria-hidden
               >
                 {on ? "✓" : ""}

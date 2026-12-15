@@ -51,7 +51,7 @@ export function LoginForm({ problems }: { problems: string[] }) {
         </div>
 
         {!configured && (
-          <div className="mb-5 rounded-[8px] bg-[#E8F4F5] px-3 py-2.5 text-[13px] text-[#087F8C]">
+          <div className="mb-5 rounded-[8px] bg-[#FFF6EE] px-3 py-2.5 text-[13px] text-[#B8540B]">
             <p className="font-medium">Sign-in is not set up on this server.</p>
             <ul className="mt-1 list-disc pl-4">
               {problems.map((p) => (
@@ -92,7 +92,7 @@ export function LoginForm({ problems }: { problems: string[] }) {
         </label>
 
         <label className="mt-4 flex cursor-pointer items-center gap-2 text-[13.5px] text-ink">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-[#087F8C]" />
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-[#F07F22]" />
           Remember me
         </label>
 

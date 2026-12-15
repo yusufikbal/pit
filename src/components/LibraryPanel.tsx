@@ -132,7 +132,7 @@ export function LibraryPanel({
       </div>
 
       {!checking && (!storageReady || storageProblem) && (
-        <p className="mt-3 rounded-[8px] bg-[#E8F4F5] px-3.5 py-2.5 text-[13px] text-[#087F8C]">
+        <p className="mt-3 rounded-[8px] bg-[#FFF6EE] px-3.5 py-2.5 text-[13px] text-[#B8540B]">
           {storageProblem ?? "Library storage is not set up on this server."}
         </p>
       )}
@@ -161,7 +161,7 @@ export function LibraryPanel({
             <>
               <List label="Added" items={step.summary.diff.added} tone="#256B42" />
               <List label="Removed" items={step.summary.diff.removed} tone="#A12F2F" />
-              <List label="Changed" items={step.summary.diff.changed} tone="#087F8C" />
+              <List label="Changed" items={step.summary.diff.changed} tone="#B8540B" />
             </>
           )}
           <List label="Warnings" items={step.summary.warnings} tone="#5E5A55" />

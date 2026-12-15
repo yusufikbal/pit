@@ -59,7 +59,7 @@ export function TimelineExport({
     hint?: string,
   ) => (
     <label className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 text-[13px] text-stone-700 hover:bg-surface">
-      <input type="radio" name={name} checked={current === value} onChange={() => set(value)} className="accent-[#087F8C]" />
+      <input type="radio" name={name} checked={current === value} onChange={() => set(value)} className="accent-[#F07F22]" />
       <span>{label}</span>
       {hint && <span className="ml-auto text-[11.5px] text-stone-400">{hint}</span>}
     </label>

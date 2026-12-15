@@ -39,8 +39,8 @@ export function PatentSearch({
       <div
         className={`relative flex items-center transition-[box-shadow,background-color] ${
           compact
-            ? "h-9 rounded-[6px] bg-black/[0.05] focus-within:bg-white focus-within:shadow-[inset_0_0_0_1.5px_#17232d]"
-            : "h-[60px] rounded-[12px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.07)] focus-within:shadow-[0_0_0_2px_#087f8c,0_8px_28px_rgba(8,127,140,0.18)]"
+            ? "h-9 rounded-[6px] bg-black/[0.05] focus-within:bg-white focus-within:shadow-[inset_0_0_0_1.5px_#171a20]"
+            : "h-[60px] rounded-[12px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.07)] focus-within:shadow-[0_0_0_2px_#f07f22,0_8px_28px_rgba(240,127,34,0.18)]"
         }`}
       >
         <input

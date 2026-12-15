@@ -233,7 +233,7 @@ function ResultList({ hits, query, region, onOpen }: { hits: SearchHit[]; query:
                   <a
                     href={pageUrl.drug(query, region, h.record.title)}
                     onClick={inPage(() => onOpen(h.record.title))}
-                    className="group relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-[linear-gradient(90deg,#e8f4f5_0%,#ffffff_70%)] sm:px-6"
+                    className="group relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-[linear-gradient(90deg,#fff6ee_0%,#ffffff_70%)] sm:px-6"
                   >
                     <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-full bg-orange transition-transform duration-300 group-hover:scale-y-100" />
                     <span className="text-[16.5px] font-medium text-ink transition-colors group-hover:text-orange-text">{h.record.title}</span>
@@ -639,7 +639,7 @@ function D({ iso, today }: { iso: string | null | undefined; today: string }) {
 }
 
 const STATE_STYLE: Record<string, { text: string; color: string }> = {
-  active: { text: "", color: "#087F8C" },
+  active: { text: "", color: "#B8540B" },
   ended: { text: "", color: "#8A8580" },
   expired: { text: "Expired", color: "#8A8580" },
   invalid: { text: "Invalid", color: "#8A8580" },
@@ -796,7 +796,7 @@ function EstimateTable({ rows, today, loading }: { rows: EntryRow[]; today: stri
     >
       <table className="w-full min-w-[860px] text-left text-[14px]">
         <thead>
-          <tr className="bg-[linear-gradient(90deg,#e8f4f5,#ffffff)]">
+          <tr className="bg-[linear-gradient(90deg,#fff6ee,#ffffff)]">
             <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
             <th className={`${th} pt-3`}>Best case</th>
             <th className={`${th} pt-3`}>Worst case · confirmed</th>
@@ -854,7 +854,7 @@ const FLAG: Record<NonNullable<LibraryPatent["flag"]>, string> = {
 };
 
 const TR_COLOR: Record<LibraryPatent["tr_validity"], string> = {
-  validated: "#087F8C",
+  validated: "#B8540B",
   possibly: "#5E5A55",
   invalid: "#256B42",
   expired: "#8A8580",
@@ -1430,7 +1430,7 @@ function CanadaDataProtection({ canada, error, hc, today }: { canada: CanadaRegu
 
 /* ---------------- Canada / Latin America patents ---------------- */
 
-const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#087F8C", neutral: "#5E5A55" };
+const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#B8540B", neutral: "#5E5A55" };
 
 function FamilyPatents({
   areas,
@@ -1713,7 +1713,7 @@ function MriBlock({
               </thead>
               <tbody>
                 {products.map((p, i) => (
-                  <tr key={i} className={`border-t border-line align-top ${p === first ? "bg-[#E8F4F5]" : ""}`}>
+                  <tr key={i} className={`border-t border-line align-top ${p === first ? "bg-[#FFF6EE]" : ""}`}>
                     <td className={td}>
                       {p.name}
                       {p.holder && <span className="block text-[12px] text-mute">{p.holder}</span>}

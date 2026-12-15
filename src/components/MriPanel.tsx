@@ -266,7 +266,7 @@ function SummaryView({
         </div>
       )}
       {step.summary.warnings.map((w) => (
-        <p key={w} className="mt-2 text-[13px] text-[#087F8C]">
+        <p key={w} className="mt-2 text-[13px] text-[#B8540B]">
           {w}
         </p>
       ))}
