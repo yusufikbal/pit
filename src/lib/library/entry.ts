@@ -498,13 +498,10 @@ function familyOthers(
   pick: (f: DrugRegionPatents) => LatinApplication[],
   today: string,
   molEp: string | null = null,
-  types?: PatentTypes,
+  labels?: Map<string, string>,
 ): Cand[] {
   const out: Cand[] = [];
-  const kind = (ep: string) => {
-    const t = types?.get(epKey(ep));
-    return t && t !== "unknown" ? PATENT_TYPE_LABEL[t] : "Restrictive patent";
-  };
+  const kind = (ep: string) => labels?.get(epKey(ep)) ?? "Restrictive patent";
   for (const f of family) {
     // The molecule patent's family: its related members (other priorities, e.g. new forms or uses) may restrict too.
     // Related members (another invention in the extended family, e.g. a new form or use of the
@@ -610,6 +607,15 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   };
   const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName, cleared: string[] = []) =>
     rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today, name), cleared });
+  // What each library patent protects: claim 1 type when read, else the library's subject note.
+  const labels = new Map(
+    r.patents
+      .filter((p) => p.ep)
+      .map((p) => {
+        const t = types?.get(epKey(p.ep!));
+        return [epKey(p.ep!), t && t !== "unknown" ? PATENT_TYPE_LABEL[t] : (p.subject ?? "").replace(/\s*[-–]\s*$/, "").slice(0, 60) || "Restrictive patent"] as [string, string];
+      }),
+  );
   const restrictiveEps = new Set(r.patents.filter((p) => p.ep && p !== mol && restrictive(p)).map((p) => p.ep!));
 
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
@@ -726,7 +732,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       .filter((p) => !inFamily.includes(p) && p.expires)
       .map((p) => ({ date: p.expires!, reason: `US ${p.number} · Orange Book ${p.substance ? "substance" : p.product ? "product" : "use"} patent` }));
     if (family?.length) {
-      for (const c of familyOthers(family, restrictiveEps, "US", (f) => f.us, today, mol?.ep ?? null, types))
+      for (const c of familyOthers(family, restrictiveEps, "US", (f) => f.us, today, mol?.ep ?? null, labels))
         if (![...listed].some((n) => c.reason.includes(n))) others.push(c);
     }
     row("US", "US", "United States", molecule, dp, others, usCombo ? molName : "Molecule patent");
@@ -801,7 +807,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       molFact = (fam && counterpartFact(fam.canada.filter((a) => a.country === "CA"), molName)) ?? none("The molecule patent's family has no Canadian member (EPO data)");
     }
     if (family?.length) {
-      for (const c of familyOthers(family, restrictiveEps, "CA", (f) => f.canada, today, mol?.ep ?? null, types)) {
+      for (const c of familyOthers(family, restrictiveEps, "CA", (f) => f.canada, today, mol?.ep ?? null, labels)) {
         const n = /CA\s*(\d+)/.exec(c.reason)?.[1];
         if (!n || !seen.has(n)) others.push(c);
       }
@@ -828,7 +834,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       const molecule: Fact = !mol?.ep
         ? unknown("Molecule patent not identified")
         : (molFam && counterpartFact(molFam.latin.filter((a) => a.country === cc), molName)) ?? none(`The molecule patent's family has no member in ${name} (EPO data)`);
-      const others = familyOthers(family, restrictiveEps, cc, (f) => f.latin, today, mol?.ep ?? null, types);
+      const others = familyOthers(family, restrictiveEps, cc, (f) => f.latin, today, mol?.ep ?? null, labels);
       const rule = LA_DATA_PROTECTION[cc];
       const dp: Fact = !rule
         ? unknown("No national source for data protection")

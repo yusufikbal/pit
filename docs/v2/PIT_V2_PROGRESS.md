@@ -103,3 +103,19 @@ Old addresses (`?global=`, `?latin=`, `?us=`, `?canada=`, `?drug=`) open the new
 The Advisor is rule-based: it reads the same rows as the overview, so it never states a value the
 page does not show. Values PIT has no source for read "No source" (Türkiye and Latin American product
 registers, Latin American term extensions); Türkiye has no SPC system.
+
+## Country pages and PIT worst case (15.12.2026)
+
+- The drug overview is one page per country: molecule patent · SPC / extension · product on market ·
+  data protection, then **Worst case** with every patent that could block a generic.
+- Each blocking patent carries PIT's assessment: *In force* (granted / validated / fee paid),
+  *Pending* (application, counted as if granted), *Not confirmed* (status not reported, counted as in
+  force), *Related* (other application of a restrictive family, counted until claims are compared),
+  *May be filed* (filing route still open). No row reads "Assessment incomplete"; the date counting
+  confirmed rights only is shown beside the worst case.
+- Türkiye: TÜRKPATENT reports annual fees (PGFP) and lapses (PG25) to the EPO; PIT reads them per EP
+  (`src/lib/epo/nationalStatus.ts`). An EP with no B publication is an application (pending).
+- Molecule patent per country from the family, also when it ended (e.g. CA 2601784 lapsed 31.08.2020).
+  A Health Canada listing / CSP resting on a patent the EPO data shows as lapsed is flagged, not trusted.
+- Latin American data protection: legal rule and basis where PIT has one (`jurisdictions/dataProtection.ts`).
+- Library differences of up to 7 days are not reported; library issues are listed only on /library.
