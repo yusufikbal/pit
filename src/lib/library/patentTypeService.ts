@@ -6,12 +6,15 @@ import { getClaims } from "../services/claimsService";
 import type { LibraryRecord } from "./model";
 import { claimExcerpt, claimType, type PatentTypeInfo } from "./patentType";
 
-const MONTH = 30 * 24 * 3600;
-/** Granted (B) publications first: their claims are what is in force. */
-const KINDS = ["B1", "B2", "B3", "A1", "A2"];
-class NotRead extends Error {}
+/**
+ * Kept for 14 days, "no full text" included: one claims request per patent and fortnight, however
+ * often its pages are opened. EPO errors (quota, throttling, outage) are not kept.
+ */
+const KEEP = 14 * 24 * 3600;
+/** Granted (B) publications first: their claims are what is in force. B3 / A2 are rare: not tried. */
+const KINDS = ["B1", "B2", "A1"];
 
-/** Claim 1 of an EP patent and the type it reads as; kept for 30 days (published claims do not change). */
+/** Claim 1 of an EP patent and the type it reads as. */
 export async function getPatentType(ep: string): Promise<PatentTypeInfo> {
   let num;
   try {
@@ -22,7 +25,7 @@ export async function getPatentType(ep: string): Promise<PatentTypeInfo> {
   const own = /([AB]\d)$/.exec(ep.replace(/\s+/g, "").toUpperCase())?.[1];
   const kinds = own ? [own, ...KINDS.filter((k) => k !== own)] : KINDS;
   try {
-    return await persistent(["patent-type-v1", num.number], MONTH, async () => {
+    return await persistent(["patent-type-v2", num.number], KEEP, async (): Promise<PatentTypeInfo> => {
       for (const kind of kinds) {
         try {
           const doc = await getClaims(num, kind);
@@ -34,12 +37,11 @@ export async function getPatentType(ep: string): Promise<PatentTypeInfo> {
           throw e;
         }
       }
-      // Not cached: the EPO may publish the full text later.
-      throw new NotRead("The EPO has no full-text claims for this patent.");
+      return { ep, type: "unknown", publication: null, claim: null, note: "The EPO has no full-text claims for this patent." };
     });
   } catch (e) {
-    const note = e instanceof NotRead ? e.message : e instanceof EpoError ? e.message : "Claims not retrieved.";
-    if (!(e instanceof NotRead) && !(e instanceof EpoError)) console.warn("[PIT] patent type", ep, (e as Error).message);
+    const note = e instanceof EpoError ? e.message : "Claims not retrieved.";
+    if (!(e instanceof EpoError)) console.warn("[PIT] patent type", ep, (e as Error).message);
     return { ep, type: "unknown", publication: null, claim: null, note };
   }
 }
