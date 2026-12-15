@@ -32,8 +32,10 @@ export interface LibraryPatent {
   flag: "revoked" | "revoked-appeal" | "withdrawn" | "expired" | "invalid" | null;
   /** What the patent covers (text after the colon). */
   subject: string | null;
-  /** The note line it was read from. */
+  /** The note line it was read from (several lines joined by a new line when the patent is named more than once). */
   line: string;
+  /** Every note line naming this patent, as written (kept when duplicate mentions are merged). */
+  lines?: string[];
 }
 
 export interface LibraryRecord {

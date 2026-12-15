@@ -580,39 +580,69 @@ function FactsTable({ rows, today, loading, moleculeLabel }: { rows: EntryRow[];
 
 /** Table 2: PIT Estimate — best and worst case of generic entry. */
 function EstimateTable({ rows, today, loading }: { rows: EntryRow[]; today: string; loading: boolean }) {
+  const scenario = (c: EntryCase | null, empty: string) =>
+    c ? (
+      <>
+        <EntryDate c={c} today={today} />
+        <span className="block max-w-[300px] text-[12px] leading-snug text-mute">{c.reason}</span>
+      </>
+    ) : (
+      <span className="text-[12.5px] text-mute">{empty}</span>
+    );
   return (
     <TableCard
       title="PIT Estimate · generic entry"
       loading={loading}
       note={
         <>
-          Best case: the later of the molecule patent and data protection. Worst case: a later restrictive patent — granted, pending, or one
-          that may still be validated or enter the country (PCT national phase still open). Patents the library marks out of scope are left
-          out; paediatric extensions are not included.
+          Best case: the later of the molecule patent and data protection. Worst case: confirmed rights only (granted, validated, or listed in
+          an official patent register). Pending applications, open filing routes and unresolved rights are separate scenarios, never part of
+          the worst case. Patents the library marks out of scope are left out; paediatric extensions are not included.
         </>
       }
     >
-      <table className="w-full min-w-[640px] text-left text-[14px]">
+      <table className="w-full min-w-[860px] text-left text-[14px]">
         <thead>
           <tr className="bg-[linear-gradient(90deg,#fff6ee,#ffffff)]">
             <th className={`${th} w-[170px] px-5 pt-3 sm:px-6`}></th>
             <th className={`${th} pt-3`}>Best case</th>
-            <th className={`${th} pt-3`}>Worst case</th>
+            <th className={`${th} pt-3`}>Worst case · confirmed</th>
+            <th className={`${th} pt-3`}>Pending applications</th>
+            <th className={`${th} pt-3`}>Future entry</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((e) => (
-            <tr key={e.key} className="border-t border-line align-top [&>td:first-child]:pl-5 sm:[&>td:first-child]:pl-6">
-              <AreaCell e={e} />
-              <td className={td}>
-                <EntryDate c={e.best} today={today} />
-                <span className="block text-[12px] leading-snug text-mute">{e.best.reason}</span>
-              </td>
-              <td className={td}>
-                <EntryDate c={e.worst} today={today} />
-                <span className="block max-w-[420px] text-[12px] leading-snug text-mute">{e.worst.reason}</span>
-              </td>
-            </tr>
+            <Fragment key={e.key}>
+              <tr className="border-t border-line align-top [&>td:first-child]:pl-5 sm:[&>td:first-child]:pl-6">
+                <AreaCell e={e} />
+                <td className={td}>
+                  <EntryDate c={e.best} today={today} />
+                  <span className="block text-[12px] leading-snug text-mute">{e.best.reason}</span>
+                </td>
+                <td className={td}>
+                  <EntryDate c={e.worst} today={today} />
+                  <span className="block max-w-[300px] text-[12px] leading-snug text-mute">{e.worst.reason}</span>
+                </td>
+                <td className={td}>{scenario(e.pending, "None found")}</td>
+                <td className={td}>{scenario(e.future, "None found")}</td>
+              </tr>
+              {e.unresolved.length > 0 && (
+                <tr className="align-top">
+                  <td></td>
+                  <td colSpan={4} className="pb-3 pr-4">
+                    <details className="text-[12.5px] text-[#8a5a00]">
+                      <summary className="cursor-pointer">Unresolved: {e.unresolved.length} right(s) not placed — review required</summary>
+                      <ul className="mt-1 list-disc pl-5 text-mute">
+                        {e.unresolved.map((u, i) => (
+                          <li key={i}>{u}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -1277,8 +1307,9 @@ function FamilyPatents({
                         </span>
                       ))}
                     </td>
-                    <td className={td}>
+                    <td className={td} title={app.termBasis ?? undefined}>
                       <D iso={app.termEnd} today={today} />
+                      {app.country === "US" && app.termEnd && <span className="block text-[11.5px] text-mute">estimate · see Orange Book</span>}
                     </td>
                     <td className={td}>
                       <EpLink ep={ep} />

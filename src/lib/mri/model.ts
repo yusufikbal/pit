@@ -9,6 +9,7 @@
  * Use in PIT: the earliest positive, non-generic DCP / MRP authorisation of a
  * medicine starts EU data protection where there is no centralised product.
  */
+import { inferDayMonthOrder, parseNumericDate, type DayMonthOrder } from "../dates";
 import { excelSerialToIso, type CellValue } from "../library/xlsx";
 import { sameSubstances } from "../ema/medicines";
 
@@ -68,15 +69,12 @@ const FIELD_RULES: { field: MriField; re: RegExp }[] = [
 
 const text = (v: CellValue | undefined) => (v === null || v === undefined ? "" : String(v).replace(/\s+/g, " ").trim());
 
-export function toIsoDate(v: CellValue | undefined): string | null {
+/** A date cell: Excel serial, ISO, or day / month / year in the column's order (see `inferDayMonthOrder`). */
+export function toIsoDate(v: CellValue | undefined, order: DayMonthOrder = "dmy"): string | null {
   if (typeof v === "number") return excelSerialToIso(v);
   const s = text(v);
   if (!s) return null;
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(s);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return null;
+  return parseNumericDate(s, order);
 }
 
 /** Map headers to fields; returns null when the row does not look like a header. */
@@ -126,10 +124,12 @@ export function parseMriRows(rows: CellValue[][]): MriParse {
   const get = (r: CellValue[], f: MriField) => (map![f] === undefined ? undefined : r[map![f]!]);
   const products: MriProduct[] = [];
   let noDate = 0;
+  // Exports can write dates day-first or month-first: the column decides (03/20/2026 → month-first).
+  const order = inferDayMonthOrder(rows.slice(headerRow + 1).map((r) => text(get(r, "date"))).filter(Boolean));
   for (const r of rows.slice(headerRow + 1)) {
     const name = text(get(r, "name"));
     if (!name) continue;
-    const date = toIsoDate(get(r, "date"));
+    const date = toIsoDate(get(r, "date"), order);
     if (map.date !== undefined && !date && text(get(r, "date"))) noDate++;
     products.push({
       name,

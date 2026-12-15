@@ -263,9 +263,16 @@ function ApplicationCard({ a }: { a: LatinApplication }) {
           {a.termEnd && (
             <p className="text-ink">
               Term ends <span className="font-medium tabular">{formatDate(a.termEnd)}</span>
-              <span className="block text-[12px] text-mute">filing + 20 years</span>
+              <span className="block text-[12px] text-mute">{a.termBasis ?? "filing + 20 years"}</span>
             </p>
           )}
+          {a.termEnd &&
+            a.orangeBook?.some((o) => o.expires && o.expires !== a.termEnd) && (
+              <p className="mt-1 text-[12px] font-medium text-[#8a5a00]">
+                Conflicting dates: the Orange Book lists {[...new Set(a.orangeBook.filter((o) => o.expires).map((o) => formatDate(o.expires)))].join(", ")} —
+                the official listing takes precedence over this estimate. Review required.
+              </p>
+            )}
           {a.orangeBook?.map((o) => (
             <p key={o.brand + o.application} className="mt-1 text-ink">
               Orange Book: <span className="font-medium">{o.brand}</span>

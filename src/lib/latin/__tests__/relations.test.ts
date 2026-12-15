@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import type { FamilyMember, PatentFamily } from "../../epo/familyParser";
+import { buildLatinResult, relationOf } from "../buildLatin";
+
+const ref = (country: string, docNumber: string, date: string | null = null) => ({ country, docNumber, kind: null, date });
+const member = (pub: [string, string], app: [string, string, string], priorities: ReturnType<typeof ref>[]): FamilyMember => ({
+  familyId: "1",
+  publication: ref(pub[0], pub[1]),
+  application: ref(app[0], app[1], app[2]),
+  priorities,
+  legal: [],
+});
+
+// EP4106724 is the regional phase of PCT/EP2021/053809; BR112022013795 of the same PCT;
+// BR112022013746 of PCT/EP2021/053805, filed the same day from the same first priority.
+const prio = ref("EP", "20157669", "2020-02-17");
+const pct809 = ref("WO", "2021EP053809", "2021-02-17");
+const pct805 = ref("WO", "2021EP053805", "2021-02-17");
+const ep = member(["EP", "4106724"], ["EP", "21705539", "2021-02-17"], [prio, pct809]);
+const brSame = member(["BR", "112022013795"], ["BR", "112022013795", "2021-02-17"], [prio, pct809]);
+const brOther = member(["BR", "112022013746"], ["BR", "112022013746", "2021-02-17"], [prio, pct805]);
+
+describe("case 8: direct counterparts vs related members", () => {
+  it("the same PCT application is direct; another PCT application filed the same day is related", () => {
+    expect(relationOf(brSame, [ep])).toBe("direct");
+    expect(relationOf(brOther, [ep])).toBe("related");
+  });
+});
+
+describe("case 3 / 6: US term reference", () => {
+  it("a US continuation filed later runs from the earliest PCT filing it claims, labelled as an estimate", () => {
+    const usCont = member(["US", "2026123456"], ["US", "202618765432", "2026-07-10"], [prio, pct809]);
+    const fam: PatentFamily = { totalResultCount: 3, legalRequested: true, members: [ep, usCont] };
+    const us = buildLatinResult(fam, "EP4106724", "4106724", new Date("2026-12-15"), "us");
+    const a = [...us.direct, ...us.related][0];
+    expect(a.termEnd).toBe("2041-02-17");
+    expect(a.termBasis).toMatch(/earliest PCT filing/);
+  });
+});

@@ -135,7 +135,7 @@ export default async function SourcesPage() {
           <li>
             Library check: the library&apos;s dates against official data. Patent ends against filing date + 20 years (Türkiye has no SPC);
             EU molecule-patent ends at most first EU authorisation + 15 years and term + 5 years (+ 6 months paediatric); EU data protection as
-            above; EP numbers unknown to the EPO. Dates within 45 days count as the same.
+            above; EP numbers unknown to the EPO. Dates are compared exactly: a one-day difference is reported.
           </li>
         </ul>
         <p className="mt-6 text-[13.5px] text-mute">These are not official statements. Not legal advice; verify at the office concerned.</p>

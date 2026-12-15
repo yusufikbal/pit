@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { get, put } from "@vercel/blob";
 import type { Library } from "./model";
-import { parsePatentLine, splitTitle } from "./parse";
+import { mergeDuplicatePatents, parsePatentLine, splitTitle } from "./parse";
 
 /** Re-reads titles and note lines, so reading improvements apply without a new upload. */
 export function reparse(lib: Library): Library {
@@ -11,11 +11,13 @@ export function reparse(lib: Library): Library {
     const t = splitTitle(r.title);
     r.ingredients = t.ingredients;
     r.aliases = t.aliases;
-    r.patents = r.patents.map((p) => {
-      if (!p.line) return p;
-      const key = p.ep ?? p.wo ?? p.tr;
-      return parsePatentLine(p.line).find((q) => (q.ep ?? q.wo ?? q.tr) === key) ?? p;
-    });
+    r.patents = mergeDuplicatePatents(
+      r.patents.map((p) => {
+        if (!p.line || p.lines) return p;
+        const key = p.ep ?? p.wo ?? p.tr;
+        return parsePatentLine(p.line).find((q) => (q.ep ?? q.wo ?? q.tr) === key) ?? p;
+      }),
+    );
   }
   return lib;
 }

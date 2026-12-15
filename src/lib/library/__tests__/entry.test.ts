@@ -119,12 +119,22 @@ describe("ended vs unknown", () => {
     expect(missing.find((r) => r.key === "TR")!.best).toMatchObject({ date: null, unknown: true });
   });
 
-  it("counts patents with unstated TR status in the TR worst case", () => {
+  it("case 5: unstated TR status is unresolved, never a confirmed TR right", () => {
     const rows = genericEntry({
-      record: { ...record, tr: { molecule: none, dataProtection: none }, patents: [patent("EP5", "2039-01-01", "Formulation", { tr_validity: "unknown" })] },
+      record: {
+        ...record,
+        tr: { molecule: none, dataProtection: none },
+        patents: [
+          patent("EP5", "2039-01-01", "Formulation", { tr_validity: "unknown" }),
+          patent("EP6", "2038-01-01", "Formulation", { tr_validity: "possibly" }),
+        ],
+      },
       today: "2026-12-08",
     });
-    expect(rows.find((r) => r.key === "TR")!.worst).toMatchObject({ date: "2039-01-01", reason: "EP5 · Formulation (TR status not stated)" });
+    const tr = rows.find((r) => r.key === "TR")!;
+    expect(tr.worst.date).toBeNull();
+    expect(tr.pending).toMatchObject({ date: "2038-01-01", reason: "EP6 · Formulation (may be validated)" });
+    expect(tr.unresolved).toEqual(["EP5 · Formulation (TR status not stated) (would end 01.01.2039)"]);
   });
 
   it("shows Canada only once the patent families are in", () => {
@@ -173,8 +183,34 @@ describe("worst case from the patent families", () => {
     });
     const br = rows.find((r) => r.key === "LA-BR")!;
     expect(br.best).toMatchObject({ date: "2031-01-01", reason: "Molecule patent" });
-    expect(br.worst).toMatchObject({ date: "2041-05-01" });
-    expect(br.worst.reason).toContain("pending application");
+    // Case 6 / 10: a pending application is a scenario of its own, not the confirmed worst case.
+    expect(br.worst).toMatchObject({ date: "2031-01-01", reason: "No later confirmed restrictive patent" });
+    expect(br.pending).toMatchObject({ date: "2041-05-01" });
+    expect(br.pending!.reason).toContain("pending application");
+  });
+
+  it("case 9: status not determined stays unknown (unresolved), not pending", () => {
+    const rows = genericEntry({
+      record: rec,
+      today: "2026-12-08",
+      regions: ["LA"],
+      family: [fam("EP2376080B1", [app("BR", "1120150", "granted", "2031-01-01")]), fam("EP3982971A1", [app("BR", "1120210", "undetermined", "2041-05-01")])],
+    });
+    const br = rows.find((r) => r.key === "LA-BR")!;
+    expect(br.pending).toBeNull();
+    expect(br.unresolved[0]).toContain("status not determined");
+  });
+
+  it("case 8: a related member (other PCT application) is not a restriction", () => {
+    const rows = genericEntry({
+      record: rec,
+      today: "2026-12-08",
+      regions: ["LA"],
+      family: [fam("EP2376080B1", [app("BR", "1120150", "granted", "2031-01-01")]), fam("EP3982971A1", [app("BR", "1120221", "granted", "2041-05-01", "related")])],
+    });
+    const br = rows.find((r) => r.key === "LA-BR")!;
+    expect(br.worst.date).toBe("2031-01-01");
+    expect(br.unresolved[0]).toContain("other application: claims not compared");
   });
 
   it("a family without a member yet may still enter through the PCT national phase", () => {
@@ -188,10 +224,12 @@ describe("worst case from the patent families", () => {
       ],
     });
     const br = rows.find((r) => r.key === "LA-BR")!;
-    expect(br.worst.date).toBe("2041-05-01");
-    expect(br.worst.reason).toContain("may still enter BR");
+    expect(br.worst.date).toBe("2031-01-01");
+    expect(br.future?.date).toBe("2041-05-01");
+    expect(br.future?.reason).toContain("may still enter BR");
     // In Mexico the family member was refused: it does not count, and the family is already there.
-    expect(rows.find((r) => r.key === "LA-MX")!.worst.reason).toBe("No later restrictive patent");
+    expect(rows.find((r) => r.key === "LA-MX")!.worst.reason).toBe("No later confirmed restrictive patent");
+    expect(rows.find((r) => r.key === "LA-MX")!.future).toBeNull();
   });
 });
 

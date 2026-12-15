@@ -184,8 +184,12 @@ describe("library check: molecule patent by claim 1", () => {
     const info = moleculeInfo(r, patentTypeMap(types));
     expect(info.source).not.toBe("library");
     expect(info.patent?.ep).toBe("EP1663996B1");
-    // EU 13.07.2029: EP1663996 term 02.08.2024 + SPC (authorisation + 15 years, at most term + 5 years).
-    expect(run(r).issues.filter((i) => i.field === "Molecule patent")).toEqual([]);
+    // EU 13.07.2029: EP1663996 term 02.08.2024 + SPC (authorisation 13.07.2017 + 15 years, at most term + 5 years
+    // = 02.08.2029). The 20-day difference is reported (case 12: no tolerance).
+    const eu = run(r).issues.filter((i) => i.field === "Molecule patent");
+    expect(eu).toHaveLength(1);
+    expect(eu[0]).toMatchObject({ severity: "warning", region: "EU" });
+    expect(eu[0].message).toMatch(/20 days/);
   });
 
   it("the library itself names a formulation patent as the molecule patent: a library error", () => {
@@ -193,5 +197,14 @@ describe("library check: molecule patent by claim 1", () => {
     const flagged = res.issues.find((i) => i.source === "EPO full text (claims)");
     expect(flagged).toMatchObject({ severity: "error", field: "Molecule patent" });
     expect(flagged!.message).toMatch(/The library names EP2317852B1 as the molecule patent, but its first claim is a formulation/);
+  });
+});
+
+describe("case 12: exact comparison", () => {
+  it("a one-day difference from the term is reported", () => {
+    const r = base({ tr: { molecule: date("2027-03-02"), dataProtection: empty } });
+    const issue = checkRecord({ record: r, today, family, ema: ema("2024-08-19"), mriFirst: null }).issues.find((i) => i.region === "TR");
+    expect(issue).toMatchObject({ severity: "warning" });
+    expect(issue!.message).toMatch(/by 1 day\b/);
   });
 });

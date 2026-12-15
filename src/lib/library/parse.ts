@@ -203,6 +203,41 @@ function parseExpiry(paren: string, tail: string): LibraryPatent["expiry"] & { f
   return { text: text || null, year, date, tr, eu, spc: /\bspc\b/i.test(text), flag };
 }
 
+/**
+ * One entry per patent: the same EP (or WO / TR) number named on several note lines is merged.
+ * Every line and subject is kept (assessment notes are never dropped); the first stated end and TR
+ * status are used, and a different value on another line stays readable in `lines`.
+ */
+export function mergeDuplicatePatents(list: LibraryPatent[]): LibraryPatent[] {
+  const out: LibraryPatent[] = [];
+  const byKey = new Map<string, LibraryPatent>();
+  const keyOf = (p: LibraryPatent) => (p.ep ? p.ep.replace(/[A-Z]\d?$/, "") : (p.wo ?? p.tr ?? ""));
+  for (const p of list) {
+    const k = keyOf(p);
+    const prev = k ? byKey.get(k) : undefined;
+    if (!prev) {
+      const first = { ...p, lines: p.lines ?? [p.line] };
+      if (k) byKey.set(k, first);
+      out.push(first);
+      continue;
+    }
+    const lines = [...(prev.lines ?? [prev.line]), ...(p.lines ?? [p.line])].filter((l, i, a) => l && a.indexOf(l) === i);
+    const subjects = [prev.subject, p.subject].filter((s, i, a): s is string => !!s && a.indexOf(s) === i);
+    Object.assign(prev, {
+      ep: prev.ep && p.ep && p.ep.length > prev.ep.length ? p.ep : prev.ep,
+      tr: prev.tr ?? p.tr,
+      wo: prev.wo ?? p.wo,
+      tr_validity: prev.tr_validity === "unknown" ? p.tr_validity : prev.tr_validity,
+      expiry: prev.expiry.text || prev.expiry.year ? prev.expiry : p.expiry,
+      flag: prev.flag ?? p.flag,
+      subject: subjects.join(" / ") || null,
+      line: lines.join("\n"),
+      lines,
+    });
+  }
+  return out;
+}
+
 /** Patents named on one note line (several can be separated by ";", "," or "ve" / "and"). */
 export function parsePatentLine(line: string): LibraryPatent[] {
   if (!ANY_NO.test(line)) return [];
@@ -347,7 +382,7 @@ export function parseLibraryRows(rows: CellValue[][]): ParseResult {
       tr: { molecule: parseProtection(get("trMolecule")), dataProtection: parseProtection(get("trData")) },
       eu: { molecule: parseProtection(get("euMolecule")), dataProtection: parseProtection(get("euData")) },
       earliestLaunch: parseProtection(get("launch")),
-      patents,
+      patents: mergeDuplicatePatents(patents),
       remarks,
       notes,
       reportTypes: cellText(get("reportType"))

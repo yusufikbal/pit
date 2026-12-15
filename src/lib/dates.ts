@@ -28,11 +28,59 @@ function pad(n: number) {
   return n.toString().padStart(2, "0");
 }
 
-/** DD.MM.YYYY */
+/** A real calendar day as ISO (no time zone involved), or null. */
+export function calendarDate(y: number, m: number, d: number): ISODate | null {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d) || y < 1800 || y > 2200) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${pad(m)}-${pad(d)}`;
+}
+
+/** "2026-03-20" that is a real calendar day. */
+export function isIsoDate(s: string | null | undefined): s is ISODate {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? "");
+  return !!m && calendarDate(Number(m[1]), Number(m[2]), Number(m[3])) !== null;
+}
+
+export type DayMonthOrder = "dmy" | "mdy";
+
+/**
+ * A numeric date as written in a source: "2026-03-20", "2026/03/20", "20.03.2026", "20/03/2026",
+ * "03/20/2026" (with order "mdy"). A part above 12 decides the order by itself; otherwise
+ * `order` (the source's convention) does. Impossible dates give null — never a shifted date.
+ */
+export function parseNumericDate(raw: string, order: DayMonthOrder = "dmy"): ISODate | null {
+  const s = raw.trim();
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s])/.exec(s);
+  if (m) return calendarDate(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:$|\s)/.exec(s);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  const y = Number(m[3]);
+  if (a > 12 && b <= 12) return calendarDate(y, b, a);
+  if (b > 12 && a <= 12) return calendarDate(y, a, b);
+  return order === "dmy" ? calendarDate(y, b, a) : calendarDate(y, a, b);
+}
+
+/** The day / month order of a column of dates: decided by any value with a part above 12 (day-first by default). */
+export function inferDayMonthOrder(values: string[]): DayMonthOrder {
+  let dmy = 0;
+  let mdy = 0;
+  for (const v of values) {
+    const m = /^(\d{1,2})[-/.](\d{1,2})[-/.]\d{4}/.exec(v.trim());
+    if (!m) continue;
+    if (Number(m[1]) > 12) dmy++;
+    else if (Number(m[2]) > 12) mdy++;
+  }
+  return mdy > dmy ? "mdy" : "dmy";
+}
+
+/** DD.MM.YYYY; anything that is not a real ISO calendar day is shown as invalid, never rearranged. */
 export function formatDate(iso: ISODate | null | undefined): string {
   if (!iso) return "Not available";
+  if (!isIsoDate(iso)) return `Invalid date (${iso})`;
   const [y, m, d] = iso.split("-");
-  if (!y || !m || !d) return "Not available";
   return `${d}.${m}.${y}`;
 }
 

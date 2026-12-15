@@ -286,3 +286,19 @@ describe("salts", () => {
     expect(sameIngredient("Fluticasone", "Mometasone")).toBe(false);
   });
 });
+
+describe("case 4: duplicate patents in the notes", () => {
+  it("merges the same EP named twice, keeping both assessment lines", async () => {
+    const { mergeDuplicatePatents, parsePatentLine } = await import("../parse");
+    const merged = mergeDuplicatePatents([
+      ...parsePatentLine("EP4054620 (05.11.2040): Alzheimer labelda yer almadığından, ihlal yok."),
+      ...parsePatentLine("EP4054620 (05.11.2040): Alzheimer tedavisinde Semaglutide kullanımı."),
+      ...parsePatentLine("EP4414031 (05.11.2040): Mild cognitive impairment"),
+    ]);
+    expect(merged).toHaveLength(2);
+    expect(merged[0].ep).toBe("EP4054620");
+    expect(merged[0].lines).toHaveLength(2);
+    expect(merged[0].subject).toContain("ihlal yok");
+    expect(merged[0].subject).toContain("Alzheimer tedavisinde");
+  });
+});

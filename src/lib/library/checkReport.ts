@@ -81,7 +81,7 @@ export function buildCheckWorkbook(results: RecordCheck[], info: ReportInfo): Ui
     ["Patent term", "EP filing date + 20 years (EPO patent families). Türkiye has no SPC."],
     ["SPC", "Ends at most first EU authorisation + 15 years and term + 5 years (+ 6 months paediatric)."],
     ["EU data protection", "8 years from the first EU authorisation (EMA or MRI); orphan medicine 10 years."],
-    ["Tolerance", "Dates within 45 days count as the same."],
+    ["Dates", "Compared exactly: a difference of one day is reported."],
     ["", "PIT calculation from public sources. Not legal advice."],
   ];
   return writeXlsx([

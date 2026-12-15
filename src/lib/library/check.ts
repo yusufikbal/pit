@@ -10,7 +10,7 @@
  *    10 years of market exclusivity from its authorisation.
  *
  * Only contradictions are listed: "error" when the official data rules the library value out,
- * "warning" when it is unlikely (worth a look). Dates within 45 days count as the same.
+ * "warning" when it is unlikely (worth a look). Dates are compared exactly: a one-day difference is reported.
  */
 import { addMonths, formatDate } from "../dates";
 import type { EuProtection } from "../ema/medicines";
@@ -62,7 +62,8 @@ export interface CheckInputs {
 export const EPO_NOT_FOUND = "No family data at the EPO.";
 
 const DAY = 86_400_000;
-const TOLERANCE = 45;
+/** Library values are compared exactly: a one-day difference is reported (case 12). */
+const TOLERANCE = 0;
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 const near = (a: string, b: string) => Math.abs(days(a, b)) <= TOLERANCE;
 const year = (d: string) => d.slice(0, 4);
@@ -71,7 +72,7 @@ const valueDate = (v: ProtectionValue) => (v.kind === "date" && v.date ? v.date 
 const shown = (v: ProtectionValue) => (v.kind === "date" && v.date ? `${formatDate(v.date)}${v.note ? ` (${v.note})` : ""}` : v.raw || "—");
 const gap = (a: string, b: string) => {
   const d = Math.abs(days(a, b));
-  return d >= 330 ? `${Math.round(d / 36.5) / 10} years` : `${d} days`;
+  return d >= 330 ? `${Math.round(d / 36.5) / 10} years` : `${d} ${d === 1 ? "day" : "days"}`;
 };
 
 /** First marketing authorisation in the EU (EMA or MRI), not generic. */

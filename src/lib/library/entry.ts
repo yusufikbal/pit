@@ -46,12 +46,26 @@ export interface EntryRow {
   molecule: Fact;
   dataProtection: Fact;
   best: EntryCase;
+  /** Worst case from confirmed rights only (granted / validated, or listed in an official patent register). */
   worst: EntryCase;
+  /** Latest pending application (or possible validation) that may still restrict: a scenario, not a right. */
+  pending: EntryCase | null;
+  /** Latest invention that may still enter this country (PCT national phase still open): a scenario. */
+  future: EntryCase | null;
+  /** Rights PIT could not place: unknown status, related (not direct) family members, unverified validation. */
+  unresolved: string[];
 }
 
+/**
+ * A later right, by layer: confirmed (granted / validated / officially listed), pending (an
+ * application or validation that may still come), future (a filing route still open), unresolved
+ * (status or relation unknown: listed, never turned into a date).
+ */
+type Layer = "confirmed" | "pending" | "future" | "unresolved";
 interface Cand {
   date: string;
   reason: string;
+  layer?: Layer;
 }
 
 const sortKey = (d: string) => (/^\d{4}$/.test(d) ? `${d}-12-31` : d);
@@ -72,7 +86,15 @@ function libraryFact(v: ProtectionValue, source: string): Fact {
 }
 
 /** Best and worst case from the two facts and the other restrictive patents. */
-function decide(molecule: Fact, dp: Fact, others: Cand[], today: string, molName = "Molecule patent"): { best: EntryCase; worst: EntryCase } {
+function decide(
+  molecule: Fact,
+  dp: Fact,
+  all: Cand[],
+  today: string,
+  molName = "Molecule patent",
+): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved"> {
+  const layer = (l: Layer) => all.filter((c) => (c.layer ?? "confirmed") === l);
+  const others = layer("confirmed");
   const facts = [
     { f: molecule, name: molName },
     { f: dp, name: "Data protection" },
@@ -96,8 +118,18 @@ function decide(molecule: Fact, dp: Fact, others: Cand[], today: string, molName
   const worst: EntryCase =
     w && (best.unknown || !best.date || sortKey(w.date) > sortKey(best.date))
       ? { date: w.date, reason: w.reason }
-      : { ...best, reason: best.unknown ? best.reason : "No later restrictive patent" };
-  return { best, worst };
+      : { ...best, reason: best.unknown ? best.reason : "No later confirmed restrictive patent" };
+  const scenario = (l: Layer): EntryCase | null => {
+    const c = latest(layer(l).filter((x) => sortKey(x.date) >= today));
+    return c ? { date: c.date, reason: c.reason } : null;
+  };
+  return {
+    best,
+    worst,
+    pending: scenario("pending"),
+    future: scenario("future"),
+    unresolved: layer("unresolved").map((c) => `${c.reason}${c.date ? ` (would end ${/^\d{4}$/.test(c.date) ? c.date : formatDate(c.date)})` : ""}`),
+  };
 }
 
 /** The library note says the patent does not cover the product (out of scope / no infringement). */
@@ -268,7 +300,11 @@ function libraryOthers(r: LibraryRecord, region: "TR" | "EU", molecule: LibraryP
             : region === "TR" && p.tr_validity === "unknown"
               ? " (TR status not stated)"
               : "";
-      return date ? { date, reason: `${p.ep ?? p.tr ?? p.wo}${subject(p)}${tag}` } : null;
+      // Türkiye: only a validated patent is a confirmed right; "may be validated" is a scenario;
+      // "not stated" is unresolved (no Turkish validation on record), never a date in the worst case.
+      const layer: Layer =
+        region !== "TR" || p.tr_validity === "validated" ? "confirmed" : p.tr_validity === "possibly" ? "pending" : "unresolved";
+      return date ? ({ date, reason: `${p.ep ?? p.tr ?? p.wo}${subject(p)}${tag}`, layer } as Cand) : null;
     })
     .filter((c): c is Cand => !!c);
 }
@@ -294,10 +330,13 @@ export interface EntryInputs {
   types?: PatentTypes;
 }
 
-const PENDING = new Set(["published", "undetermined", "grant-intended", "refusal-appealed"]);
-/** A national application that blocks or may still block: granted, or pending (may still be granted). */
-const alive = (a: LatinApplication) => a.status.code === "granted" || PENDING.has(a.status.code);
-const appLabel = (a: LatinApplication) => `${a.applicationNumber}${a.status.code === "granted" ? "" : " (pending application)"}`;
+/** Pending: may still be granted. "undetermined" is not pending: its status is unknown. */
+const PENDING = new Set(["published", "grant-intended", "refusal-appealed"]);
+/** A national application that blocks, may still block, or whose status is unknown (not ended). */
+const alive = (a: LatinApplication) => a.status.code === "granted" || PENDING.has(a.status.code) || a.status.code === "undetermined";
+const appLabel = (a: LatinApplication) =>
+  `${a.applicationNumber}${a.status.code === "granted" ? "" : a.status.code === "undetermined" ? " (status not determined)" : " (pending application)"}`;
+const layerOf = (a: LatinApplication): Layer => (a.status.code === "granted" ? "confirmed" : PENDING.has(a.status.code) ? "pending" : "unresolved");
 /** Latin American countries outside the PCT: no national phase from a PCT application. */
 const NON_PCT = new Set(["AR", "BO", "PY", "UY", "VE"]);
 const MOLECULE_CATEGORY = /medicinal\s+ingredient|ingr[ée]dient|substance|compound/i;
@@ -318,19 +357,27 @@ function familyOthers(
   const out: Cand[] = [];
   for (const f of family) {
     // The molecule patent's family: its related members (other priorities, e.g. new forms or uses) may restrict too.
+    // Related members (another invention in the extended family, e.g. a new form or use of the
+    // molecule): their claims are not those of the library patent — listed for review, no date.
     if (f.ep === molEp) {
       for (const a of pick(f))
         if (a.country === country && a.relation === "related" && alive(a) && a.termEnd)
-          out.push({ date: a.termEnd, reason: `${appLabel(a)} · related member of the molecule patent's family` });
+          out.push({ date: a.termEnd, reason: `${appLabel(a)} · related member of the molecule patent's family (other invention: review)`, layer: "unresolved" });
       continue;
     }
     if (!restrictiveEps.has(f.ep)) continue;
     const apps = pick(f).filter((a) => a.country === country);
-    for (const a of apps) if (alive(a) && a.termEnd) out.push({ date: a.termEnd, reason: `${appLabel(a)} · from ${f.ep}` });
-    if (!apps.length && f.pct?.deadline && f.pct.filingDate && f.pct.deadline >= today && !NON_PCT.has(country)) {
+    for (const a of apps) {
+      if (!alive(a) || !a.termEnd) continue;
+      if (a.relation === "direct") out.push({ date: a.termEnd, reason: `${appLabel(a)} · from ${f.ep}`, layer: layerOf(a) });
+      else out.push({ date: a.termEnd, reason: `${appLabel(a)} · related to ${f.ep} (other application: claims not compared)`, layer: "unresolved" });
+    }
+    const direct = apps.filter((a) => a.relation === "direct");
+    if (!direct.length && f.pct?.deadline && f.pct.filingDate && f.pct.deadline >= today && !NON_PCT.has(country)) {
       out.push({
         date: addMonths(f.pct.filingDate, 240),
         reason: `${f.ep} family may still enter ${country} (PCT national phase until ${formatDate(f.pct.deadline)})`,
+        layer: "future",
       });
     }
   }

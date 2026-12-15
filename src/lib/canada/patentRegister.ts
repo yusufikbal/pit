@@ -10,6 +10,7 @@
  * The delimiter and date format are not documented, so both are detected.
  */
 import { unzipSync } from "fflate";
+import { calendarDate, parseNumericDate } from "../dates";
 import { normalizeIngredient, sameIngredient } from "../library/search";
 
 export const HC_PATENT_REGISTER_ZIP = "https://pr-rdb.hc-sc.gc.ca/patent/Patent.zip";
@@ -46,16 +47,13 @@ const MONTHS: Record<string, string> = { JAN: "01", FEB: "02", MAR: "03", APR: "
 export function hcDate(v: string | undefined): string | null {
   const s = (v ?? "").trim().toUpperCase();
   if (!s) return null;
-  let m = /^(\d{4})[-/](\d{2})[-/](\d{2})/.exec(s);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = /^(\d{1,2})-([A-Z]{3})-(\d{2}|\d{4})/.exec(s);
+  const m = /^(\d{1,2})-([A-Z]{3})-(\d{2}|\d{4})/.exec(s);
   if (m && MONTHS[m[2]]) {
-    const y = m[3].length === 4 ? m[3] : Number(m[3]) > 60 ? `19${m[3]}` : `20${m[3]}`;
-    return `${y}-${MONTHS[m[2]]}-${m[1].padStart(2, "0")}`;
+    const y = m[3].length === 4 ? Number(m[3]) : Number(m[3]) > 60 ? 1900 + Number(m[3]) : 2000 + Number(m[3]);
+    return calendarDate(y, Number(MONTHS[m[2]]), Number(m[1]));
   }
-  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return null;
+  // Numeric dates: validated; a part above 12 decides day / month order (no silent swap).
+  return parseNumericDate(s, "dmy");
 }
 
 /** Splits a delimited text table (delimiter detected from the header; quotes allowed). */

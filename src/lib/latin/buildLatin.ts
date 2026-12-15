@@ -76,8 +76,10 @@ export interface LatinApplication {
   /** Latest legal event of any kind. */
   lastEvent: LegalEvent | null;
   events: LegalEvent[];
-  /** Filing date + 20 years (PIT calculation; extensions/adjustments not included). Null for refused/withdrawn. */
+  /** Term reference date + 20 years (PIT estimate; extensions / adjustments not included). Null for refused/withdrawn. */
   termEnd: ISODate | null;
+  /** How `termEnd` was calculated, in a few words. */
+  termBasis: string | null;
   office: { name: string; url: string } | null;
   espacenetUrl: string;
   /** US only: approved products that list this patent in the FDA Orange Book. */
@@ -222,20 +224,50 @@ function prioritySet(m: FamilyMember): Set<string> {
 
 const isPct = (k: string) => k.startsWith("WO");
 
-function relationOf(member: FamilyMember, ep: FamilyMember[]): "direct" | "related" {
+/**
+ * Direct counterpart: the same invention filing as the searched patent — national / regional phase
+ * of the same PCT application, or exactly the same priorities. Members of another PCT application
+ * are related only, even when filed the same day from the same priority (separate inventions).
+ */
+export function relationOf(member: FamilyMember, ep: FamilyMember[]): "direct" | "related" {
   if (!ep.length) return "related";
   const mine = prioritySet(member);
   for (const e of ep) {
     const theirs = prioritySet(e);
+    const myPct = [...mine].filter(isPct);
+    const theirPct = [...theirs].filter(isPct);
+    if (myPct.length && theirPct.length) {
+      // Both are PCT phases: direct only for the same PCT application.
+      if (myPct.some((k) => theirs.has(k))) return "direct";
+      continue;
+    }
     const same = mine.size > 0 && mine.size === theirs.size && [...mine].every((k) => theirs.has(k));
     if (same) return "direct";
     // National / regional phases of the same PCT application.
     if ([...mine].some((k) => isPct(k) && theirs.has(k))) return "direct";
-    // Same filing date as the EP (PCT international filing date) and a shared priority.
+    // Same filing date as the EP (PCT international filing date) and a shared priority, neither a PCT phase.
     const sameFiling = member.application?.date && member.application.date === e.application?.date;
-    if (sameFiling && [...mine].some((k) => theirs.has(k))) return "direct";
+    if (sameFiling && !myPct.length && !theirPct.length && [...mine].some((k) => theirs.has(k))) return "direct";
   }
   return "related";
+}
+
+/**
+ * Term reference date. Most offices: the application's own filing date (for a PCT national phase
+ * that is the international filing date). United States: the earliest PCT filing the application
+ * claims, since continuations / national stages run from the earliest non-provisional filing
+ * relied upon (US parent applications are not in this data: an estimate, PTA not included).
+ */
+function termReference(members: FamilyMember[], country: string): { date: ISODate | null; basis: string | null } {
+  const own = members.map((m) => m.application?.date).find(Boolean) ?? null;
+  if (country !== "US") return { date: own, basis: own ? "filing date + 20 years" : null };
+  const pct = members
+    .flatMap((m) => m.priorities)
+    .filter((p) => p.country === "WO" && p.date)
+    .map((p) => p.date!)
+    .sort()[0];
+  if (pct && (!own || pct < own)) return { date: pct, basis: "earliest PCT filing claimed + 20 years (estimate: PTA, PTE, terminal disclaimers not included)" };
+  return { date: own, basis: own ? "US filing date + 20 years (estimate: parent applications, PTA, PTE not included)" : null };
 }
 
 function displayApplication(d: DocRef | null, fallback: string): string {
@@ -286,6 +318,7 @@ export function buildLatinResult(
     const status = deriveStatus(events, publications, country);
     const filingDate = members.map((m) => m.application?.date).find(Boolean) ?? null;
     const ended = ["refused", "withdrawn", "grant-cancelled", "lapsed"].includes(status.code);
+    const ref = termReference(members, country);
     const relation = members.some((m) => relationOf(m, epMembers) === "direct") ? "direct" : "related";
     return {
       country,
@@ -298,7 +331,8 @@ export function buildLatinResult(
       flags: flagsOf(events),
       lastEvent: events.at(-1) ?? null,
       events,
-      termEnd: filingDate && !ended ? addMonths(filingDate, 240) : null,
+      termEnd: ref.date && !ended ? addMonths(ref.date, 240) : null,
+      termBasis: ref.date && !ended ? ref.basis : null,
       office: officeLink(country),
       espacenetUrl: `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(publications.at(-1)?.number ?? "")}`,
     };
