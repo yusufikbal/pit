@@ -382,7 +382,7 @@ function libraryOthers(
   region: "TR" | "EU",
   molecule: LibraryPatent | null,
   filings: Map<string, string> = new Map(),
-  opts: { national?: Map<string, NationalStatus>; cleared?: string[]; types?: PatentTypes } = {},
+  opts: { national?: Map<string, NationalStatus>; cleared?: string[]; types?: PatentTypes; notGranted?: Set<string> } = {},
 ): Cand[] {
   return r.patents
     .filter((p) => p !== molecule && restrictive(p) && (region === "EU" || p.tr_validity !== "invalid") && p.tr_validity !== "expired")
@@ -395,6 +395,18 @@ function libraryOthers(
       const what = t && t !== "unknown" ? PATENT_TYPE_LABEL[t] : (p.subject ?? "").replace(/\s*[-–]\s*$/, "").slice(0, 60) || "Restrictive patent (library)";
       const appeal = p.flag === "revoked-appeal" ? " (revoked, under appeal)" : "";
       const appealNote = (n: string) => (appeal ? "Revoked, appeal pending — counted as if upheld" : n);
+      // An EP application with no grant published in the family data: pending in Europe and in Türkiye.
+      if (p.ep && opts.notGranted?.has(epKey(p.ep)))
+        return date
+          ? ({
+              date,
+              reason: `${id}${subject(p)} (application)`,
+              layer: "pending",
+              id,
+              what,
+              note: `European application, not granted yet (EPO data) — counted as if granted${region === "TR" ? " and validated in Türkiye" : ""}`,
+            } as Cand)
+          : null;
       if (region === "EU") return date ? ({ date, reason: `${id}${subject(p)}${appeal}`, layer: "confirmed", id, what, note: appealNote("In force (library)") } as Cand) : null;
       // Türkiye: what TÜRKPATENT reported to the EPO (annual fees, lapses) comes first; then the library.
       const nat = p.ep ? opts.national?.get(epKey(p.ep)) : undefined;
@@ -566,6 +578,8 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   // Türkiye — library (patents that may still be validated in TR count for the worst case)
   const filings = filingDates(family);
   const national = new Map((family ?? []).filter((f) => f.national?.TR).map((f) => [epKey(f.ep), f.national!.TR]));
+  // Family data read without error and no B publication of the EP: still an application.
+  const notGranted = new Set((family ?? []).filter((f) => !f.error && f.epFiling && f.epGrant === null).map((f) => epKey(f.ep)));
   if (want("TR")) {
     // Türkiye has no SPC: the molecule patent ends at its term (EP filing date + 20 years). When the
     // library says only "expired" or gives a year, the date is shown from the EPO filing date.
@@ -581,7 +595,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     if (natMol?.state === "lapsed" && natMol.date && (trMol.state !== "date" || sortKey(natMol.date) < sortKey(trMol.date!)))
       trMol = { state: "date", date: natMol.date, source: `${mol!.ep} ${natMol.neverValidated ? "not validated" : "lapsed"} in Türkiye · ${natMol.basis}` };
     const cleared: string[] = [];
-    const others = libraryOthers(r, "TR", mol, filings, { national, cleared, types });
+    const others = libraryOthers(r, "TR", mol, filings, { national, cleared, types, notGranted });
     row("TR", "TR", "Türkiye", trMol, libraryFact(r.tr.dataProtection, "Library"), others, molName, cleared);
   }
 
@@ -625,7 +639,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       dataProtection: dp,
       marketProtection: market,
       orphan: orphanFact,
-      ...decide(molEu, dp, libraryOthers(r, "EU", mol, filings, { types }), today, molName, marketFacts),
+      ...decide(molEu, dp, libraryOthers(r, "EU", mol, filings, { types, notGranted }), today, molName, marketFacts),
       cleared: [],
     });
   }

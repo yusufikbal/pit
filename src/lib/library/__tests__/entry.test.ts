@@ -448,3 +448,27 @@ describe("PIT worst case: every blocking right assessed", () => {
     expect(tr.cleared[0]).toContain("not validated in Türkiye");
   });
 });
+
+describe("EP applications not granted yet", () => {
+  it("are pending (counted as if granted) in Europe and Türkiye; a Turkish annual fee confirms a patent", () => {
+    const r: LibraryRecord = {
+      ...record,
+      tr: { molecule: none, dataProtection: none },
+      patents: [patent("EP2376080B1", "2029", "API"), patent("EP4106724A1", "2041-02-17", "Formülasyon", { tr_validity: "unknown" }), patent("EP3474820B1", "2038-08-24", "Formülasyon", { tr_validity: "unknown" })],
+    };
+    const fee = { country: "TR", state: "in-force", date: "2026-07-28", feeYear: 9, neverValidated: false, basis: "INPADOC PGFP (TR): annual fee for year 9 paid on 2026-07-28" };
+    const family = [
+      { ep: "EP4106724A1", us: [], canada: [], latin: [], pct: null, epFiling: "2021-02-17", epGrant: null, spc: [], error: null, national: {} },
+      { ep: "EP3474820B1", us: [], canada: [], latin: [], pct: null, epFiling: "2018-08-24", epGrant: "2024-02-07", spc: [], error: null, national: { TR: fee } },
+    ] as never;
+    const rows = genericEntry({ record: r, today: "2026-12-15", regions: ["TR", "EU"], family });
+    const tr = rows.find((x) => x.key === "TR")!;
+    expect(tr.blockers.map((b) => [b.id, b.status])).toEqual([
+      ["EP4106724A1", "pending"],
+      ["EP3474820B1", "in-force"],
+    ]);
+    expect(tr.worst.date).toBe("2038-08-24");
+    expect(tr.worstCase.date).toBe("2041-02-17");
+    expect(rows.find((x) => x.key === "EU")!.blockers[0].status).toBe("pending");
+  });
+});
