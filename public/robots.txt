@@ -1,2 +1,6 @@
+# While the site is temporarily open: ChatGPT may open pages a user asks it to (no indexing: noindex).
+User-agent: ChatGPT-User
+Allow: /
+
 User-agent: *
 Disallow: /
