@@ -17,6 +17,8 @@ beforeEach(() => {
   process.env.PIT_AUTH_USER = "ertem";
   process.env.PIT_AUTH_PASSWORD_HASH = HASH;
   process.env.PIT_SESSION_SECRET = SECRET;
+  // The closed site (the temporary public access is switched off here; tested on its own below).
+  process.env.PIT_PUBLIC_ACCESS = "0";
   resetLimiter();
 });
 
@@ -154,6 +156,27 @@ describe("middleware", () => {
     const token = await signSession({ u: "ertem", iat: now, exp: now + 3600 }, SECRET);
     delete process.env.PIT_SESSION_SECRET;
     expect((await middleware(req("/", token))).status).toBe(307);
+  });
+});
+
+describe("temporary public access", () => {
+  const req = (path: string, method = "GET") => new NextRequest(`http://pit.test${path}`, { method });
+
+  it("lets visitors read pages and the API, not indexed", async () => {
+    delete process.env.PIT_PUBLIC_ACCESS;
+    const { middleware } = await import("../../../middleware");
+    for (const path of ["/", "/uploads", "/api/library"]) {
+      const res = await middleware(req(path));
+      expect(res.headers.get("x-middleware-next")).toBe("1");
+      expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    }
+  });
+
+  it("PIT_PUBLIC_ACCESS=0 closes it again", async () => {
+    process.env.PIT_PUBLIC_ACCESS = "0";
+    const { middleware } = await import("../../../middleware");
+    expect((await middleware(req("/"))).status).toBe(307);
+    expect((await middleware(req("/api/library"))).status).toBe(401);
   });
 });
 
