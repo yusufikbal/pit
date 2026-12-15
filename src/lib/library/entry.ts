@@ -62,6 +62,8 @@ export interface Blocker {
    */
   status: "in-force" | "pending" | "assumed" | "related" | "may-enter";
   note: string;
+  /** Publication number that opens in PIT Patent Search. */
+  link: string | null;
 }
 
 export interface EntryRow {
@@ -112,6 +114,7 @@ interface Cand {
   id?: string;
   what?: string;
   note?: string;
+  link?: string;
 }
 
 const sortKey = (d: string) => (/^\d{4}$/.test(d) ? `${d}-12-31` : d);
@@ -186,10 +189,12 @@ function decide(
       const [id, ...rest] = c.reason.split(" · ");
       const status: Blocker["status"] =
         l === "confirmed" ? "in-force" : l === "pending" ? "pending" : l === "future" ? "may-enter" : c.statusUnknown ? "assumed" : "related";
+      const ref = c.id ?? id;
       return {
-        id: c.id ?? id,
+        id: ref,
         what: c.what ?? rest.join(" · "),
         end: c.date,
+        link: c.link ?? (/^(EP|WO|US|CA|BR|MX|AR|CO|CL|PE)\s?\d/.test(ref) ? ref.replace(/\s*\(.*$/, "").replace(/\s+\+.*$/, "").replace(/\s/g, "") : null),
         status,
         note:
           c.note ??
@@ -455,6 +460,8 @@ export interface EntryInputs {
   components?: LibraryRecord[];
   /** What each EP patent protects (first claim): the molecule patent must claim the compound. */
   types?: PatentTypes;
+  /** First licence in Türkiye (TİTCK list): product and date. */
+  trFirst?: { date: string; name: string } | null;
 }
 
 /** Pending: may still be granted. "undetermined" is not pending: its status is unknown. */
@@ -514,6 +521,7 @@ function familyOthers(
             reason: `${appLabel(a)} · related member of the molecule patent's family (other invention: review)`,
             layer: "unresolved",
             id: a.applicationNumber,
+            link: a.publications.at(-1)?.number ?? undefined,
             what: "Related application of the molecule patent's family (other invention)",
           });
       continue;
@@ -529,6 +537,7 @@ function familyOthers(
           layer: layerOf(a),
           statusUnknown: layerOf(a) === "unresolved",
           id: a.applicationNumber,
+          link: a.publications.at(-1)?.number ?? undefined,
           what: `${kind(f.ep)} · ${f.ep.replace(/[A-Z]\d?$/, "")} family`,
           note: layerOf(a) === "unresolved" ? `Status in ${a.countryName} not reported to the EPO — counted as in force` : undefined,
         });
@@ -538,6 +547,7 @@ function familyOthers(
           reason: `${appLabel(a)} · related to ${f.ep} (other application: claims not compared)`,
           layer: "unresolved",
           id: a.applicationNumber,
+          link: a.publications.at(-1)?.number ?? undefined,
           what: `Related application · ${f.ep.replace(/[A-Z]\d?$/, "")} family (claims not compared)`,
           note: a.status.code === "granted" ? "Granted; another application of a restrictive family — counted until its claims are compared" : a.status.code === "undetermined" ? "Status not reported; another application of a restrictive family — counted as in force" : "Pending; another application of a restrictive family — counted as if granted",
         });
@@ -555,6 +565,7 @@ function familyOthers(
           reason: `${f.ep} family may still enter ${country} (${risk.route}${until})${end.exact ? "" : " · latest possible end"}`,
           layer: "future",
           id: `${f.ep.replace(/[A-Z]\d?$/, "")} family`,
+          link: f.ep,
           what: kind(f.ep),
           note: `Not filed here yet — ${risk.route}${until}${end.exact ? "" : " (latest possible end)"}`,
         });
@@ -569,7 +580,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -639,7 +650,22 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       trMol = { state: "date", date: natMol.date, source: `${mol!.ep} ${natMol.neverValidated ? "not validated" : "lapsed"} in Türkiye · ${natMol.basis}` };
     const cleared: string[] = [];
     const others = libraryOthers(r, "TR", mol, filings, { national, cleared, types, notGranted });
-    row("TR", "TR", "Türkiye", trMol, libraryFact(r.tr.dataProtection, "Library"), others, molName, cleared);
+    // Data exclusivity in Türkiye: 6 years from the first authorisation in the Customs Union (EU or
+    // Türkiye), limited to the patent protection period (Beşeri Tıbbi Ürünler Ruhsatlandırma Yönetmeliği).
+    const cu = [
+      ema?.reference?.authorised ? { date: ema.reference.authorised, name: `EU: ${ema.reference.name}` } : null,
+      mriFirst ? { date: mriFirst.date, name: `EU: ${mriFirst.name}` } : null,
+      trFirst ? { date: trFirst.date, name: `Türkiye: ${trFirst.name}` } : null,
+    ]
+      .filter((x): x is { date: string; name: string } => !!x)
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    const libDp = libraryFact(r.tr.dataProtection, "Library");
+    let trDp = libDp;
+    if (cu) {
+      trDp = fact(addMonths(cu.date, 72), `First Customs Union authorisation (${cu.name}, ${formatDate(cu.date)}) + 6 years · limited to the patent protection period`);
+      if (libDp.state === "date" && libDp.date && libDp.date !== trDp.date) trDp = { ...trDp, source: `${trDp.source} · library: ${formatDate(libDp.date)}` };
+    }
+    row("TR", "TR", "Türkiye", trMol, trDp, others, molName, cleared);
   }
 
   // Europe — three separate protections (case 11), from the first EU authorisation (EMA or MRI):

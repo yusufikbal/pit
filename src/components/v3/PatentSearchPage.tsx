@@ -21,6 +21,7 @@ import { PatentOverview } from "../PatentOverview";
 import { ResultDeadlines } from "../ResultDeadlines";
 import { OPS_ACTIVITY_EVENT } from "../UsageMeter";
 import { useLibrary } from "../useLibrary";
+import { PdfButton } from "./PdfButton";
 
 const REGION_OF: Record<Target, GlobalRegion> = { TR: "turkey", EU: "europe", US: "us", CA: "canada", LA: "latin" };
 const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, published: 3, undetermined: 4, lapsed: 5, withdrawn: 6, refused: 7, "grant-cancelled": 8 };
@@ -138,7 +139,20 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   const notes: string[] = [];
   if (targets.includes("TR")) {
     const tr = rowsFor(d.turkey, { TR: "Türkiye" }, "EPO family (INPADOC)");
+    const nat = epExtra?.national?.TR;
     if (tr.rows.length) table.push(...tr.rows);
+    else if (nat && nat.state !== "no-report")
+      table.push({
+        key: "TR",
+        country: "Türkiye",
+        patent: `${europe?.patent.publicationNumber ?? ep ?? d.number} (TR)`,
+        status: nat.state === "in-force" ? "In force" : nat.neverValidated ? "Not validated" : "Lapsed",
+        tone: nat.state === "in-force" ? "text-[#256B42]" : "text-[#A12F2F]",
+        term: nat.state === "in-force" && europe?.patent.filingDate ? formatDate(addMonths(europe.patent.filingDate, 240)) : nat.date ? `Lapsed ${formatDate(nat.date)}` : "—",
+        extra: nat.basis,
+        source: "Reported by TÜRKPATENT to the EPO (INPADOC)",
+        related: 0,
+      });
     else if (inLibrary.length)
       table.push({ key: "TR", country: "Türkiye", patent: inLibrary[0].tr, status: "Library", tone: "text-ink", term: "—", extra: "From the drug library (no Turkish record in the EPO data)", source: "Drug library", related: 0 });
     else
@@ -146,10 +160,14 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
         key: "TR",
         country: "Türkiye",
         patent: "No Turkish record",
-        status: europe?.patent.grantDate ? "Validation not found" : "EP not granted",
+        status: europe?.patent.grantDate ? "No Turkish report" : "EP not granted",
         tone: "text-mute",
         term: "—",
-        extra: europe?.patent.grantDate ? "Check TÜRKPATENT: validations may be missing in the EPO data" : "If the EP is granted, it can be validated in Türkiye",
+        extra: europe?.patent.grantDate
+          ? epExtra
+            ? "TÜRKPATENT reported no annual fee or lapse for this patent to the EPO: not validated, or not reported"
+            : "Checking Turkish annual fees…"
+          : "If the EP is granted, it can be validated in Türkiye",
         source: "EPO family (INPADOC)",
         related: 0,
       });
@@ -188,7 +206,55 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
       <section className="border-b border-line bg-white">
         <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
           <p className="text-[12px] font-semibold tracking-[0.1em] text-orange-text uppercase">PIT Patent Search</p>
-          <h1 className="mt-1 text-[26px] font-semibold text-ink">{d.number}</h1>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-[26px] font-semibold text-ink">{d.number}</h1>
+            <PdfButton
+              build={() => ({
+                module: "PIT Patent Search",
+                title: d.number,
+                subtitle: [europe?.patent.title, europe?.patent.proprietors[0]?.name, ep && ep !== d.number ? `European patent of the family: ${ep}` : null].filter(Boolean).join(" · "),
+                scope: targets.length === 5 ? "All target countries" : targets.map((t) => TARGET_LABEL[t]).join(", "),
+                fileName: `PIT-${d.number}`,
+                blocks: [
+                  ...(europe
+                    ? [
+                        { kind: "heading" as const, text: "European patent" },
+                        {
+                          kind: "facts" as const,
+                          items: [
+                            { label: "Publication", value: europe.patent.publicationNumber },
+                            { label: "Status", value: europe.status.label },
+                            { label: "Filed", value: europe.patent.filingDate ? formatDate(europe.patent.filingDate) : "—" },
+                            { label: "Granted", value: europe.patent.grantDate ? formatDate(europe.patent.grantDate) : "Not granted" },
+                            { label: "Term (filing + 20 years)", value: europe.patent.filingDate ? formatDate(addMonths(europe.patent.filingDate, 240)) : "—" },
+                            { label: "Proprietor", value: europe.patent.proprietors.map((p) => p.name).join("; ") || "—" },
+                          ],
+                        },
+                      ]
+                    : []),
+                  { kind: "heading" as const, text: "Status in the target countries" },
+                  {
+                    kind: "table" as const,
+                    columns: [
+                      { title: "Country", width: 18 },
+                      { title: "Patent / application", width: 22 },
+                      { title: "Status", width: 18 },
+                      { title: "Term ends", width: 14 },
+                      { title: "Extension · listing · source", width: 34 },
+                    ],
+                    rows: table.map((r) => [r.country, r.patent, r.status + (r.related ? ` (+${r.related} related)` : ""), r.term, `${r.extra} · ${r.source}`]),
+                  },
+                  ...(notes.length ? [{ kind: "list" as const, items: notes }] : []),
+                  ...(inLibrary.length
+                    ? [
+                        { kind: "heading" as const, text: "In the drug library" },
+                        { kind: "list" as const, items: inLibrary.map((x) => `${x.record.title} · ${x.note} · ${x.tr}`) },
+                      ]
+                    : []),
+                ],
+              })}
+            />
+          </div>
           <p className="mt-1 text-[14px] text-mute">
             {europe?.patent.title ?? "Title not available"}
             {europe?.patent.proprietors[0]?.name ? ` · ${europe.patent.proprietors[0].name}` : ""}

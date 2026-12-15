@@ -5,6 +5,7 @@ import type { EuProtection } from "@/lib/ema/medicines";
 import type { MriProduct } from "@/lib/mri/model";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
 import type { UsResult } from "@/lib/us/orangeBook";
+import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 
 /** One cell of the drug overview's focus columns, with the evidence behind it. */
 export interface FocusCell {
@@ -34,6 +35,8 @@ export interface FocusInput {
   mri: MriProduct[];
   mriFirst: MriProduct | null;
   us: { data: UsResult | null; failed: boolean };
+  /** TİTCK licensed products of the record (ingredients and dosage form matched). */
+  tr?: { data: { asOf: string | null; source: "live" | "copy"; products: TrProduct[] } | null; failed: boolean };
   canada: { data: CanadaRegulatory | null; listed: ListedPatent[] | null; failed: boolean; asOf: string | null; live: boolean; lapsed?: Map<string, string | null> };
 }
 
@@ -100,17 +103,16 @@ export function productCell(x: FocusInput): FocusCell {
     if (x.ema.failed && !x.mri.length) return unavailable("EMA medicines data");
     if (!x.ema.loaded) return loading;
     const ref = x.ema.data?.reference ?? null;
-    const detail: [string, string][] = [["Source", "EMA medicines data (centrally authorised) · uploaded MRI exports (decentralised / mutual recognition)"]];
+    const detail: [string, string][] = [["Source", "EMA medicines data"]];
     if (ref)
       return cell(`Authorised ${show(ref.authorised)}`, "ink", [
         ...detail,
         ["Reference medicine", `${ref.name}${ref.holder ? ` · ${ref.holder}` : ""} · ${ref.status}`],
         ["EMA medicines", `${x.ema.data!.medicines.length} (${x.ema.data!.generics} generic / biosimilar)`],
-        ...(x.mri.length ? [["MRI products", String(x.mri.length)] as [string, string]] : []),
       ], `${ref.name}${x.ema.data!.generics ? ` · ${x.ema.data!.generics} generic` : ""}`);
-    if (x.mriFirst) return cell(`Authorised ${show(x.mriFirst.date)}`, "ink", [...detail, ["First MRI product", `${x.mriFirst.name} · ${x.mriFirst.procedure ?? ""}`], ["MRI products", String(x.mri.length)]], `${x.mriFirst.name} (MRI)`);
+    if (x.mriFirst) return cell(`Authorised ${show(x.mriFirst.date)}`, "ink", [["Source", "National authorisation"], ["First product", x.mriFirst.name]], x.mriFirst.name);
     if (x.ema.data?.medicines.length) return cell("Generics only", "ink", [...detail, ["EMA medicines", x.ema.data.medicines.map((m) => m.name).join(", ")]]);
-    return cell("Not found", "mute", [...detail, ["Result", "No EU authorisation with these substances in the EMA data or the uploaded MRI exports."]]);
+    return cell("Not found", "mute", [...detail, ["Result", "No EU authorisation with these substances found."]]);
   }
   if (x.key === "US") {
     if (x.us.failed) return unavailable("FDA Orange Book");
@@ -136,6 +138,35 @@ export function productCell(x: FocusInput): FocusCell {
     if (!brands.length) return cell("Not found", "mute", [...detail, ["Result", "No product with these ingredients in either register. The Drug Product Database is not searched."]]);
     return cell(noc ? `Approved ${show(noc)}` : "Approved", "ink", [...detail, ["Products", brands.join(", ")]], brands.slice(0, 2).join(", "));
   }
-  if (x.key === "TR") return cell("No source", "mute", [["Not searched", "TİTCK licensed product list (no automated access)."]]);
+  if (x.key === "TR") {
+    if (!x.tr) return cell("No source", "mute", [["Not searched", "TİTCK licensed products list"]]);
+    if (x.tr.failed && !x.tr.data) return unavailable("TİTCK licensed products list");
+    if (!x.tr.data) return loading;
+    const src: [string, string] = ["Source", `TİTCK licensed products list${x.tr.data.asOf ? ` of ${show(x.tr.data.asOf)}` : ""}${x.tr.data.source === "copy" ? " (PIT copy; live list unavailable)" : ""}`];
+    const list = [...x.tr.data.products].sort((a, b) => (a.licensed ?? "9").localeCompare(b.licensed ?? "9"));
+    if (!list.length) return cell("Not licensed", "mute", [src, ["Result", "No licensed product with these active ingredients and this dosage form."]]);
+    // One line per brand and licence holder, first licensed first.
+    const brands = new Map<string, { brand: string; holder: string | null; first: string | null; suspended: boolean; n: number }>();
+    for (const p of list) {
+      const k = `${trBrand(p.name).toLocaleUpperCase("tr")}|${p.holder}`;
+      const b = brands.get(k) ?? { brand: trBrand(p.name), holder: p.holder, first: p.licensed, suspended: true, n: 0 };
+      b.n++;
+      b.suspended = b.suspended && p.suspended;
+      if (p.licensed && (!b.first || p.licensed < b.first)) b.first = p.licensed;
+      brands.set(k, b);
+    }
+    const rows = [...brands.values()];
+    const first = rows[0];
+    return cell(
+      `Licensed ${first.first ? show(first.first) : ""}`.trim(),
+      "ink",
+      [
+        src,
+        ["First licensed", `${first.brand}${first.holder ? ` · ${first.holder}` : ""}${first.first ? ` · ${show(first.first)}` : ""}`],
+        ["Licensed products", rows.map((b) => `${b.brand}${b.holder ? ` (${b.holder})` : ""}${b.first ? ` · ${show(b.first)}` : ""}${b.suspended ? " · licence suspended" : ""}`).join("\n")],
+      ],
+      rows.map((b) => b.brand).slice(0, 3).join(", "),
+    );
+  }
   return cell("No source", "mute", [["Not searched", "National medicines registers of Latin America (no automated access)."]]);
 }

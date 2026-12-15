@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Globe2, Pill } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Globe2, Pill } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { addMonths, formatDate, todayIso } from "@/lib/dates";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
@@ -15,8 +15,9 @@ import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, rest
 import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
 import { FutureRisks, type RiskInvention } from "./FutureRisks";
+import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
-import { AnswerCard, type AdvisorQuestion } from "./v3/AnswerCard";
+import { CHOICE_LABEL, CountryChooser, type CountryChoice } from "./v3/CountryChooser";
 import { type Coverage } from "./v2/CountryOverview";
 import { CountryPages } from "./v3/CountryPages";
 import { PatentsTable } from "./v2/PatentsTable";
@@ -27,7 +28,7 @@ import { genericEntry } from "@/lib/library/entry";
 import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
 import { Flag } from "./Flag";
 import type { OrphanDesignation } from "@/lib/ema/orphan";
-import { mriFirstAuthorisation, mriProductsFor, isGenericProduct, type MriData, type MriProduct } from "@/lib/mri/model";
+import { mriFirstAuthorisation, mriProductsFor, type MriData } from "@/lib/mri/model";
 import { LibraryPanel } from "./LibraryPanel";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 import { useEma } from "./useEma";
@@ -38,7 +39,6 @@ import { useLibrary } from "./useLibrary";
 export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA";
 export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "US", "CA", "LA"];
 type Area = Exclude<DrugRegion, "ALL">;
-const AREAS: Area[] = ["TR", "EU", "US", "CA", "LA"];
 const ROUTE_LABEL: Record<RouteGroup, string> = {
   oral: "Oral",
   injectable: "Injection",
@@ -49,36 +49,7 @@ const ROUTE_LABEL: Record<RouteGroup, string> = {
   "rectal-vaginal": "Rectal / vaginal",
   transdermal: "Transdermal",
 };
-const AREA_KEY = "pit.drug.areas.v1";
-const AREA_FLAG: Record<Area, string> = { TR: "TR", EU: "EU", US: "US", CA: "CA", LA: "BR" };
 
-/** Regions picked for PIT Drug: from the address (?in=TR,EU), else this browser's last choice, else Türkiye + Europe. */
-function initialAreas(region: DrugRegion): Area[] {
-  try {
-    const fromUrl = new URL(window.location.href).searchParams.get("in");
-    if (fromUrl) {
-      const list = AREAS.filter((a) => fromUrl.split(",").includes(a));
-      if (list.length) return list;
-    }
-    if (region !== "ALL") return [region];
-    const saved = JSON.parse(localStorage.getItem(AREA_KEY) ?? "null") as Area[] | null;
-    if (Array.isArray(saved)) {
-      const list = AREAS.filter((a) => saved.includes(a));
-      if (list.length) return list;
-    }
-  } catch {
-    /* storage or address not readable */
-  }
-  return ["TR", "EU"];
-}
-const REGION_LABEL: Record<DrugRegion, string> = {
-  ALL: "Global",
-  TR: "Türkiye",
-  EU: "Europe",
-  US: "United States",
-  CA: "Canada",
-  LA: "Latin America",
-};
 
 const GROUP: Record<MatchKind, string> = {
   exact: "Exact match",
@@ -95,22 +66,19 @@ const GROUP: Record<MatchKind, string> = {
 export function DrugMode({
   query,
   record: recordTitle,
-  region,
   onOpenRecord,
   openLibrary = false,
   targets,
-  question,
 }: {
   query: string;
   /** Title of the medicine whose page is open (several results: chosen from the list). */
   record: string | null;
-  region: DrugRegion;
+  /** Kept for callers; the country is chosen on the page. */
+  region?: DrugRegion;
   onOpenRecord: (title: string) => void;
   openLibrary?: boolean;
   /** Countries chosen in the search shell (then the page has no picker of its own). */
   targets?: Area[];
-  /** PIT Advisor: the question asked, answered above the overview. */
-  question?: AdvisorQuestion;
 }) {
   const lib = useLibrary();
   const [showPanel, setShowPanel] = useState(openLibrary || !query);
@@ -122,23 +90,37 @@ export function DrugMode({
   }, [lib.library, hits, recordTitle]);
   const patentHit = record ? hits.find((h) => h.record === record && h.kind === "patent") : undefined;
   const noLibrary = !lib.loading && !lib.library;
-  const [ownAreas, setAreas] = useState<Area[]>(["TR", "EU"]);
-  useEffect(() => setAreas(initialAreas(region)), [region]);
-  const areas = targets?.length ? targets : ownAreas;
-  const toggleArea = (a: Area) => {
-    const picked = areas.includes(a) ? areas.filter((x) => x !== a) : AREAS.filter((x) => x === a || areas.includes(x));
-    const next = picked.length ? picked : [...AREAS];
-    setAreas(next);
+  // The country is always asked first (map), unless the address or the question names one.
+  const [country, setCountry] = useState<CountryChoice | null>(() => {
+    if (typeof window === "undefined") return null;
+    const c = new URL(window.location.href).searchParams.get("c");
+    if (c && CHOICE_LABEL[c]) return c;
+    if (targets && targets.length === 1) return targets[0];
+    return null;
+  });
+  const pickCountry = (c: CountryChoice | null) => {
+    setCountry(c);
     try {
-      localStorage.setItem(AREA_KEY, JSON.stringify(next));
       const url = new URL(window.location.href);
-      url.searchParams.set("in", next.join(","));
-      url.searchParams.delete("region");
-      window.history.replaceState(null, "", url);
+      if (c) url.searchParams.set("c", c);
+      else url.searchParams.delete("c");
+      url.searchParams.delete("cc");
+      url.searchParams.delete("tab");
+      window.history.pushState(null, "", url);
+      window.scrollTo({ top: 0 });
     } catch {
       /* ignore */
     }
   };
+  useEffect(() => {
+    const onPop = () => {
+      const c = new URL(window.location.href).searchParams.get("c");
+      setCountry(c && CHOICE_LABEL[c] ? c : null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const areas: Area[] = !country ? [] : country.startsWith("LA") ? ["LA"] : [country as Area];
 
   return (
     <div>
@@ -146,14 +128,14 @@ export function DrugMode({
         <div className="mx-auto max-w-6xl px-5 pt-5 pb-4 sm:px-8">
           <p className="flex items-center gap-1.5 text-[11.5px] font-semibold tracking-[0.08em] text-mute uppercase">
             <Pill className="size-3.5" aria-hidden />
-            {question ? "PIT Advisor" : "PIT Drug Search"}
+            PIT Drug Search
           </p>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-ink">{record ? record.title : query || "Drug patent library"}</h1>
             {record && (
               <span className="text-[13.5px] text-mute">
                 {record.ingredients.join(" + ")}
-                {recordRouteGroup(record) ? ` · ${ROUTE_LABEL[recordRouteGroup(record)!]}` : " · dosage form not stated"} · Excel row {record.row}
+                {recordRouteGroup(record) ? ` · ${ROUTE_LABEL[recordRouteGroup(record)!]}` : ""}
               </span>
             )}
           </div>
@@ -166,9 +148,12 @@ export function DrugMode({
               ← {hits.length} results for “{query}”
             </a>
           )}
-          {record && !targets && (
-            <div className="mt-3">
-              <RegionPicker selected={areas} onToggle={toggleArea} />
+          {record && country && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <span className="rounded-[8px] bg-orange px-3 py-1.5 text-[14px] font-semibold text-white">{CHOICE_LABEL[country]}</span>
+              <button type="button" onClick={() => pickCountry(null)} className="text-[13.5px] font-medium text-orange-text hover:underline">
+                Choose another country
+              </button>
             </div>
           )}
         </div>
@@ -193,12 +178,14 @@ export function DrugMode({
         {lib.loading && <p className="text-[14px] text-mute">Loading the library…</p>}
         {lib.error && <p className="text-[14px] text-[#A12F2F]">{lib.error}</p>}
 
-        {record ? (
+        {record && !country ? (
+          <CountryChooser onPick={pickCountry} />
+        ) : record && country ? (
           <RecordPage
-            key={record.id}
+            key={`${record.id}-${country}`}
             record={record}
             areas={areas}
-            question={question}
+            country={country}
             patents={patentHit?.patents}
             components={
               isCombination(record)
@@ -275,46 +262,18 @@ function Until({ label, until, none }: { label: string; until: string | null; no
 /* Medicine page                                                       */
 /* ------------------------------------------------------------------ */
 
-/** Regions to show and load; only the picked ones are requested from the sources. */
-function RegionPicker({ selected, onToggle }: { selected: Area[]; onToggle: (a: Area) => void }) {
-  return (
-    <fieldset className="flex flex-wrap items-center gap-2">
-      <legend className="sr-only">Countries</legend>
-      <span className="mr-1 text-[12px] font-medium text-mute" aria-hidden>Countries</span>
-      <div className="flex flex-wrap gap-1.5">
-        {AREAS.map((a) => {
-          const on = selected.includes(a);
-          return (
-            <label
-              key={a}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[13px] font-medium transition-colors ${
-                on ? "border-orange bg-orange-50 text-ink" : "border-line bg-white text-mute hover:border-ink/30 hover:text-ink"
-              }`}
-            >
-              <input type="checkbox" checked={on} onChange={() => onToggle(a)} className="sr-only" />
-              <span className={`grid size-3.5 place-items-center rounded-[3px] ${on ? "bg-orange text-white" : "border border-line"}`} aria-hidden>
-                {on && <Check className="size-3" strokeWidth={3} />}
-              </span>
-              {a === "LA" ? null : <Flag code={AREA_FLAG[a]} />}
-              {REGION_LABEL[a]}
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
 
 function RecordPage({
   record: r,
   areas,
-  question,
+  country,
   patents,
   components,
 }: {
   record: LibraryRecord;
   areas: Area[];
-  question?: AdvisorQuestion;
+  /** The country being assessed: TR, EU, US, CA, LA (all) or LA-<country>. */
+  country: CountryChoice;
   patents?: LibraryPatent[];
   components: LibraryRecord[];
 }) {
@@ -344,11 +303,17 @@ function RecordPage({
     if (family.data) window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
   }, [family.data]);
   const ingredientsParam = encodeURIComponent(r.ingredients.join(","));
-  const ema = useEma(has("EU"));
-  const mriShared = useShared<MriData | null>(has("EU") ? `/api/mri?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
-  // After an MRI export is uploaded on this page, its fresh data replaces the shared copy.
-  const [mriFresh, setMriFresh] = useState<MriData | null>(null);
-  const mri = { ...mriShared, data: mriFresh ?? mriShared.data };
+  // EMA serves Europe and Türkiye (data exclusivity counts from the first Customs Union authorisation).
+  const ema = useEma(has("EU") || has("TR"));
+  const trProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: TrProduct[] }>(
+    has("TR") ? `/api/tr-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
+  );
+  const trFirst = useMemo(() => {
+    const p = [...(trProducts.data?.products ?? [])].filter((x) => x.licensed).sort((a, b) => a.licensed!.localeCompare(b.licensed!))[0];
+    return p ? { date: p.licensed!, name: trBrand(p.name) } : null;
+  }, [trProducts.data]);
+  // National EU authorisations (uploaded exports) still count for the first EU authorisation.
+  const mri = useShared<MriData | null>(has("EU") || has("TR") ? `/api/mri?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const orphanDesignations = useShared<OrphanDesignation[]>(has("EU") ? `/api/ema-orphan?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const hc = useShared<HcRegisters>(has("CA") ? "/api/canada-register" : null);
   const hcReg = useShared<{ meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null>(has("CA") ? `/api/hc-patents?ingredients=${ingredientsParam}` : null);
@@ -373,8 +338,9 @@ function RecordPage({
         foundMolecule: foundEp ? { ep: foundEp, via: found.data?.via ?? null, confidence: found.data?.confidence ?? "" } : null,
         components,
         types,
+        trFirst,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types],
+    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   // Result view (kept in the address so a link opens the same view).
@@ -406,14 +372,15 @@ function RecordPage({
       let label: Coverage["label"];
       if (row.key === "TR") {
         checked.push("Patent library");
-        if (fam) checked.push(fam);
+        if (fam) checked.push(fam, "Turkish annual fees and lapses reported to the EPO");
+        if (trProducts.data) checked.push("TİTCK licensed products list");
+        if (eu) checked.push("EMA medicines data");
         missing.push("TÜRKPATENT register (no automated access)");
         label = fam ? "Partial coverage" : "Limited coverage";
       } else if (row.key === "EU") {
         checked.push("Patent library");
         if (fam) checked.push(fam, "SPC grants (INPADOC events)");
         if (eu) checked.push("EMA medicines data");
-        if (mri.data) checked.push("Uploaded MRI exports");
         missing.push("National SPC registers");
         label = fam && eu ? "Multiple sources checked" : "Partial coverage";
       } else if (row.key === "US") {
@@ -437,7 +404,7 @@ function RecordPage({
       out[row.key] = { label, checked, missing };
     }
     return out;
-  }, [entry, family.data, family.error, eu, mri.data, us.data, us.error, hc.data, hcReg.data]);
+  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data]);
   // Canadian patents the EPO data shows as lapsed (number → effective date).
   const caLapsed = useMemo(() => {
     const m = new Map<string, string | null>();
@@ -449,6 +416,11 @@ function RecordPage({
         }
     return m;
   }, [family.data]);
+  // The rows of the country being assessed (Latin America as a whole: each of its countries).
+  const shown = useMemo(
+    () => entry.filter((e) => (country === "LA" ? e.key.startsWith("LA-") : e.key === country)),
+    [entry, country],
+  );
   // SPC / extension and product on the market, per country row.
   const focus = useMemo(() => {
     const usForm = us.data ? forRouteGroup(us.data, recordRouteGroup(r)) : null;
@@ -464,6 +436,7 @@ function RecordPage({
         mri: mriProducts,
         mriFirst: mriFirst?.product ?? null,
         us: { data: usForm, failed: !!us.error },
+        tr: { data: trProducts.data, failed: !!trProducts.error },
         canada: {
           data: canada,
           listed: hcReg.data?.patents ?? (hcReg.loaded ? [] : null),
@@ -476,7 +449,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error]);
   // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
   const riskInventions = useMemo<RiskInvention[]>(() => {
     const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);
@@ -495,11 +468,11 @@ function RecordPage({
     (needsFamily && !family.data && !family.error) ||
     (has("US") && !us.data && !us.error) ||
     (has("CA") && ((!hc.data && !hc.error) || !hcReg.loaded)) ||
-    (has("EU") && !ema.data && !ema.error);
+    ((has("EU") || has("TR")) && !ema.data && !ema.error) ||
+    (has("TR") && !trProducts.loaded);
 
   return (
     <div className="space-y-5">
-      {question && <AnswerCard question={question} rows={entry} focus={focus} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "combination patent" : "molecule patent"} />}
 
       <div role="tablist" aria-label="Result views" className="flex gap-1 border-b border-line">
         {(
@@ -524,20 +497,23 @@ function RecordPage({
 
       {tab === "overview" && (
         <CountryPages
-          rows={entry}
+          rows={shown}
           focus={focus}
           coverage={coverage}
           today={today}
           loading={loading}
           moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"}
-          notes={
-            has("LA") && !loading
-              ? [
-                  family.data
-                    ? `Latin American countries not listed: no member of this medicine's patent families in the EPO data${entry.some((e) => e.key.startsWith("LA-")) ? "" : " (none in any country)"}. Filing routes still open: see Future risks.`
-                    : "Latin America: patent families not loaded.",
-                ]
-              : []
+          report={{
+            title: r.title,
+            subtitle: `${r.ingredients.join(" + ")}${recordRouteGroup(r) ? ` · ${ROUTE_LABEL[recordRouteGroup(r)!]}` : ""}`,
+            scope: CHOICE_LABEL[country],
+          }}
+          empty={
+            loading
+              ? "Loading the sources…"
+              : !family.data
+                ? "The patent families could not be loaded."
+                : `${CHOICE_LABEL[country]}: no member of this medicine's patent families in the EPO data${country === "LA" ? " in any Latin American country" : ""} — nothing found that would block a generic. Filing routes that are still open: see Future risks.`
           }
         />
       )}
@@ -587,21 +563,11 @@ function RecordPage({
 
       {tab === "overview" && (
       <details className="rounded-[6px] border border-line bg-white">
-        <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Regulatory details (EMA, MRI, Orange Book, Health Canada)</summary>
+        <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Regulatory details</summary>
       <section className="space-y-3 border-t border-line p-4">
         {has("EU") && (
-          <Fold title="Europe" source="EMA medicines data · uploaded MRI exports">
-            <div className="space-y-8">
-              <EuRegulatory record={r} ema={ema} today={today} designations={orphanDesignations} />
-              <MriBlock
-                products={mriProducts}
-                first={mriFirst?.product ?? null}
-                uploaded={!!mri.data}
-                today={today}
-                record={r}
-                onUploaded={(data) => setMriFresh(data)}
-              />
-            </div>
+          <Fold title="Europe" source="EMA medicines data">
+            <EuRegulatory record={r} ema={ema} today={today} designations={orphanDesignations} />
           </Fold>
         )}
         {has("US") && (
@@ -614,7 +580,6 @@ function RecordPage({
             <CanadaDataProtection canada={canada} error={hc.error} hc={hc.data} today={today} />
           </Fold>
         )}
-        {has("LA") && <p className="text-[13.5px] text-mute">Latin America: no public data protection register.</p>}
         {has("TR") && r.earliestLaunch.kind !== "empty" && (
           <p className="text-[14px]">
             <span className="text-mute">Türkiye · earliest launch (library): </span>
@@ -1433,173 +1398,6 @@ function UsRegulatory({ us, today }: { us: { data: UsResult | null; error: strin
         </Block>
       )}
     </div>
-  );
-}
-
-/* ---------------- Europe: decentralised / mutual recognition (uploaded MRI exports) ---------------- */
-
-const MRI_SEARCH = "https://mri-production.cts-mrp.eu/product-search";
-
-/** The substance to type into the MRI search: a combination's products also come up under its first substance. */
-const mriTerm = (r: LibraryRecord) => (r.ingredients.length > 1 ? [...r.ingredients].sort((a, b) => a.localeCompare(b))[0] : r.ingredients[0]) ?? r.title;
-
-/**
- * Search in MRI: copies the substance and opens the MRI product index (it exports only the rows on
- * screen and takes no search from the address). The export is uploaded right here and added to
- * PIT's MRI data, for every medicine.
- */
-function MriSearch({ record, onUploaded }: { record: LibraryRecord; onUploaded: (data: MriData) => void }) {
-  const term = mriTerm(record);
-  const [state, setState] = useState<{ s: "idle" | "busy" | "done" | "error"; text?: string }>({ s: "idle" });
-  const [copied, setCopied] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const copy = () => {
-    void navigator.clipboard
-      ?.writeText(term)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      })
-      .catch(() => undefined);
-  };
-  const upload = async (files: File[]) => {
-    setState({ s: "busy", text: files.length > 1 ? `Adding ${files.length} files…` : "Adding the export…" });
-    let read = 0;
-    try {
-      for (const file of files) {
-        const fd = new FormData();
-        fd.append("file", file);
-        const res = await fetch("/api/mri/upload?mode=publish", { method: "POST", body: fd, credentials: "same-origin" });
-        const b = (await res.json().catch(() => ({}))) as { ok?: boolean; data?: { rows: number }; error?: { message: string } };
-        if (!res.ok || !b.ok) throw new Error(`${files.length > 1 ? `${file.name}: ` : ""}${b.error?.message ?? `HTTP ${res.status}`}`);
-        read += b.data?.rows ?? 0;
-      }
-      const fresh = (await fetch(`/api/mri?ingredients=${encodeURIComponent(record.ingredients.join(","))}`, { cache: "no-store" }).then((r) => r.json())) as {
-        ok: boolean;
-        data?: MriData | null;
-      };
-      if (fresh.ok && fresh.data) onUploaded(fresh.data);
-      const mine = fresh.data ? mriProductsFor(record.ingredients, fresh.data).length : 0;
-      setState({ s: "done", text: `${read} products added to PIT · ${mine} with exactly these active substances.` });
-    } catch (e) {
-      setState({ s: "error", text: (e as Error).message });
-    } finally {
-      if (input.current) input.current.value = "";
-    }
-  };
-  return (
-    <div className="mb-4 rounded-[10px] border border-line bg-sand/50 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <a
-          href={MRI_SEARCH}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={copy}
-          className="inline-flex h-9 items-center rounded-[8px] bg-ink px-3.5 text-[13.5px] font-medium text-white hover:bg-black"
-        >
-          1 · Search “{term}” in MRI ↗
-        </a>
-        <label
-          className={`inline-flex h-9 cursor-pointer items-center rounded-[8px] border border-line bg-white px-3.5 text-[13.5px] font-medium text-ink hover:border-ink/40 ${
-            state.s === "busy" ? "pointer-events-none opacity-50" : ""
-          }`}
-        >
-          {state.s === "busy" ? state.text : "2 · Upload the MRI export"}
-          <input
-            ref={input}
-            type="file"
-            multiple
-            accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            className="sr-only"
-            onChange={(e) => {
-              const files = [...(e.target.files ?? [])];
-              if (files.length) void upload(files);
-            }}
-          />
-        </label>
-        {copied && <span className="text-[12.5px] text-mute">“{term}” copied: paste it into the MRI search.</span>}
-      </div>
-      <p className="mt-2 text-[12.5px] text-mute">
-        In MRI: paste the name, search, show the most rows per page, then export to Excel. PIT adds the export to its MRI data.
-      </p>
-      {state.s === "done" && <p className="mt-1.5 text-[13px] font-medium text-[#256B42]">{state.text}</p>}
-      {state.s === "error" && <p className="mt-1.5 text-[13px] text-[#A12F2F]">{state.text}</p>}
-    </div>
-  );
-}
-
-function MriBlock({
-  products,
-  first,
-  uploaded,
-  today,
-  record,
-  onUploaded,
-}: {
-  products: MriProduct[];
-  first: MriProduct | null;
-  uploaded: boolean;
-  today: string;
-  record: LibraryRecord;
-  onUploaded: (data: MriData) => void;
-}) {
-  return (
-    <Block
-      title="Decentralised / mutual recognition · MRI"
-      aside={
-        <a href="/uploads" className="underline-offset-4 hover:text-ink hover:underline">
-          Uploads
-        </a>
-      }
-    >
-      <MriSearch record={record} onUploaded={onUploaded} />
-      {!uploaded ? (
-        <p className="text-[14px] text-mute">No MRI export uploaded yet.</p>
-      ) : !products.length ? (
-        <p className="text-[14px] text-mute">No product with exactly these active substances in the uploaded MRI data.</p>
-      ) : (
-        <>
-          {first?.date && (
-            <p className="mb-3 text-[14px]">
-              <span className="text-mute">First non-generic DCP / MRP authorisation: </span>
-              {first.name} · {formatDate(first.date)}
-              <span className="text-mute"> → data protection (8 y) </span>
-              <D iso={addMonths(first.date, 96)} today={today} />
-            </p>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-[13.5px]">
-              <thead>
-                <tr>
-                  <th className={th}>Product</th>
-                  <th className={th}>Procedure</th>
-                  <th className={th}>RMS</th>
-                  <th className={th}>Date</th>
-                  <th className={th}>Legal basis</th>
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((p, i) => (
-                  <tr key={i} className={`border-t border-line align-top ${p === first ? "bg-[#FFF6EE]" : ""}`}>
-                    <td className={td}>
-                      {p.name}
-                      {p.holder && <span className="block text-[12px] text-mute">{p.holder}</span>}
-                    </td>
-                    <td className={td}>{[p.procedure, p.type].filter(Boolean).join(" · ") || "—"}</td>
-                    <td className={td}>{p.rms ?? "—"}</td>
-                    <td className={`${td} tabular`}>{p.date ? formatDate(p.date) : "—"}</td>
-                    <td className={td}>
-                      {p.legalBasis ?? "—"}
-                      {isGenericProduct(p) && <span className="block text-[12px] text-mute">generic: does not start data protection</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </Block>
   );
 }
 

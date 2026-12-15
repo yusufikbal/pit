@@ -5,6 +5,8 @@ import { formatDate } from "@/lib/dates";
 import type { Blocker, EntryRow, Fact } from "@/lib/library/entry";
 import type { FocusCell } from "@/lib/library/focus";
 import type { Coverage } from "../v2/CountryOverview";
+import type { Report, ReportBlock } from "@/lib/pdf/report";
+import { PdfButton } from "./PdfButton";
 
 const isYear = (d: string) => /^\d{4}$/.test(d);
 const show = (d: string) => (isYear(d) ? d : formatDate(d));
@@ -33,7 +35,7 @@ function Line({ label, value, tone = "text-ink", sub }: { label: string; value: 
       <dt className="text-[13.5px] text-mute">{label}</dt>
       <dd className="min-w-0">
         <span className={`text-[16px] font-medium ${tone}`}>{value}</span>
-        {sub && <span className="mt-0.5 block text-[12.5px] leading-snug text-mute">{sub}</span>}
+        {sub && <span className="mt-0.5 block text-[12.5px] leading-snug whitespace-pre-line text-mute">{sub}</span>}
       </dd>
     </div>
   );
@@ -51,6 +53,8 @@ export function CountryPages({
   loading,
   moleculeLabel,
   notes = [],
+  empty,
+  report,
 }: {
   rows: EntryRow[];
   focus: Record<string, { extension: FocusCell; product: FocusCell }>;
@@ -59,11 +63,15 @@ export function CountryPages({
   loading: boolean;
   moleculeLabel: string;
   notes?: string[];
+  /** Shown when there is no row (e.g. a Latin American country with no family member). */
+  empty?: string;
+  /** Title lines of the PDF report. */
+  report?: { title: string; subtitle: string; scope: string };
 }) {
   const [all, setAll] = useState(false);
   const [key, setKey] = useState<string>(() => {
     if (typeof window === "undefined") return "";
-    return new URL(window.location.href).searchParams.get("c") ?? "";
+    return new URL(window.location.href).searchParams.get("cc") ?? "";
   });
   const row = useMemo(() => rows.find((r) => r.key === key) ?? rows[0], [rows, key]);
   const pick = (k: string) => {
@@ -71,13 +79,13 @@ export function CountryPages({
     setAll(false);
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set("c", k);
+      url.searchParams.set("cc", k);
       window.history.replaceState(window.history.state, "", url);
     } catch {
       /* not kept */
     }
   };
-  if (!row) return <p className="text-[14px] text-mute">{loading ? "Loading the sources…" : "No country selected."}</p>;
+  if (!row) return <p className="rounded-[10px] border border-line bg-white px-5 py-4 text-[14.5px] text-ink">{empty ?? (loading ? "Loading the sources…" : "No result for this country.")}</p>;
   const f = focus[row.key];
   const cov = coverage[row.key];
   const mol = plain(row.molecule, today);
@@ -87,6 +95,12 @@ export function CountryPages({
 
   return (
     <section aria-label="Countries" className="space-y-4">
+      {report && (
+        <div className="flex justify-end">
+          <PdfButton disabled={loading} build={() => drugReport(rows, focus, coverage, today, moleculeLabel, report)} />
+        </div>
+      )}
+      {rows.length > 1 && (
       <div role="tablist" aria-label="Country" className="flex flex-wrap gap-1.5">
         {rows.map((r) => (
           <button
@@ -103,6 +117,7 @@ export function CountryPages({
           </button>
         ))}
       </div>
+      )}
 
       <article className="rounded-[10px] border border-line bg-white">
         <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3">
@@ -155,7 +170,13 @@ export function CountryPages({
             <ul className="mt-2 divide-y divide-line">
               {(all ? row.blockers : row.blockers.slice(0, 8)).map((b, i) => (
                 <li key={`${b.id}-${i}`} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[150px_1fr_110px_120px] sm:items-baseline">
-                  <span className="text-[14px] font-medium text-ink tabular">{b.id}</span>
+                  {b.link ? (
+                    <a href={`/?q=${encodeURIComponent(b.link)}`} className="text-[14px] font-medium text-orange-text tabular underline-offset-4 hover:underline" title={`Open ${b.link} in PIT Patent Search`}>
+                      {b.id}
+                    </a>
+                  ) : (
+                    <span className="text-[14px] font-medium text-ink tabular">{b.id}</span>
+                  )}
                   <span className="text-[13.5px] text-ink">
                     {b.what || "Patent"}
                     <span className="block text-[12.5px] text-mute">{b.note}</span>
@@ -201,4 +222,79 @@ export function CountryPages({
       ))}
     </section>
   );
+}
+
+/** The country result(s) as a PDF report: the same facts, worst case and blocking patents. */
+function drugReport(
+  rows: EntryRow[],
+  focus: Record<string, { extension: FocusCell; product: FocusCell }>,
+  coverage: Record<string, Coverage>,
+  today: string,
+  moleculeLabel: string,
+  head: { title: string; subtitle: string; scope: string },
+): Report {
+  const blocks: ReportBlock[] = [];
+  for (const row of rows) {
+    const f = focus[row.key];
+    if (rows.length > 1) blocks.push({ kind: "heading", text: row.label });
+    const dp = plain(row.dataProtection, today).text;
+    blocks.push({
+      kind: "facts",
+      items: [
+        { label: moleculeLabel, value: plain(row.molecule, today).text, sub: row.molecule.source },
+        ...(f
+          ? [
+              { label: "SPC / extension", value: f.extension.main + (f.extension.sub ? ` · ${f.extension.sub}` : ""), sub: f.extension.detail.map(([k, v]) => `${k}: ${v}`).join(" · ") },
+              { label: "Product on market", value: f.product.main + (f.product.sub ? ` · ${f.product.sub}` : ""), sub: f.product.detail.map(([k, v]) => `${k}: ${v.replace(/\n/g, "; ")}`).join(" · ") },
+            ]
+          : []),
+        {
+          label: "Data protection",
+          value: dp,
+          sub: [
+            row.dataProtection.source,
+            row.marketProtection ? `Market protection: ${plain(row.marketProtection, today).text} — ${row.marketProtection.source}` : "",
+            row.orphan?.state === "date" ? `Orphan market exclusivity: ${plain(row.orphan, today).text}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        },
+      ],
+    });
+    const w = row.worstCase;
+    blocks.push({
+      kind: "box",
+      label: "Worst case",
+      value: w.date ? `Generic entry not before ${show(w.date)}` : "Nothing found that would still block a generic",
+      sub: [
+        ...(w.date ? [`Longest-running right: ${w.by}`] : []),
+        ...(row.worst.date && w.date && row.worst.date !== w.date && !row.worst.unknown ? [`Counting confirmed rights only: ${show(row.worst.date)}.`] : []),
+      ],
+    });
+    blocks.push({ kind: "heading", text: `Patents that could block a generic (${row.blockers.length})` });
+    if (row.blockers.length)
+      blocks.push({
+        kind: "table",
+        columns: [
+          { title: "Patent / application", width: 26 },
+          { title: "Protects", width: 30 },
+          { title: "Ends", width: 14 },
+          { title: "PIT assessment", width: 40 },
+        ],
+        rows: row.blockers.map((b) => [b.id, b.what || "Patent", show(b.end), `${STATUS[b.status].label} — ${b.note}`]),
+      });
+    else blocks.push({ kind: "text", text: "None found in the library, the patent families or the national listings PIT reads." });
+    if (row.cleared.length) {
+      blocks.push({ kind: "text", text: "Checked and not blocking here:", muted: true });
+      blocks.push({ kind: "list", items: row.cleared });
+    }
+    const cov = coverage[row.key];
+    if (cov)
+      blocks.push({
+        kind: "text",
+        muted: true,
+        text: `Sources checked: ${cov.checked.join(" · ") || "none"}${cov.missing.length ? ` · Not available to PIT: ${cov.missing.join(" · ")}` : ""}`,
+      });
+  }
+  return { module: "PIT Drug Search", title: head.title, subtitle: head.subtitle, scope: head.scope, blocks, fileName: `PIT-${head.title}-${head.scope}` };
 }
