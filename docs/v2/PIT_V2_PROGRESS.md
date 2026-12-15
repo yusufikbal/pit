@@ -129,3 +129,18 @@ registers, Latin American term extensions); Türkiye has no SPC system.
   (`src/lib/turkey`), stored as a copy in Blob storage; the copy is used when TİTCK cannot be read.
 - Türkiye data exclusivity: 6 years from the first authorisation in the Customs Union (EU or TR).
 - Blocking patents link to Patent Search; MRI wording and the Excel row number removed from the pages.
+
+## National product registers (15.12.2026)
+
+| Country | Source (automatic) | What PIT shows |
+| --- | --- | --- |
+| Türkiye | TİTCK Ruhsatlı Beşeri Tıbbi Ürünler Listesi (weekly Excel) | first licence, every brand and holder, suspended licences |
+| Brazil | ANVISA open data DADOS_ABERTOS_MEDICAMENTOS.csv (streamed, weekly) | first registration, active registrations with ANVISA category (no dosage form in the data) |
+| Canada | Health Canada Drug Product Database REST API | every DIN with company, DPD status (Marketed / Approved / Dormant …), route |
+| Colombia | INVIMA Código Único de Medicamentos on datos.gov.co (Socrata) | current and in-renewal registrations with holder, date, form, route |
+| United States | FDA Orange Book + Drugs@FDA (BLA) | reference products; biologics with BPCIA 12-year exclusivity |
+| European Union | EMA medicines data | reference medicine, all centrally authorised medicines |
+
+No automated source found (shown as "No source"): Mexico (COFEPRIS offers a search viewer only),
+Argentina (ANMAT open data last updated 2018), Chile (ISP, no open data), Peru (DIGEMID publishes PDFs),
+the other Latin American countries. USPTO status / PTE needs an API key (not provided).
