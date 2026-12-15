@@ -125,6 +125,8 @@ export function PitSearchApp() {
   applyRef.current = applyUrl;
   useEffect(() => {
     applyRef.current();
+  }, []);
+  useEffect(() => {
     const onPop = () => {
       // Drug Search keeps its own country choice in the address (?c=): it handles that change itself.
       const p = new URL(window.location.href).searchParams;
