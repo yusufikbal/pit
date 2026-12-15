@@ -17,6 +17,8 @@ import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/
 import { FutureRisks, type RiskInvention } from "./FutureRisks";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import type { BrProduct } from "@/lib/brazil/anvisa";
+import type { CaProduct } from "@/lib/canada/dpd";
+import type { CoProduct } from "@/lib/colombia/invima";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
 import { CHOICE_LABEL, CountryChooser, type CountryChoice } from "./v3/CountryChooser";
 import { type Coverage } from "./v2/CountryOverview";
@@ -309,6 +311,12 @@ function RecordPage({
   const trProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: TrProduct[] }>(
     has("TR") ? `/api/tr-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
+  const caProducts = useShared<{ products: CaProduct[]; notRead: number }>(
+    has("CA") ? `/api/ca-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
+  );
+  const coProducts = useShared<{ products: CoProduct[] }>(
+    has("LA") ? `/api/co-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
+  );
   const brProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: BrProduct[] }>(
     has("LA") ? `/api/br-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null,
   );
@@ -395,13 +403,15 @@ function RecordPage({
       } else if (row.key === "CA") {
         if (hc.data) checked.push(hc.data.source === "live" ? "Health Canada registers (live)" : "Health Canada registers (PIT copy)");
         if (hcReg.data) checked.push("Health Canada Patent Register");
+        if (caProducts.data) checked.push("Health Canada Drug Product Database");
         if (fam) checked.push(fam);
         missing.push("CIPO register");
         label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
       } else {
         if (fam) checked.push(fam);
         if (row.key === "LA-BR" && brProducts.data) checked.push("ANVISA registered medicines");
-        missing.push("National patent register", ...(row.key === "LA-BR" ? [] : ["National medicines register"]));
+        if (row.key === "LA-CO" && coProducts.data) checked.push("INVIMA registered medicines");
+        missing.push("National patent register", ...(row.key === "LA-BR" || row.key === "LA-CO" ? [] : ["National medicines register"]));
         label = "Limited coverage";
       }
       if (famFailed) label = "Source unavailable";
@@ -409,7 +419,7 @@ function RecordPage({
       out[row.key] = { label, checked, missing };
     }
     return out;
-  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data]);
+  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data, caProducts.data, coProducts.data]);
   // Canadian patents the EPO data shows as lapsed (number → effective date).
   const caLapsed = useMemo(() => {
     const m = new Map<string, string | null>();
@@ -443,6 +453,24 @@ function RecordPage({
         us: { data: usForm, failed: !!us.error },
         tr: { data: trProducts.data, failed: !!trProducts.error },
         br: { data: brProducts.data, failed: !!brProducts.error },
+        caDpd: { data: caProducts.data, failed: !!caProducts.error },
+        national:
+          row.key === "LA-CO"
+            ? {
+                key: "LA-CO",
+                source: "INVIMA Código Único de Medicamentos (current and in-renewal registrations, datos.gov.co)",
+                data: coProducts.data
+                  ? coProducts.data.products.map((p) => ({
+                      name: p.name,
+                      holder: p.holder,
+                      date: p.issued,
+                      status: `${p.status}${p.registration ? ` · ${p.registration}` : ""}`,
+                      detail: [p.form, p.route].filter(Boolean).join(", ").toLowerCase(),
+                    }))
+                  : null,
+                failed: !!coProducts.error,
+              }
+            : undefined,
         canada: {
           data: canada,
           listed: hcReg.data?.patents ?? (hcReg.loaded ? [] : null),
@@ -455,7 +483,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error]);
   // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
   const riskInventions = useMemo<RiskInvention[]>(() => {
     const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);

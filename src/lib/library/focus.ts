@@ -7,6 +7,17 @@ import type { SpcCountry } from "@/lib/spc/fromLegal";
 import type { UsResult } from "@/lib/us/orangeBook";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import type { BrProduct } from "@/lib/brazil/anvisa";
+import { isMarketed, type CaProduct } from "@/lib/canada/dpd";
+
+/** A product in a national register, in the few fields PIT shows. */
+export interface NationalProduct {
+  name: string;
+  holder: string | null;
+  /** Registration / approval date (ISO). */
+  date: string | null;
+  status: string;
+  detail: string;
+}
 
 /** One cell of the drug overview's focus columns, with the evidence behind it. */
 export interface FocusCell {
@@ -36,6 +47,10 @@ export interface FocusInput {
   mri: MriProduct[];
   mriFirst: MriProduct | null;
   us: { data: UsResult | null; failed: boolean };
+  /** Health Canada Drug Product Database products (ingredients and route matched). */
+  caDpd?: { data: { products: CaProduct[]; notRead: number } | null; failed: boolean };
+  /** Another national medicines register (e.g. INVIMA for Colombia), already matched to the record. */
+  national?: { key: string; source: string; data: NationalProduct[] | null; failed: boolean };
   /** ANVISA registrations of the record's ingredients (Brazil; no dosage form in the data). */
   br?: { data: { asOf: string | null; source: "live" | "copy"; products: BrProduct[] } | null; failed: boolean };
   /** TİTCK licensed products of the record (ingredients and dosage form matched). */
@@ -131,6 +146,22 @@ export function productCell(x: FocusInput): FocusCell {
       ...(generics ? [["Generic applications", String(generics)] as [string, string]] : []),
     ], [...new Set(refs.map((p) => p.brand))].slice(0, 2).join(", ") + (generics ? ` · ${generics} generic` : ""));
   }
+  if (x.key === "CA" && x.caDpd && (x.caDpd.data || !x.caDpd.failed)) {
+    if (!x.caDpd.data) return loading;
+    const list = [...x.caDpd.data.products].sort((a, b) => (a.marketed ?? a.statusDate ?? "9").localeCompare(b.marketed ?? b.statusDate ?? "9"));
+    const src: [string, string] = ["Source", `Health Canada Drug Product Database${x.caDpd.data.notRead ? ` (${x.caDpd.data.notRead} further products not read)` : ""}`];
+    if (!list.length) return cell("Not found", "mute", [src, ["Result", "No product with these active ingredients and this route of administration."]]);
+    const marketed = list.filter(isMarketed);
+    const brands = (ps: CaProduct[]) => [...new Set(ps.map((p) => p.brand))];
+    const line = (p: CaProduct) => `${p.brand} · DIN ${p.din} · ${p.company ?? "company not stated"} · ${p.status}${p.statusDate ? ` since ${show(p.statusDate)}` : ""}${p.marketed ? ` · first marketed ${show(p.marketed)}` : ""}`;
+    const first = list[0];
+    return cell(
+      marketed.length ? "Marketed" : `${first.status}`,
+      marketed.length ? "ink" : "mute",
+      [src, ["First on record", line(first)], ["Products", list.map(line).join("\n")]],
+      brands(marketed.length ? marketed : list).slice(0, 3).join(", "),
+    );
+  }
   if (x.key === "CA") {
     if (x.canada.failed && !x.canada.listed) return unavailable("Health Canada registers");
     if (!x.canada.data || !x.canada.listed) return loading;
@@ -169,6 +200,22 @@ export function productCell(x: FocusInput): FocusCell {
         ["Licensed products", rows.map((b) => `${b.brand}${b.holder ? ` (${b.holder})` : ""}${b.first ? ` · ${show(b.first)}` : ""}${b.suspended ? " · licence suspended" : ""}`).join("\n")],
       ],
       rows.map((b) => b.brand).slice(0, 3).join(", "),
+    );
+  }
+  if (x.national && x.national.key === x.key) {
+    const n = x.national;
+    if (n.failed && !n.data) return unavailable(n.source);
+    if (!n.data) return loading;
+    const src: [string, string] = ["Source", n.source];
+    if (!n.data.length) return cell("Not registered", "mute", [src, ["Result", "No current registration with these active ingredients and this route."]]);
+    const list = [...n.data].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
+    const first = list[0];
+    const line = (p: NationalProduct) => `${p.name} (${p.holder ?? "holder not stated"}) · ${p.status}${p.date ? ` · ${show(p.date)}` : ""}${p.detail ? ` · ${p.detail}` : ""}`;
+    return cell(
+      `Registered ${first.date ? show(first.date) : ""}`.trim(),
+      "ink",
+      [src, ["First registered", line(first)], ["Registered products", list.map(line).join("\n")]],
+      [...new Set(list.map((p) => p.name.split(/\s+\d/)[0]))].slice(0, 3).join(", "),
     );
   }
   if (x.key === "LA-BR" && x.br) {
