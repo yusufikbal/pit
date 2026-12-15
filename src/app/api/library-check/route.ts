@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { sameOrigin } from "@/lib/auth/config";
+import { sameOrigin, sessionCookieName } from "@/lib/auth/config";
+import { sessionSecret, verifySession } from "@/lib/auth/session";
 import { checkLibraryRecord, loadCheckReport } from "@/lib/library/checkService";
 import { loadLibrary } from "@/lib/library/store";
 
@@ -24,6 +25,9 @@ export async function GET() {
 /** POST /api/library-check { title } — checks one record against official data and keeps the result. */
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return fail(403, "Request not allowed.");
+  const secret = sessionSecret();
+  const session = secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
+  if (!session) return fail(401, "Sign in to run the library check.");
   let title = "";
   try {
     title = String(((await req.json()) as { title?: unknown }).title ?? "");

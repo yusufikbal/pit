@@ -12,6 +12,17 @@ export function sessionCookieName(): string {
   return process.env.NODE_ENV === "production" ? "__Host-pit_session" : "pit_session";
 }
 
+/**
+ * TEMPORARY: the site can be viewed without signing in. Changes (uploads, settings, e-mail, running
+ * the library check) still need a sign-in. To close it again: set this to false (or set the Vercel
+ * environment variable PIT_PUBLIC_ACCESS=0 and redeploy).
+ */
+const PUBLIC_ACCESS = true;
+
+export function publicAccess(): boolean {
+  return PUBLIC_ACCESS && process.env.PIT_PUBLIC_ACCESS?.trim() !== "0";
+}
+
 export function authConfig(): { user: string; hash: string; secret: string } | null {
   const user = process.env.PIT_AUTH_USER?.trim();
   const hash = process.env.PIT_AUTH_PASSWORD_HASH?.trim();

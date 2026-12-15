@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { sessionCookieName } from "@/lib/auth/config";
+import { publicAccess, sessionCookieName } from "@/lib/auth/config";
 import { sessionSecret, verifySession } from "@/lib/auth/session";
 
 /**
@@ -21,6 +21,13 @@ export async function middleware(req: NextRequest) {
   if (session) {
     const res = NextResponse.next();
     res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  }
+  // Temporarily open to visitors (read only: every change checks the session in its own route).
+  if (publicAccess()) {
+    const res = NextResponse.next();
+    res.headers.set("Cache-Control", "private, no-store");
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
     return res;
   }
   if (pathname.startsWith("/api/")) {

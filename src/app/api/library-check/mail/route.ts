@@ -21,9 +21,10 @@ async function signedIn(req: NextRequest) {
 
 const view = async () => ({ settings: await loadMailSettings(), problem: mailProblem(), from: mailFrom(), mode: mailMode() });
 
-/** GET /api/library-check/mail — recipients, options, whether e-mail is set up. */
-export async function GET() {
+/** GET /api/library-check/mail — recipients, options, whether e-mail is set up (signed-in users only: the addresses are personal). */
+export async function GET(req: NextRequest) {
   try {
+    if (!(await signedIn(req))) return NextResponse.json({ ok: true, data: null }, { headers: NO_STORE });
     return NextResponse.json({ ok: true, data: storageMode() ? await view() : null }, { headers: NO_STORE });
   } catch (e) {
     return fail(502, (e as Error).message);
