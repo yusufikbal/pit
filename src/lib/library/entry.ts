@@ -460,6 +460,8 @@ export interface EntryInputs {
   components?: LibraryRecord[];
   /** What each EP patent protects (first claim): the molecule patent must claim the compound. */
   types?: PatentTypes;
+  /** First FDA licence of the reference biologic (BLA), when the Orange Book lists no product. */
+  usBlaFirst?: { date: string; name: string } | null;
   /** First licence in Türkiye (TİTCK list): product and date. */
   trFirst?: { date: string; name: string } | null;
 }
@@ -580,7 +582,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -752,7 +754,14 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
               )
             : unknown("Orange Book lists no substance patent for this dosage form (unlisted patents not covered)");
     const nce = latest(us.exclusivities.filter((x) => x.code.split("-")[0] === "NCE").map((x) => ({ date: x.expires })));
-    const dp = !us.products.length ? unknown("No Orange Book product of this dosage form") : nce ? fact(nce.date, "Orange Book: NCE exclusivity") : none("Orange Book: no NCE exclusivity listed");
+    const dp =
+      !us.products.length && usBlaFirst
+        ? fact(addMonths(usBlaFirst.date, 144), `Reference product exclusivity (BPCIA): first licensure of ${usBlaFirst.name} ${formatDate(usBlaFirst.date)} + 12 years`)
+        : !us.products.length
+          ? unknown("No Orange Book product of this dosage form")
+          : nce
+            ? fact(nce.date, "Orange Book: NCE exclusivity")
+            : none("Orange Book: no NCE exclusivity listed");
     const listed = new Set(us.patents.map((p) => p.number));
     const others: Cand[] = us.patents
       .filter((p) => !inFamily.includes(p) && p.expires)

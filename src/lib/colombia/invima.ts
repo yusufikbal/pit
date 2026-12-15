@@ -39,6 +39,15 @@ const usDate = (s?: string) => {
   return m ? `${m[3]}-${m[1]}-${m[2]}` : null;
 };
 
+/** "DOLUTEGRAVIR SODICO 52.6 MG EQUIVALENTE A DOLUTEGRAVIR BASE" → "DOLUTEGRAVIR SODICO". */
+export function cleanInn(s: string): string {
+  return s
+    .replace(/\([^)]*\)/g, " ")
+    .split(/\s+(?=\d)|\s+EQUIVALENTE\b|\s+COMO\b|\s+EN\s+FORMA\s+DE\b/i)[0]
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Rows → one product per file (expediente), with all of its active ingredients. */
 export function coProducts(rows: CoRow[]): CoProduct[] {
   const by = new Map<string, CoProduct>();
@@ -57,7 +66,8 @@ export function coProducts(rows: CoRow[]): CoProduct[] {
         route: r.viaadministracion ?? null,
         ingredients: [],
       } satisfies CoProduct);
-    if (r.principioactivo && !p.ingredients.includes(r.principioactivo.trim())) p.ingredients.push(r.principioactivo.trim());
+    const inn = r.principioactivo ? cleanInn(r.principioactivo) : "";
+    if (inn && !p.ingredients.includes(inn)) p.ingredients.push(inn);
     by.set(key, p);
   }
   return [...by.values()];

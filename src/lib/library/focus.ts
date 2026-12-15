@@ -8,6 +8,7 @@ import type { UsResult } from "@/lib/us/orangeBook";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import type { BrProduct } from "@/lib/brazil/anvisa";
 import { isMarketed, type CaProduct } from "@/lib/canada/dpd";
+import type { UsApplication } from "@/lib/us/drugsFda";
 
 /** A product in a national register, in the few fields PIT shows. */
 export interface NationalProduct {
@@ -47,6 +48,8 @@ export interface FocusInput {
   mri: MriProduct[];
   mriFirst: MriProduct | null;
   us: { data: UsResult | null; failed: boolean };
+  /** Biologics licensed by the FDA (Drugs@FDA BLAs), for products the Orange Book does not list. */
+  usBla?: { data: UsApplication[] | null; failed: boolean };
   /** Health Canada Drug Product Database products (ingredients and route matched). */
   caDpd?: { data: { products: CaProduct[]; notRead: number } | null; failed: boolean };
   /** Another national medicines register (e.g. INVIMA for Colombia), already matched to the record. */
@@ -138,6 +141,22 @@ export function productCell(x: FocusInput): FocusCell {
     const refs = x.us.data.products.filter((p) => !/^ANDA/i.test(p.application));
     const generics = x.us.data.products.length - refs.length;
     const detail: [string, string][] = [["Source", "FDA Orange Book (openFDA), products of this dosage form"]];
+    // Biologics are licensed under a BLA and listed in Drugs@FDA / the Purple Book, not the Orange Book.
+    const bla = x.usBla?.data ?? [];
+    if (!refs.length && bla.length) {
+      const list = [...bla].sort((a, b) => (a.approved ?? "9").localeCompare(b.approved ?? "9"));
+      const ref = list.find((a) => a.reference) ?? list[0];
+      return cell(
+        ref.approved ? `Licensed ${show(ref.approved)}` : "Licensed",
+        "ink",
+        [
+          ["Source", "Drugs@FDA (openFDA): biologics licence applications"],
+          ["Reference product", `${ref.brands.join(", ")} · ${ref.application} · ${ref.sponsor ?? ""}${ref.approved ? ` · ${show(ref.approved)}` : ""}`],
+          ["Licensed products", list.map((a) => `${a.brands.join(", ")} (${a.sponsor ?? "sponsor not stated"}) · ${a.application}${a.approved ? ` · ${show(a.approved)}` : ""}${a.reference ? " · reference product" : ""}`).join("\n")],
+        ],
+        `${ref.brands[0] ?? ""}${list.length > 1 ? ` · ${list.length - 1} more` : ""}`,
+      );
+    }
     if (!refs.length) return cell(generics ? "Generics only" : "Not found", generics ? "ink" : "mute", detail);
     const first = refs.map((p) => p.approval).filter((d): d is string => !!d).sort()[0] ?? null;
     return cell(first ? `Approved ${first === "pre-1982" ? "before 1982" : show(first)}` : "Approved", "ink", [

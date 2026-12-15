@@ -33,5 +33,5 @@ async function fetchCo(ingredients: string[]): Promise<CoProduct[]> {
 
 export async function getCoProducts(ingredients: string[]): Promise<CoProduct[]> {
   const key = ingredients.map((i) => i.trim().toLowerCase()).sort().join("+");
-  return persistent(["invima-cum-v1", key], 24 * 3600, () => fetchCo(ingredients));
+  return persistent(["invima-cum-v2", key], 24 * 3600, () => fetchCo(ingredients));
 }
