@@ -19,6 +19,8 @@ export interface DrugRegionPatents {
   pct: PctInfo | null;
   /** Filing date of the EP patent itself (its term ends 20 years later). */
   epFiling: string | null;
+  /** Publication date of the EP grant (B publication); null when no grant is published in the family data. */
+  epGrant?: string | null;
   /** Countries with a granted SPC (INPADOC legal events). */
   spc: SpcCountry[];
   error: string | null;

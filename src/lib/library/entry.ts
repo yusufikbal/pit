@@ -22,6 +22,7 @@ import type { DrugRegionPatents } from "./regions";
 import type { PatentTypeInfo } from "./patentType";
 import { patentEnd } from "./status";
 import { forRouteGroup, recordRouteGroup } from "./productForm";
+import { futureRisk } from "../jurisdictions/futureRisk";
 
 /** One protection as the sources give it. */
 export interface Fact {
@@ -346,8 +347,6 @@ const alive = (a: LatinApplication) => a.status.code === "granted" || PENDING.ha
 const appLabel = (a: LatinApplication) =>
   `${a.applicationNumber}${a.status.code === "granted" ? "" : a.status.code === "undetermined" ? " (status not determined)" : " (pending application)"}`;
 const layerOf = (a: LatinApplication): Layer => (a.status.code === "granted" ? "confirmed" : PENDING.has(a.status.code) ? "pending" : "unresolved");
-/** Latin American countries outside the PCT: no national phase from a PCT application. */
-const NON_PCT = new Set(["AR", "BO", "PY", "UY", "VE"]);
 const MOLECULE_CATEGORY = /medicinal\s+ingredient|ingr[ée]dient|substance|compound/i;
 
 /**
@@ -382,12 +381,20 @@ function familyOthers(
       else out.push({ date: a.termEnd, reason: `${appLabel(a)} · related to ${f.ep} (other application: claims not compared)`, layer: "unresolved" });
     }
     const direct = apps.filter((a) => a.relation === "direct");
-    if (!direct.length && f.pct?.deadline && f.pct.filingDate && f.pct.deadline >= today && !NON_PCT.has(country)) {
-      out.push({
-        date: addMonths(f.pct.filingDate, 240),
-        reason: `${f.ep} family may still enter ${country} (PCT national phase until ${formatDate(f.pct.deadline)})`,
-        layer: "future",
-      });
+    if (!direct.length) {
+      // Filing routes still open in this country (jurisdiction registry: per-country deadlines, PCT
+      // membership on the filing date, reinstatement, Paris priority year).
+      const risk = futureRisk({ family: f, country, today });
+      const end = risk.potentialEnd;
+      const until = risk.nextDeadline ? ` until ${formatDate(risk.nextDeadline)}` : "";
+      if (end && (risk.states.includes("PCT_NATIONAL_PHASE_OPEN") || risk.states.includes("PARIS_PRIORITY_WINDOW_OPEN")))
+        out.push({ date: end.date, reason: `${f.ep} family may still enter ${country} (${risk.route}${until})${end.exact ? "" : " · latest possible end"}`, layer: "future" });
+      else if (end && (risk.states.includes("RESTORATION_POSSIBLE") || risk.states.includes("REPORTING_DELAY_POSSIBLE")))
+        out.push({
+          date: end.date,
+          reason: `${f.ep} family: ${risk.states.includes("RESTORATION_POSSIBLE") ? `national phase reinstatement possible (exceptional)${until}` : "national entry may exist and not be reported yet"}`,
+          layer: "unresolved",
+        });
     }
   }
   return out;

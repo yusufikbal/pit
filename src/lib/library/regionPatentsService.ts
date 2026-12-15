@@ -40,6 +40,12 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
       latin: [...la.direct, ...la.related],
       pct: pctOf(fam),
       epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
+      epGrant:
+        fam.members
+          .filter((m) => m.publication.country === "EP" && m.publication.docNumber === num.number && /^B/.test(m.publication.kind ?? ""))
+          .map((m) => m.publication.date)
+          .filter((d): d is string => !!d)
+          .sort()[0] ?? null,
       spc: grantedSpcs(spcEvents(fam)),
       error: null,
     };

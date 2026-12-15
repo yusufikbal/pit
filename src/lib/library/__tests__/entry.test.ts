@@ -194,7 +194,7 @@ describe("worst case from the patent families", () => {
     ...record,
     patents: [patent("EP2376080B1", "2029", "API"), patent("EP3982971A1", "2041", "Cream formulation", { tr_validity: "possibly" })],
   };
-  const fam = (ep: string, latin: unknown[], pct: { filingDate: string; deadline: string } | null = null) => ({
+  const fam = (ep: string, latin: unknown[], pct: { filingDate: string; deadline: string | null; priorityDate?: string } | null = null) => ({
     ep,
     us: [],
     canada: [],
@@ -251,12 +251,14 @@ describe("worst case from the patent families", () => {
       regions: ["LA"],
       family: [
         fam("EP2376080B1", [app("BR", "1120150", "granted", "2031-01-01"), app("MX", "2015", "granted", "2031-01-01")]),
-        fam("EP3982971A1", [app("MX", "2021", "refused", "2041-05-01")], { filingDate: "2021-05-01", deadline: "2027-02-01" }),
+        // PCT filed 01.05.2025, priority 01.07.2024: Brazil (30 months) open until 01.01.2027.
+        fam("EP3982971A1", [app("MX", "2021", "refused", "2045-05-01")], { filingDate: "2025-05-01", priorityDate: "2024-07-01", deadline: null }),
       ],
     });
     const br = rows.find((r) => r.key === "LA-BR")!;
     expect(br.worst.date).toBe("2031-01-01");
-    expect(br.future?.date).toBe("2041-05-01");
+    expect(br.future?.date).toBe("2045-05-01");
+    expect(br.future?.reason).toContain("until 01.01.2027");
     expect(br.future?.reason).toContain("may still enter BR");
     // In Mexico the family member was refused: it does not count, and the family is already there.
     expect(rows.find((r) => r.key === "LA-MX")!.worst.reason).toBe("No later confirmed restrictive patent");
