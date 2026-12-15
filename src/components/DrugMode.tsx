@@ -15,6 +15,8 @@ import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, rest
 import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
 import { FutureRisks, type RiskInvention } from "./FutureRisks";
+import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
+import { AnswerCard, type AdvisorQuestion } from "./v3/AnswerCard";
 import { CountryOverview, type Coverage } from "./v2/CountryOverview";
 import { PatentsTable } from "./v2/PatentsTable";
 import { sameIngredient } from "@/lib/library/search";
@@ -97,6 +99,8 @@ export function DrugMode({
   region,
   onOpenRecord,
   openLibrary = false,
+  targets,
+  question,
 }: {
   query: string;
   /** Title of the medicine whose page is open (several results: chosen from the list). */
@@ -104,6 +108,10 @@ export function DrugMode({
   region: DrugRegion;
   onOpenRecord: (title: string) => void;
   openLibrary?: boolean;
+  /** Countries chosen in the search shell (then the page has no picker of its own). */
+  targets?: Area[];
+  /** PIT Advisor: the question asked, answered above the overview. */
+  question?: AdvisorQuestion;
 }) {
   const lib = useLibrary();
   const [showPanel, setShowPanel] = useState(openLibrary || !query);
@@ -115,8 +123,9 @@ export function DrugMode({
   }, [lib.library, hits, recordTitle]);
   const patentHit = record ? hits.find((h) => h.record === record && h.kind === "patent") : undefined;
   const noLibrary = !lib.loading && !lib.library;
-  const [areas, setAreas] = useState<Area[]>(["TR", "EU"]);
+  const [ownAreas, setAreas] = useState<Area[]>(["TR", "EU"]);
   useEffect(() => setAreas(initialAreas(region)), [region]);
+  const areas = targets?.length ? targets : ownAreas;
   const toggleArea = (a: Area) => {
     const next = areas.includes(a) ? areas.filter((x) => x !== a) : AREAS.filter((x) => x === a || areas.includes(x));
     if (!next.length) return;
@@ -138,7 +147,7 @@ export function DrugMode({
         <div className="mx-auto max-w-6xl px-5 pt-5 pb-4 sm:px-8">
           <p className="flex items-center gap-1.5 text-[11.5px] font-semibold tracking-[0.08em] text-mute uppercase">
             <Pill className="size-3.5" aria-hidden />
-            PIT Drug
+            {question ? "PIT Advisor" : "PIT Drug Search"}
           </p>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-ink">{record ? record.title : query || "Drug patent library"}</h1>
@@ -151,14 +160,14 @@ export function DrugMode({
           </div>
           {record && hits.length > 1 && (
             <a
-              href={pageUrl.drug(query, region)}
+              href={pageUrl.drug(query)}
               onClick={inPage(() => onOpenRecord(""))}
               className="mt-1 inline-block text-[13px] text-orange-text underline-offset-4 hover:underline"
             >
               ← {hits.length} results for “{query}”
             </a>
           )}
-          {record && (
+          {record && !targets && (
             <div className="mt-3">
               <RegionPicker selected={areas} onToggle={toggleArea} />
             </div>
@@ -190,6 +199,7 @@ export function DrugMode({
             key={record.id}
             record={record}
             areas={areas}
+            question={question}
             patents={patentHit?.patents}
             components={
               isCombination(record)
@@ -199,7 +209,7 @@ export function DrugMode({
           />
         ) : (
           lib.library &&
-          query && <ResultList hits={hits} query={query} region={region} onOpen={onOpenRecord} />
+          query && <ResultList hits={hits} query={query} onOpen={onOpenRecord} />
         )}
         {lib.library && !query && !record && <p className="text-[14px] text-mute">Enter an active ingredient or combination in the search field.</p>}
       </div>
@@ -211,7 +221,7 @@ export function DrugMode({
 /* Result list                                                         */
 /* ------------------------------------------------------------------ */
 
-function ResultList({ hits, query, region, onOpen }: { hits: SearchHit[]; query: string; region: DrugRegion; onOpen: (title: string) => void }) {
+function ResultList({ hits, query, onOpen }: { hits: SearchHit[]; query: string; onOpen: (title: string) => void }) {
   const today = todayIso();
   const groups = useMemo(() => {
     const g = new Map<MatchKind, SearchHit[]>();
@@ -231,7 +241,7 @@ function ResultList({ hits, query, region, onOpen }: { hits: SearchHit[]; query:
               return (
                 <li key={h.record.id}>
                   <a
-                    href={pageUrl.drug(query, region, h.record.title)}
+                    href={pageUrl.drug(query, h.record.title)}
                     onClick={inPage(() => onOpen(h.record.title))}
                     className="group relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-[linear-gradient(90deg,#fff6ee_0%,#ffffff_70%)] sm:px-6"
                   >
@@ -299,11 +309,13 @@ function RegionPicker({ selected, onToggle }: { selected: Area[]; onToggle: (a: 
 function RecordPage({
   record: r,
   areas,
+  question,
   patents,
   components,
 }: {
   record: LibraryRecord;
   areas: Area[];
+  question?: AdvisorQuestion;
   patents?: LibraryPatent[];
   components: LibraryRecord[];
 }) {
@@ -427,6 +439,27 @@ function RecordPage({
     }
     return out;
   }, [entry, family.data, family.error, eu, mri.data, us.data, us.error, hc.data, hcReg.data]);
+  // SPC / extension and product on the market, per country row.
+  const focus = useMemo(() => {
+    const usForm = us.data ? forRouteGroup(us.data, recordRouteGroup(r)) : null;
+    const out: Record<string, { extension: FocusCell; product: FocusCell }> = {};
+    for (const row of entry) {
+      const x: FocusInput = {
+        key: row.key,
+        today,
+        moleculeEp: info.patent?.ep ?? foundEp,
+        spcByEp: family.data ? spcByEp : null,
+        familyFailed: !!family.error,
+        ema: { data: eu, loaded: !!ema.data || !!ema.error, failed: !!ema.error },
+        mri: mriProducts,
+        mriFirst: mriFirst?.product ?? null,
+        us: { data: usForm, failed: !!us.error },
+        canada: { data: canada, listed: hcReg.data?.patents ?? (hcReg.loaded ? [] : null), failed: !!hc.error, asOf: hc.data?.csp.asOf ?? null, live: hc.data?.source === "live" },
+      };
+      out[row.key] = { extension: extensionCell(x), product: productCell(x) };
+    }
+    return out;
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data]);
   // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
   const riskInventions = useMemo<RiskInvention[]>(() => {
     const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);
@@ -455,6 +488,7 @@ function RecordPage({
 
   return (
     <div className="space-y-5">
+      {question && <AnswerCard question={question} rows={entry} focus={focus} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "combination patent" : "molecule patent"} />}
       {!loading && check && check.issues.length > 0 && <LibraryCheckNotice issues={check.issues} />}
 
       <div role="tablist" aria-label="Result views" className="flex gap-1 border-b border-line">
@@ -485,6 +519,7 @@ function RecordPage({
           loading={loading}
           coverage={coverage}
           moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"}
+          focus={focus}
           notes={
             has("LA") && !loading && !entry.some((e) => e.key.startsWith("LA-"))
               ? [

@@ -85,3 +85,21 @@ Tests: 405 passing (`npx vitest run`), production build OK. See REGRESSION_TEST_
 Every step is one commit on `main`. To roll back a step: `git revert <commit>` and push (Vercel
 redeploys). No stored data was migrated: the library, MRI and register files in Blob are unchanged;
 new caches use new keys (`patent-claims-v3`, `molecule-patents-v3.json`), old keys are simply unused.
+
+## v3 — three modules (15.12.2026)
+
+The separate modes (Global Patent Search, PIT Europe / US / Canada / Latin America, mode switch)
+were removed. One search box routes by what is typed (`src/lib/search/router.ts`):
+
+| Input | Module |
+| --- | --- |
+| Any patent number (EP, WO/PCT, US, CA, BR incl. "PI 0607762-5", national) | **PIT Patent Search** — status in each target country, EP register detail below (timeline, opposition, appeal, claims) |
+| Drug, active ingredient or brand | **PIT Drug Search** — overview: molecule patent · SPC / extension · product on market · data protection · restrictive patents · earliest generic entry · coverage |
+| A question ("semaglutide tr ne zaman bitecek") | **PIT Advisor** — the drug page with an answer card for the asked countries and topics |
+
+Target countries: Türkiye, European Union, United States, Canada, Latin America (one group), All.
+Old addresses (`?global=`, `?latin=`, `?us=`, `?canada=`, `?drug=`) open the new modules.
+
+The Advisor is rule-based: it reads the same rows as the overview, so it never states a value the
+page does not show. Values PIT has no source for read "No source" (Türkiye and Latin American product
+registers, Latin American term extensions); Türkiye has no SPC system.

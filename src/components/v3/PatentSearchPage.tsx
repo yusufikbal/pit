@@ -1,0 +1,293 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { addMonths, formatDate } from "@/lib/dates";
+import { historyKey, saveManualCase } from "@/lib/history";
+import { resultToManualCase } from "@/lib/manual/fromResult";
+import { LATIN_AMERICA } from "@/lib/epo/familyParser";
+import type { LatinApplication, LatinResult } from "@/lib/latin/buildLatin";
+import type { LibraryRecord } from "@/lib/library/model";
+import type { DrugRegionPatents } from "@/lib/library/regions";
+import { patentTrLabel } from "@/lib/library/status";
+import { TARGET_LABEL, type Target } from "@/lib/search/router";
+import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
+import type { ApiErrorBody } from "@/lib/types";
+import { AppealPanel } from "../AppealPanel";
+import { ClaimsPanel } from "../ClaimsPanel";
+import { DataQualityNotice, ResultFooter } from "../DataNotices";
+import { HorizontalTimeline } from "../HorizontalTimeline";
+import { OppositionPanel } from "../OppositionPanel";
+import { PatentOverview } from "../PatentOverview";
+import { ResultDeadlines } from "../ResultDeadlines";
+import { OPS_ACTIVITY_EVENT } from "../UsageMeter";
+import { useLibrary } from "../useLibrary";
+
+const REGION_OF: Record<Target, GlobalRegion> = { TR: "turkey", EU: "europe", US: "us", CA: "canada", LA: "latin" };
+const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, published: 3, undetermined: 4, lapsed: 5, withdrawn: 6, refused: 7, "grant-cancelled": 8 };
+const TONE: Record<string, string> = { positive: "text-[#256B42]", negative: "text-[#A12F2F]", pending: "text-orange-text", neutral: "text-mute" };
+
+type State = { phase: "loading" } | { phase: "ready"; data: GlobalResult } | { phase: "error"; error: ApiErrorBody };
+
+interface Row {
+  key: string;
+  country: string;
+  patent: string;
+  status: string;
+  tone: string;
+  term: string;
+  extra: string;
+  source: string;
+  related: number;
+}
+
+const best = (apps: LatinApplication[]) =>
+  [...apps].sort((a, b) => (STATUS_RANK[a.status.code] ?? 9) - (STATUS_RANK[b.status.code] ?? 9))[0] ?? null;
+
+function rowsFor(part: { ok: true; data: LatinResult } | { ok: false; error: ApiErrorBody } | undefined, countries: Record<string, string>, source: string): { rows: Row[]; none: string[]; error: string | null } {
+  if (!part) return { rows: [], none: [], error: null };
+  if (!part.ok) return { rows: [], none: [], error: part.error.message };
+  const rows: Row[] = [];
+  const none: string[] = [];
+  for (const [cc, name] of Object.entries(countries)) {
+    const direct = part.data.direct.filter((a) => a.country === cc);
+    const related = part.data.related.filter((a) => a.country === cc);
+    const a = best(direct);
+    if (!a) {
+      if (related.length) {
+        const r = best(related)!;
+        rows.push({ key: cc, country: name, patent: r.applicationNumber, status: `Related member only · ${r.status.label}`, tone: "text-mute", term: "—", extra: "Other application of the family: claims not compared", source, related: related.length });
+      } else none.push(name);
+      continue;
+    }
+    const ob = a.orangeBook?.filter((o) => o.expires);
+    rows.push({
+      key: cc,
+      country: name,
+      patent: `${a.applicationNumber}${direct.length > 1 ? ` (+${direct.length - 1})` : ""}`,
+      status: a.status.label,
+      tone: TONE[a.status.tone] ?? "text-ink",
+      term: a.termEnd ? formatDate(a.termEnd) : "—",
+      extra: ob?.length ? `Orange Book: ${[...new Set(ob.map((o) => formatDate(o.expires)))].join(", ")}` : (a.termBasis ?? ""),
+      source,
+      related: related.length,
+    });
+  }
+  return { rows, none, error: null };
+}
+
+/**
+ * PIT Patent Search: any number (EP, WO, PCT, US, CA, BR …) → its family's status in the target
+ * countries, the drug library's assessment, and the EP record (timeline, opposition, appeal, claims).
+ */
+export function PatentSearchPage({ query, targets }: { query: string; targets: Target[] }) {
+  const [state, setState] = useState<State>({ phase: "loading" });
+  const [epExtra, setEpExtra] = useState<DrugRegionPatents | null>(null);
+  const lib = useLibrary(true);
+  const regions = useMemo(() => [...new Set(targets.map((t) => REGION_OF[t]))], [targets]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setState({ phase: "loading" });
+    setEpExtra(null);
+    fetch(`/api/global?number=${encodeURIComponent(query)}&regions=${regions.join(",")}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((b: { ok: true; data: GlobalResult } | { ok: false; error: ApiErrorBody }) => {
+        setState(b.ok ? { phase: "ready", data: b.data } : { phase: "error", error: b.error });
+        window.dispatchEvent(new Event(OPS_ACTIVITY_EVENT));
+        const ep = b.ok ? b.data.ep : null;
+        if (ep)
+          fetch(`/api/drug-regions?eps=${encodeURIComponent(ep)}`, { signal: ctrl.signal })
+            .then((r) => r.json())
+            .then((x: { ok: boolean; data?: DrugRegionPatents[] }) => setEpExtra(x.data?.[0] ?? null))
+            .catch(() => undefined);
+      })
+      .catch((e: Error) => e.name !== "AbortError" && setState({ phase: "error", error: { code: "EPO_API_UNAVAILABLE", message: "The PIT server could not be reached." } }));
+    return () => ctrl.abort();
+  }, [query, regions]);
+
+  const data = state.phase === "ready" ? state.data : null;
+  const ep = data?.ep ?? null;
+  const epKey = ep?.replace(/[A-Z]\d?$/, "").replace(/\s/g, "") ?? null;
+  // The drug library's records that name this patent (same EP number).
+  const inLibrary = useMemo(() => {
+    if (!epKey || !lib.library) return [] as { record: LibraryRecord; note: string; tr: string }[];
+    const out: { record: LibraryRecord; note: string; tr: string }[] = [];
+    for (const r of lib.library.records)
+      for (const p of r.patents)
+        if (p.ep && p.ep.replace(/[A-Z]\d?$/, "") === epKey) out.push({ record: r, note: p.subject ?? "—", tr: patentTrLabel(p) + (p.tr ? ` · ${p.tr}` : "") });
+    return out;
+  }, [epKey, lib.library]);
+
+  if (state.phase === "loading")
+    return (
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+        <p className="animate-pulse text-[15px] text-mute">Reading the patent family for {query}…</p>
+      </div>
+    );
+  if (state.phase === "error")
+    return (
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+        <p className="text-[16px] font-medium text-[#A12F2F]">{state.error.message}</p>
+        <p className="mt-2 text-[13.5px] text-mute">Check the number. Supported: EP, WO, PCT/…, US, CA, BR (incl. PI …), MX and other national numbers.</p>
+      </div>
+    );
+
+  const d = state.data;
+  const europe = d.europe?.ok ? d.europe.data : null;
+  const table: Row[] = [];
+  const notes: string[] = [];
+  if (targets.includes("TR")) {
+    const tr = rowsFor(d.turkey, { TR: "Türkiye" }, "EPO family (INPADOC)");
+    if (tr.rows.length) table.push(...tr.rows);
+    else if (inLibrary.length)
+      table.push({ key: "TR", country: "Türkiye", patent: inLibrary[0].tr, status: "Library", tone: "text-ink", term: "—", extra: "From the drug library (no Turkish record in the EPO data)", source: "Drug library", related: 0 });
+    else
+      table.push({
+        key: "TR",
+        country: "Türkiye",
+        patent: "No Turkish record",
+        status: europe?.patent.grantDate ? "Validation not found" : "EP not granted",
+        tone: "text-mute",
+        term: "—",
+        extra: europe?.patent.grantDate ? "Check TÜRKPATENT: validations may be missing in the EPO data" : "If the EP is granted, it can be validated in Türkiye",
+        source: "EPO family (INPADOC)",
+        related: 0,
+      });
+    if (tr.error) notes.push(`Türkiye: ${tr.error}`);
+  }
+  if (targets.includes("EU")) {
+    if (europe) {
+      const spc = epExtra?.spc.filter((s) => s.state === "granted").map((s) => s.country) ?? [];
+      table.push({
+        key: "EU",
+        country: "European Union (EP)",
+        patent: europe.patent.publicationNumber,
+        status: europe.status.label,
+        tone: "text-ink",
+        term: europe.patent.filingDate ? formatDate(addMonths(europe.patent.filingDate, 240)) : "—",
+        extra: spc.length ? `SPC granted: ${spc.join(", ")}` : epExtra ? "No SPC grant in the EPO data" : "Checking SPCs…",
+        source: "European Patent Register (EPO)",
+        related: 0,
+      });
+    } else notes.push(`Europe: ${d.europe && !d.europe.ok ? d.europe.error.message : "no EP in the family"}`);
+  }
+  for (const [t, part, countries, source] of [
+    ["US", d.us, { US: "United States" }, "EPO family + FDA Orange Book"],
+    ["CA", d.canada, { CA: "Canada" }, "EPO family (INPADOC)"],
+    ["LA", d.latin, LATIN_AMERICA, "EPO family (INPADOC)"],
+  ] as const) {
+    if (!targets.includes(t)) continue;
+    const r = rowsFor(part, countries, source);
+    table.push(...r.rows);
+    if (r.none.length) notes.push(`No family member in the EPO data: ${r.none.join(", ")} (national registers not searched).`);
+    if (r.error) notes.push(`${TARGET_LABEL[t]}: ${r.error}`);
+  }
+
+  return (
+    <div>
+      <section className="border-b border-line bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
+          <p className="text-[12px] font-semibold tracking-[0.1em] text-orange-text uppercase">PIT Patent Search</p>
+          <h1 className="mt-1 text-[26px] font-semibold text-ink">{d.number}</h1>
+          <p className="mt-1 text-[14px] text-mute">
+            {europe?.patent.title ?? "Title not available"}
+            {europe?.patent.proprietors[0]?.name ? ` · ${europe.patent.proprietors[0].name}` : ""}
+            {ep && ep !== d.number ? ` · European patent of the family: ${ep}` : ""}
+          </p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl space-y-5 px-5 py-6 sm:px-8">
+        <section aria-label="Status in the target countries" className="rounded-[8px] border border-line bg-white">
+          <h2 className="border-b border-line px-4 py-3 text-[16px] font-semibold text-ink">Status in the target countries</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left text-[14px]">
+              <thead className="bg-sand text-[11.5px] font-semibold tracking-[0.06em] text-mute uppercase">
+                <tr>
+                  <th className="px-4 py-2">Country</th>
+                  <th className="px-3 py-2">Patent / application</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Term ends</th>
+                  <th className="px-3 py-2">Extension · listing</th>
+                </tr>
+              </thead>
+              <tbody>
+                {table.map((r) => (
+                  <tr key={r.key} className="border-t border-line align-top">
+                    <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">
+                      {r.country}
+                    </th>
+                    <td className="px-3 py-2.5 whitespace-nowrap">{r.patent}</td>
+                    <td className={`px-3 py-2.5 ${r.tone}`}>
+                      {r.status}
+                      {r.related > 0 && <span className="block text-[12px] text-mute">+{r.related} related (other application)</span>}
+                    </td>
+                    <td className="px-3 py-2.5 tabular">{r.term}</td>
+                    <td className="px-3 py-2.5 text-[12.5px] text-mute">
+                      {r.extra}
+                      <span className="block text-[11.5px]">{r.source}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {notes.map((n) => (
+            <p key={n} className="border-t border-line px-4 py-2 text-[12.5px] text-mute">
+              {n}
+            </p>
+          ))}
+        </section>
+
+        {inLibrary.length > 0 && (
+          <section className="rounded-[8px] border border-line bg-white px-4 py-3 text-[14px]">
+            <h2 className="text-[15px] font-semibold text-ink">In the drug library</h2>
+            <ul className="mt-1 space-y-1">
+              {inLibrary.map((x, i) => (
+                <li key={i}>
+                  <a href={`/?q=${encodeURIComponent(x.record.title)}`} className="font-medium text-orange-text hover:underline">
+                    {x.record.title}
+                  </a>
+                  <span className="text-mute"> · {x.note} · {x.tr}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      {europe && (
+        <div key={europe.retrievedAt + europe.normalizedNumber}>
+          <section aria-label="European patent" className="relative isolate overflow-hidden bg-ink text-white">
+            <div className="mx-auto max-w-6xl space-y-10 px-5 pt-10 pb-12 sm:px-8">
+              <PatentOverview result={europe} />
+            </div>
+          </section>
+          {europe.dataQuality.missing.length + europe.dataQuality.warnings.length > 0 && (
+            <div className="mx-auto max-w-6xl px-5 pt-8 sm:px-8">
+              <DataQualityNotice result={europe} />
+            </div>
+          )}
+          <HorizontalTimeline result={europe} number="02" tone="white" />
+          <ResultDeadlines
+            result={europe}
+            number="03"
+            tone="sand"
+            onEdit={() => {
+              const c = resultToManualCase(europe);
+              const key = historyKey("manual", c.publicationNumber);
+              saveManualCase(key, c);
+              window.location.assign(`/?manual=1&case=${encodeURIComponent(key)}`);
+            }}
+          />
+          <OppositionPanel result={europe} number="04" tone="desk" />
+          <AppealPanel result={europe} number="05" tone="desk" />
+          <ClaimsPanel result={europe} number="06" tone="desk" />
+          <div className="mx-auto max-w-6xl px-5 pt-6 pb-2 sm:px-8">
+            <ResultFooter result={europe} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

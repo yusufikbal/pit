@@ -6,7 +6,7 @@
 import type { LegalStatusCode } from "./types";
 import type { ManualCase } from "./manual/model";
 
-export type HistorySource = "live" | "demo" | "manual";
+export type HistorySource = "live" | "demo" | "manual" | "drug";
 
 export interface HistoryEntry {
   /** Unique per (source, number). */

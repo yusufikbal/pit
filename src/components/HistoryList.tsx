@@ -6,7 +6,8 @@ import { HISTORY_EVENT, loadHistory, migrateLegacyDraft, removeHistory, type His
 import { statusColor } from "./LegalStatus";
 
 const SOURCE: Record<HistorySource, { label: string; title: string }> = {
-  live: { label: "PIT Europe", title: "Retrieved from the European Patent Register" },
+  live: { label: "Patent Search", title: "Patent number searched in PIT Patent Search" },
+  drug: { label: "Drug Search", title: "Medicine opened in PIT Drug Search" },
   demo: { label: "Demo", title: "Demo data" },
   manual: { label: "PIT Manual", title: "Entered manually" },
 };
@@ -70,7 +71,7 @@ export function HistoryList({
           return (
             <li key={e.key} className="group flex items-center">
               <a
-                href={e.source === "manual" ? "/?manual=1" : pageUrl.europe(e.number)}
+                href={e.source === "manual" ? "/?manual=1" : e.source === "drug" ? pageUrl.drug(e.number) : pageUrl.patent(e.number)}
                 onClick={inPage(() => onOpen(e))}
                 className="flex min-w-0 flex-1 items-baseline gap-4 py-2.5 text-left hover:bg-[#FAF9F7] focus-visible:outline-2 focus-visible:outline-navy"
               >

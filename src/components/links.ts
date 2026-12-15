@@ -5,13 +5,14 @@
 const q = encodeURIComponent;
 
 export const pageUrl = {
+  /** Every patent number opens PIT Patent Search (one page for all target countries). */
   europe: (n: string) => `/?q=${q(n)}`,
-  canada: (n: string) => `/?canada=${q(n)}`,
-  us: (n: string) => `/?us=${q(n)}`,
-  latin: (n: string) => `/?latin=${q(n)}`,
-  global: (n: string, regions?: string[]) => `/?global=${q(n)}${regions?.length ? `&regions=${q(regions.join(","))}` : ""}`,
-  drug: (query: string, region?: string, record?: string | null) =>
-    `/?drug=${q(query || "1")}${record ? `&rec=${q(record)}` : ""}${region && region !== "ALL" ? `&region=${region}` : ""}`,
+  canada: (n: string) => `/?q=${q(n)}`,
+  us: (n: string) => `/?q=${q(n)}`,
+  latin: (n: string) => `/?q=${q(n)}`,
+  global: (n: string) => `/?q=${q(n)}`,
+  patent: (n: string) => `/?q=${q(n)}`,
+  drug: (query: string, record?: string | null) => `/?q=${q(query || "")}&m=drug${record ? `&rec=${q(record)}` : ""}`,
   sources: "/sources",
 };
 

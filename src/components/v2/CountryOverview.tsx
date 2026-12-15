@@ -3,6 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { formatDate } from "@/lib/dates";
 import type { EntryCase, EntryRow, Fact } from "@/lib/library/entry";
+import type { FocusCell } from "@/lib/library/focus";
+
+const FOCUS_TONE: Record<FocusCell["tone"], string> = { ink: "text-ink", mute: "text-mute", warn: "text-[#8a5a00]" };
 
 /** What was searched for one country, for the coverage column and its drawer. */
 export interface Coverage {
@@ -55,6 +58,7 @@ export function CountryOverview({
   moleculeLabel,
   detailed,
   notes = [],
+  focus = {},
 }: {
   rows: EntryRow[];
   today: string;
@@ -65,10 +69,11 @@ export function CountryOverview({
   detailed: ReactNode;
   /** Short notes shown under the table (e.g. selected countries without rows). */
   notes?: string[];
+  /** SPC / extension and product on the market, per row key. */
+  focus?: Record<string, { extension: FocusCell; product: FocusCell }>;
 }) {
   const [drawer, setDrawer] = useState<Drawer | null>(null);
   const [showDetail, setShowDetail] = useState(false);
-  const hasMarket = rows.some((r) => r.marketProtection);
 
   const openFact = (country: string, what: string, f: Fact | undefined) =>
     f &&
@@ -99,15 +104,16 @@ export function CountryOverview({
         </span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-left text-[13.5px]">
+        <table className="w-full min-w-[1040px] border-collapse text-left text-[13.5px]">
           <thead className="sticky top-0 bg-sand text-[11.5px] font-semibold tracking-[0.06em] text-mute uppercase">
             <tr>
               <th className="sticky left-0 bg-sand px-4 py-2">Country</th>
               <th className="px-3 py-2">{moleculeLabel}</th>
+              <th className="px-3 py-2">SPC / extension</th>
+              <th className="px-3 py-2">Product on market</th>
               <th className="px-3 py-2">Data protection</th>
-              {hasMarket && <th className="px-3 py-2">Market protection</th>}
-              <th className="px-3 py-2">Other patents</th>
-              <th className="px-3 py-2">Worst case</th>
+              <th className="px-3 py-2">Restrictive patents</th>
+              <th className="px-3 py-2">Earliest generic entry</th>
               <th className="px-3 py-2">Coverage</th>
             </tr>
           </thead>
@@ -134,26 +140,41 @@ export function CountryOverview({
                     <span className={`block tabular ${m.tone}`}>{m.main}</span>
                     {m.sub && <span className="block text-[11.5px] text-mute">{m.sub}</span>}
                   </Cell>
-                  <Cell onClick={() => openFact(r.label, "Data protection", r.dataProtection)}>
-                    <span className={`block tabular ${dp.tone}`}>{dp.main}</span>
-                    {dp.sub && <span className="block text-[11.5px] text-mute">{dp.sub}</span>}
-                  </Cell>
-                  {hasMarket && (
-                    <Cell onClick={() => (r.marketProtection ? openFact(r.label, "Market protection", r.marketProtection) : undefined)}>
-                      {mp ? (
-                        <>
-                          <span className={`block tabular ${mp.tone}`}>{mp.main}</span>
-                          {r.orphan?.state === "date" && <span className="block text-[11.5px] text-mute">Orphan exclusivity {show(r.orphan.date!)}</span>}
-                        </>
-                      ) : (
-                        <span className="text-mute">Not separate</span>
-                      )}
-                    </Cell>
-                  )}
+                  {(["extension", "product"] as const).map((k) => {
+                    const f = focus[r.key]?.[k];
+                    return f ? (
+                      <Cell key={k} onClick={() => setDrawer({ title: `${r.label} · ${k === "extension" ? "SPC / extension" : "Product on market"}`, rows: [["Value", f.main], ...f.detail] })}>
+                        <span className={`block ${FOCUS_TONE[f.tone]}`}>{f.main}</span>
+                        {f.sub && <span className="block text-[11.5px] text-mute">{f.sub}</span>}
+                      </Cell>
+                    ) : (
+                      <td key={k} className="px-3 py-2 align-top text-mute">—</td>
+                    );
+                  })}
                   <Cell
                     onClick={() =>
                       setDrawer({
-                        title: `${r.label} · Other patents`,
+                        title: `${r.label} · Data protection`,
+                        rows: [
+                          ["Data protection", `${dp.main} — ${r.dataProtection.source}`],
+                          ...(r.marketProtection ? [["Market protection", `${mp!.main} — ${r.marketProtection.source}`] as [string, ReactNode]] : []),
+                          ...(r.orphan && r.orphan.state !== "unknown" ? [["Orphan market exclusivity", `${factCell(r.orphan, today).main} — ${r.orphan.source}`] as [string, ReactNode]] : []),
+                        ],
+                      })
+                    }
+                  >
+                    <span className={`block tabular ${dp.tone}`}>{dp.main}</span>
+                    {mp ? (
+                      <span className="block text-[11.5px] text-mute">Market protection {mp.main}</span>
+                    ) : (
+                      dp.sub && <span className="block text-[11.5px] text-mute">{dp.sub}</span>
+                    )}
+                    {r.orphan?.state === "date" && <span className="block text-[11.5px] text-mute">Orphan exclusivity {show(r.orphan.date!)}</span>}
+                  </Cell>
+                  <Cell
+                    onClick={() =>
+                      setDrawer({
+                        title: `${r.label} · Restrictive patents`,
                         rows: [
                           ["Confirmed, still running", String(r.counts.confirmed)],
                           ["Pending applications", String(r.counts.pending)],
@@ -164,7 +185,7 @@ export function CountryOverview({
                       })
                     }
                   >
-                    <span className="block tabular text-ink">{r.counts.confirmed} confirmed</span>
+                    <span className="block tabular text-ink">{r.counts.confirmed ? `${r.counts.confirmed} in force` : "None in force"}</span>
                     {(r.counts.pending > 0 || r.counts.unresolved > 0) && (
                       <span className="block text-[11.5px] text-mute">
                         {[r.counts.pending ? `${r.counts.pending} pending` : "", r.counts.unresolved ? `${r.counts.unresolved} to review` : ""].filter(Boolean).join(" · ")}
@@ -173,7 +194,7 @@ export function CountryOverview({
                   </Cell>
                   <Cell
                     onClick={() =>
-                      openCase(r.label, "Worst case (confirmed rights)", r.worst, [
+                      openCase(r.label, "Earliest generic entry (confirmed rights)", r.worst, [
                         r.pending ? `Pending scenario: ${caseCell(r.pending).main} — ${r.pending.reason}` : "No pending application scenario.",
                         r.future ? `Future entry scenario: ${caseCell(r.future).main} — ${r.future.reason}` : "No open filing route found.",
                       ])

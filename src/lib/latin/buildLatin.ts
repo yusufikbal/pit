@@ -24,6 +24,7 @@ import type { ISODate } from "../types";
 
 /** Regions PIT covers outside the EPO, each a set of patent authorities. */
 export const REGIONS = {
+  turkey: { name: "Türkiye", countries: { TR: "Türkiye" } as Record<string, string> },
   latin: { name: "Latin America", countries: LATIN_AMERICA },
   canada: { name: "Canada", countries: { CA: "Canada" } as Record<string, string> },
   us: { name: "United States", countries: { US: "United States" } as Record<string, string> },
@@ -31,7 +32,8 @@ export const REGIONS = {
 export type RegionId = keyof typeof REGIONS;
 
 /** Kind codes of a grant publication: B (most offices); C for Canadian issued patents. */
-const GRANT_KIND: Record<string, RegExp> = { CA: /^C/, US: /^(B\d?|E\d?|A)$/ };
+/** TR: T4 = Turkish translation of a granted European patent (validation), B = national grant. */
+const GRANT_KIND: Record<string, RegExp> = { CA: /^C/, US: /^(B\d?|E\d?|A)$/, TR: /^(B\d?|T[34])$/ };
 const isGrantKind = (country: string, kind: string | null) => !!kind && (GRANT_KIND[country] ?? /^B/).test(kind);
 
 export type LatinStatusCode =
@@ -101,6 +103,7 @@ export interface LatinResult {
 
 /** National offices' own search services (linked for verification, never scraped). */
 export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
+  TR: { name: "TÜRKPATENT", url: "https://www.turkpatent.gov.tr/" },
   AR: { name: "INPI Argentina", url: "https://portaltramites.inpi.gob.ar/" },
   CA: { name: "CIPO", url: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html" },
   US: { name: "USPTO", url: "https://ppubs.uspto.gov/pubwebapp/" },
