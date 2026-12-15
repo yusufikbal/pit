@@ -6,6 +6,7 @@ import type { MriProduct } from "@/lib/mri/model";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
 import type { UsResult } from "@/lib/us/orangeBook";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
+import type { BrProduct } from "@/lib/brazil/anvisa";
 
 /** One cell of the drug overview's focus columns, with the evidence behind it. */
 export interface FocusCell {
@@ -35,6 +36,8 @@ export interface FocusInput {
   mri: MriProduct[];
   mriFirst: MriProduct | null;
   us: { data: UsResult | null; failed: boolean };
+  /** ANVISA registrations of the record's ingredients (Brazil; no dosage form in the data). */
+  br?: { data: { asOf: string | null; source: "live" | "copy"; products: BrProduct[] } | null; failed: boolean };
   /** TİTCK licensed products of the record (ingredients and dosage form matched). */
   tr?: { data: { asOf: string | null; source: "live" | "copy"; products: TrProduct[] } | null; failed: boolean };
   canada: { data: CanadaRegulatory | null; listed: ListedPatent[] | null; failed: boolean; asOf: string | null; live: boolean; lapsed?: Map<string, string | null> };
@@ -168,5 +171,28 @@ export function productCell(x: FocusInput): FocusCell {
       rows.map((b) => b.brand).slice(0, 3).join(", "),
     );
   }
-  return cell("No source", "mute", [["Not searched", "National medicines registers of Latin America (no automated access)."]]);
+  if (x.key === "LA-BR" && x.br) {
+    if (x.br.failed && !x.br.data) return unavailable("ANVISA medicines data");
+    if (!x.br.data) return loading;
+    const src: [string, string] = [
+      "Source",
+      `ANVISA open data (registered medicines)${x.br.data.asOf ? ` of ${show(x.br.data.asOf)}` : ""}${x.br.data.source === "copy" ? " (PIT copy; live file unavailable)" : ""} · the data gives no dosage form: all forms are listed`,
+    ];
+    const list = [...x.br.data.products].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
+    const active = list.filter((p) => p.active);
+    if (!list.length) return cell("Not registered", "mute", [src, ["Result", "No registration with these active ingredients."]]);
+    if (!active.length) return cell("No active registration", "mute", [src, ["Earlier registrations", list.map((p) => `${p.name} (${p.holder ?? "holder not stated"}, ${p.category}) · ${p.date ? show(p.date) : ""} · inactive`).join("\n")]]);
+    const first = active[0];
+    return cell(
+      `Registered ${first.date ? show(first.date) : ""}`.trim(),
+      "ink",
+      [
+        src,
+        ["First registered", `${first.name} · ${first.holder ?? "holder not stated"} · ANVISA category: ${first.category || "not stated"}${first.date ? ` · ${show(first.date)}` : ""}`],
+        ["Registered products", active.map((p) => `${p.name} (${p.holder ?? "holder not stated"}) · ${p.category || "category not stated"}${p.date ? ` · ${show(p.date)}` : ""}`).join("\n")],
+      ],
+      [...new Set(active.map((p) => p.name))].slice(0, 3).join(", ") + (active.length > 3 ? ` +${new Set(active.map((p) => p.name)).size - 3}` : ""),
+    );
+  }
+  return cell("No source", "mute", [["Not searched", "National medicines register of this country (no automated access yet)."]]);
 }

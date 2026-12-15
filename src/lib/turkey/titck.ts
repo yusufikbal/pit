@@ -5,6 +5,9 @@
 import type { CellValue } from "../library/xlsx";
 import { excelSerialToIso } from "../library/xlsx";
 import type { RouteGroup } from "../library/productForm";
+import { innKey } from "../inn";
+
+export { innKey };
 
 export interface TrProduct {
   name: string;
@@ -66,30 +69,6 @@ export function parseTitckRows(rows: CellValue[][]): TrProduct[] {
     });
   }
   return out;
-}
-
-/**
- * Spelling-independent key of an INN, so "Semaglutide" (English) meets "Semaglutid" (Turkish) and
- * "Dexamethasone" meets "Dekzametazon": diacritics folded, ph→f, th→t, x→ks, c→k, z→s, y→i,
- * h dropped, double letters single, final vowel dropped. Salt words are not part of the key.
- */
-export function innKey(s: string): string {
-  return s
-    .toLocaleLowerCase("tr")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/ı/g, "i")
-    .split(/\s+/)[0]
-    .replace(/ph/g, "f")
-    .replace(/th/g, "t")
-    .replace(/x/g, "ks")
-    .replace(/c/g, "k")
-    .replace(/z/g, "s")
-    .replace(/y/g, "i")
-    .replace(/h/g, "")
-    .replace(/(.)\1+/g, "$1")
-    .replace(/[^a-z]/g, "")
-    .replace(/[aeiou]$/, "");
 }
 
 const TR_FORMS: [RouteGroup, RegExp][] = [

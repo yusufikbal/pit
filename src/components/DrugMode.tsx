@@ -16,6 +16,7 @@ import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
 import { FutureRisks, type RiskInvention } from "./FutureRisks";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
+import type { BrProduct } from "@/lib/brazil/anvisa";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
 import { CHOICE_LABEL, CountryChooser, type CountryChoice } from "./v3/CountryChooser";
 import { type Coverage } from "./v2/CountryOverview";
@@ -308,6 +309,9 @@ function RecordPage({
   const trProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: TrProduct[] }>(
     has("TR") ? `/api/tr-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
+  const brProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: BrProduct[] }>(
+    has("LA") ? `/api/br-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null,
+  );
   const trFirst = useMemo(() => {
     const p = [...(trProducts.data?.products ?? [])].filter((x) => x.licensed).sort((a, b) => a.licensed!.localeCompare(b.licensed!))[0];
     return p ? { date: p.licensed!, name: trBrand(p.name) } : null;
@@ -396,7 +400,8 @@ function RecordPage({
         label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
       } else {
         if (fam) checked.push(fam);
-        missing.push("National patent register", "Regulatory data protection register");
+        if (row.key === "LA-BR" && brProducts.data) checked.push("ANVISA registered medicines");
+        missing.push("National patent register", ...(row.key === "LA-BR" ? [] : ["National medicines register"]));
         label = "Limited coverage";
       }
       if (famFailed) label = "Source unavailable";
@@ -404,7 +409,7 @@ function RecordPage({
       out[row.key] = { label, checked, missing };
     }
     return out;
-  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data]);
+  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data]);
   // Canadian patents the EPO data shows as lapsed (number → effective date).
   const caLapsed = useMemo(() => {
     const m = new Map<string, string | null>();
@@ -437,6 +442,7 @@ function RecordPage({
         mriFirst: mriFirst?.product ?? null,
         us: { data: usForm, failed: !!us.error },
         tr: { data: trProducts.data, failed: !!trProducts.error },
+        br: { data: brProducts.data, failed: !!brProducts.error },
         canada: {
           data: canada,
           listed: hcReg.data?.patents ?? (hcReg.loaded ? [] : null),
@@ -449,7 +455,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error]);
   // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
   const riskInventions = useMemo<RiskInvention[]>(() => {
     const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);
