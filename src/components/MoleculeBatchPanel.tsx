@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { moleculePatent } from "@/lib/library/entry";
+import { moleculeInfo } from "@/lib/library/entry";
 import type { Library } from "@/lib/library/model";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
@@ -24,7 +24,7 @@ export function MoleculeBatchPanel({ library }: { library: Library | null }) {
   const todo = useMemo(
     () =>
       (library?.records ?? []).filter(
-        (r) => !moleculePatent(r) && (r.eu.molecule.kind === "date" || r.tr.molecule.kind === "date"),
+        (r) => moleculeInfo(r).source !== "library" && (r.eu.molecule.kind === "date" || r.tr.molecule.kind === "date"),
       ),
     [library],
   );

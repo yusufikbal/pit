@@ -131,10 +131,15 @@ export interface MoleculeInfo {
   kind: MoleculeKind;
   /** "Molecule patent", "Combination patent" or "Molecule patent (component)". */
   label: string;
-  /** The patent the library notes point to, set aside because its first claim is not the molecule. */
+  /**
+   * Where the number comes from: "library" — the library notes name it (subject: molecule, API …);
+   * "date" — PIT matched the library's molecule date to the end of a patent in the notes;
+   * "claims" — PIT took the patent in the notes whose first claim is the compound.
+   * Only "library" is the library's own statement; the others are PIT's matches.
+   */
+  source?: "library" | "date" | "claims";
+  /** The patent the library notes name as the molecule patent, although its first claim is not the compound. */
   rejected?: { patent: LibraryPatent; type: PatentTypeInfo["type"] };
-  /** Chosen by its first claim (EPO), not by the library notes. */
-  byClaims?: boolean;
 }
 
 export const isCombination = (r: Pick<LibraryRecord, "ingredients">) => r.ingredients.length > 1;
@@ -173,41 +178,39 @@ const COMBO_TYPES = new Set(["formulation", "combination", "other", "unknown"]);
 export function moleculeInfo(r: LibraryRecord, types?: PatentTypes): MoleculeInfo {
   const eps = r.patents.filter((p) => p.ep);
   const typeOf = (p: LibraryPatent) => (p.ep && types ? (types.get(epKey(p.ep)) ?? "unknown") : "unknown");
-  const fits = (p: LibraryPatent, ok: (t: string) => boolean) => ok(typeOf(p));
-  const isCompound = (t: string) => t === "compound";
-  const notCompoundKnown = (p: LibraryPatent) => !!types && typeOf(p) !== "unknown" && typeOf(p) !== "compound";
-  /** Compound patents: the one ending on the molecule date, else the earliest-ending one. */
+  /** Claim 1 is known and is not the compound. */
+  const notCompound = (p: LibraryPatent) => !!types && typeOf(p) !== "unknown" && typeOf(p) !== "compound";
+  /** Patents in the notes whose claim 1 is the compound: the one ending on the molecule date, else the earliest-ending. */
   const compoundPick = (list: LibraryPatent[]) => {
-    const compounds = list.filter((p) => fits(p, isCompound));
+    const compounds = types ? list.filter((p) => typeOf(p) === "compound") : [];
     if (!compounds.length) return null;
     return byMoleculeDate(r, compounds) ?? [...compounds].sort((a, b) => (endKey(a) || "9").localeCompare(endKey(b) || "9"))[0];
+  };
+  /** The molecule patent of a single substance (or of a combination's component), in order of certainty. */
+  const molecule = (kind: MoleculeKind, label: string, pool: LibraryPatent[]): MoleculeInfo => {
+    // 1. Named in the library. Its claim 1 not being the compound is a library error, reported.
+    const named = pool.find(moleculeSubject);
+    if (named && !notCompound(named)) return { patent: named, kind, label, source: "library" };
+    const rejected = named ? { patent: named, type: typeOf(named) } : undefined;
+    // 2. PIT: the patent ending on the library's molecule date, unless its claim 1 is not the compound.
+    const dated = byMoleculeDate(r, pool.filter((p) => p !== named && !notCompound(p)));
+    if (dated) return { patent: dated, kind, label, source: "date", rejected };
+    // 3. PIT: a patent in the notes whose claim 1 is the compound.
+    const claimed = compoundPick(pool.filter((p) => p !== named));
+    if (claimed) return { patent: claimed, kind, label, source: "claims", rejected };
+    return { patent: null, kind, label, rejected };
   };
 
   if (isCombination(r)) {
     const combos = eps.filter((p) => p.subject && COMBINATION.test(p.subject));
-    const usable = types ? combos.filter((p) => fits(p, (t) => COMBO_TYPES.has(t))) : combos;
+    const usable = types ? combos.filter((p) => COMBO_TYPES.has(typeOf(p))) : combos;
     if (usable.length) {
       const pick = byMoleculeDate(r, usable) ?? [...usable].sort((a, b) => endKey(b).localeCompare(endKey(a)))[0];
-      return { patent: pick, kind: "combination", label: "Combination patent" };
+      return { patent: pick, kind: "combination", label: "Combination patent", source: "library" };
     }
-    const library = eps.find(moleculeSubject) ?? byMoleculeDate(r, eps.filter((p) => !FORMULATION.test(p.subject ?? "")));
-    if (library && notCompoundKnown(library)) {
-      const pick = compoundPick(eps);
-      return { patent: pick, kind: "component", label: "Molecule patent (component)", rejected: { patent: library, type: typeOf(library) }, byClaims: !!pick };
-    }
-    return { patent: library ?? (types ? compoundPick(eps) : null), kind: "component", label: "Molecule patent (component)", byClaims: !library && !!types };
+    return molecule("component", "Molecule patent (component)", eps.filter((p) => !FORMULATION.test(p.subject ?? "")));
   }
-
-  const library = eps.find(moleculeSubject) ?? byMoleculeDate(r, eps);
-  if (library && notCompoundKnown(library)) {
-    const pick = compoundPick(eps);
-    return { patent: pick, kind: "molecule", label: "Molecule patent", rejected: { patent: library, type: typeOf(library) }, byClaims: !!pick };
-  }
-  if (!library && types) {
-    const pick = compoundPick(eps);
-    if (pick) return { patent: pick, kind: "molecule", label: "Molecule patent", byClaims: true };
-  }
-  return { patent: library, kind: "molecule", label: "Molecule patent" };
+  return molecule("molecule", "Molecule patent", eps);
 }
 
 export function moleculePatent(r: LibraryRecord, types?: PatentTypes): LibraryPatent | null {
@@ -360,7 +363,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       : null);
   /** "Library · EP…" — which patent the library's molecule date belongs to. */
   const molSource = mol?.ep
-    ? `Library · ${info.kind === "combination" ? "combination patent " : ""}${mol.ep}${found ? " (identified by PIT)" : ""}${comp ? ` (${comp.record.title})` : ""}`
+    ? `Library · ${info.kind === "combination" ? "combination patent " : ""}${mol.ep}${found ? " (identified by PIT)" : info.source === "date" ? " (matched to the date by PIT)" : info.source === "claims" ? " (claim 1 compound, by PIT)" : ""}${comp ? ` (${comp.record.title})` : ""}`
     : "Library";
   /** Library value, or for a combination without a date of its own, the latest component's. */
   const libMolecule = (region: "TR" | "EU"): Fact => {

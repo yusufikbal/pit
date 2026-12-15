@@ -181,11 +181,13 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
       severity: "error",
       region: null,
       field: info.kind === "combination" ? "Combination patent" : "Molecule patent",
-      library: `${info.rejected.patent.ep}${info.rejected.patent.subject ? ` · ${info.rejected.patent.subject.slice(0, 40)}` : ""}`,
+      library: `${info.rejected.patent.ep} named as molecule patent${info.rejected.patent.subject ? ` (“${info.rejected.patent.subject.slice(0, 40)}”)` : ""}`,
       official: `${PATENT_TYPE_LABEL[info.rejected.type]} patent. Claim 1 (${bad?.publication ?? info.rejected.patent.ep}): “${bad?.claim ?? ""}”`,
-      message: info.patent?.ep
-        ? `${info.rejected.patent.ep} is not the molecule patent: its first claim is a ${PATENT_TYPE_LABEL[info.rejected.type].toLowerCase()}. The molecule patent is ${info.patent.ep} (claim 1: “${good?.claim?.slice(0, 90) ?? "compound"}”).`
-        : `${info.rejected.patent.ep} is not the molecule patent: its first claim is a ${PATENT_TYPE_LABEL[info.rejected.type].toLowerCase()}. No patent in the library claims the compound: add the molecule patent.`,
+      message: `The library names ${info.rejected.patent.ep} as the molecule patent, but its first claim is a ${PATENT_TYPE_LABEL[info.rejected.type].toLowerCase()}, not the compound. ${
+        info.patent?.ep
+          ? `The compound is claimed by ${info.patent.ep}${good?.claim ? ` (claim 1: “${good.claim.slice(0, 90)}”)` : ""}.`
+          : "No other patent in the library claims the compound."
+      }`,
       source: "EPO full text (claims)",
     });
   }
@@ -193,7 +195,7 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
   const molEp = molLib?.ep ?? (info.kind === "molecule" ? (foundMolecule ?? null) : null);
   const mol = molLib && molLib.flag && UNUSABLE_FLAGS.has(molLib.flag) ? null : patentData(molEp, family);
   const molField = info.kind === "combination" ? "Combination patent" : "Molecule patent";
-  const molRef = mol ? `${mol.ep}${molLib ? "" : " (identified by PIT)"}` : "";
+  const molRef = mol ? `${mol.ep}${!molLib ? " (identified by PIT)" : info.source === "library" ? "" : " (matched by PIT)"}` : "";
   const firstAuth = firstEuAuthorisation(ema, mriFirst);
   const trDate = valueDate(r.tr.molecule);
   const euDate = valueDate(r.eu.molecule);

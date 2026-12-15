@@ -3,7 +3,7 @@ import { patentsForIngredients } from "../canada/patentRegister";
 import { loadPatentRegister } from "../canada/patentRegisterStore";
 import { getFamilyWithLegal } from "../services/familyService";
 import { getUsOrangeBook } from "../us/fetch";
-import { moleculePatent, type PatentTypes } from "./entry";
+import { moleculeInfo, type PatentTypes } from "./entry";
 import type { LibraryRecord } from "./model";
 import { pickMolecule, type EpCandidate, type MoleculeFind } from "./moleculeFinder";
 import { PATENT_TYPE_LABEL } from "./patentType";
@@ -44,8 +44,19 @@ async function epMembers(epodoc: string): Promise<{ ep: string; filingDate: stri
  * through the Orange Book substance patents and Health Canada's medicinal-ingredient patents.
  */
 export async function findMoleculePatent(r: LibraryRecord, refresh = false, types?: PatentTypes): Promise<MoleculeFind> {
-  const own = moleculePatent(r, types);
-  if (own?.ep) return { ep: own.ep, via: "Patent library", confidence: "library", check: "named in the library", termEnd: null, candidates: [] };
+  const info = moleculeInfo(r, types);
+  const own = info.patent;
+  if (own?.ep)
+    return info.source === "library"
+      ? { ep: own.ep, via: "Patent library", confidence: "library", check: "named in the library", termEnd: null, candidates: [] }
+      : {
+          ep: own.ep,
+          via: info.source === "date" ? "Patent library notes (matched to the molecule date by PIT)" : "Patent library notes (claim 1 is the compound)",
+          confidence: "high",
+          check: info.source === "date" ? "ends on the library's molecule date; claim 1 checked" : "claim 1 is the compound",
+          termEnd: null,
+          candidates: [],
+        };
   const key = `${r.title}|${r.tr.molecule.raw}|${r.eu.molecule.raw}`;
   if (!refresh) {
     const hit = (await loadSaved())[key];

@@ -827,10 +827,10 @@ function LibraryPatents({
                 const role =
                   p === mol
                     ? own
-                      ? `${info.label}${info.byClaims ? " · by claim 1" : ""}`
+                      ? `${info.label}${info.source === "date" ? " · matched to the date by PIT" : info.source === "claims" ? " · claim 1, by PIT" : ""}`
                       : "Molecule patent · identified by PIT"
                     : p === info.rejected?.patent
-                      ? "Not the molecule patent (claim 1)"
+                      ? "Named as molecule patent, claim 1 is not"
                       : restrictive(p)
                         ? "Restrictive"
                         : "Not restrictive (library)";
