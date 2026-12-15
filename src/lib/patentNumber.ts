@@ -124,6 +124,14 @@ export function normalizeAnyNumber(input: string): PublicationNumber {
     const kind = wo[3] ?? null;
     return { country: "WO", number: `${year}${serial}`, kind, display: `WO${year}${serial}${kind ?? ""}`, epodoc: `WO${year}${serial}` };
   }
+  // Brazil, historical INPI numbers: "PI 0607762-5", "PI0607762", "BRPI0607762", "BRPI0607762B1"
+  // (PI patent, MU utility model, C1/C2 certificates of addition). The check digit after the dash is
+  // not part of the EPO number; the original text is kept as typed in `display`.
+  const br = /^(?:BR)?(PI|MU|MI|DI|C\d)(\d{7})(\d)?([AB]\d?)?$/.exec(compact);
+  if (br) {
+    const number = `${br[1]}${br[2]}`;
+    return { country: "BR", number, kind: br[4] ?? null, display: `BR ${br[1]} ${br[2]}${br[3] ? `-${br[3]}` : ""}${br[4] ? ` ${br[4]}` : ""}`, epodoc: `BR${number}` };
+  }
   const m = /^([A-Z]{2})\/?(\d{4,13})([A-Z]\d?)?$/.exec(compact.replace(/\//g, ""));
   if (!m || m[1] === "EP") {
     throw new InvalidPatentNumberError("Enter an EP, WO or national publication number, e.g. EP3689365, WO2010068253 or US8129385.");

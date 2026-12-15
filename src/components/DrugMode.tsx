@@ -14,6 +14,7 @@ import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister
 import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, restrictive } from "@/lib/library/entry";
 import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
+import { FutureRisks, type RiskInvention } from "./FutureRisks";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
@@ -348,6 +349,19 @@ function RecordPage({
     [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
+  // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
+  const riskInventions = useMemo<RiskInvention[]>(() => {
+    const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);
+    const list: RiskInvention[] = [];
+    if (mol?.ep) list.push({ patent: mol, role: "Molecule" });
+    else if (foundEp)
+      list.push({
+        patent: { ep: foundEp, tr: null, wo: null, tr_validity: "unknown", expiry: { text: null, year: null, date: null, tr: null, eu: null, spc: false }, flag: null, subject: "Molecule (identified by PIT)", line: "" },
+        role: "Molecule",
+      });
+    for (const p of r.patents) if (p.ep && p !== mol && restrictive(p)) list.push({ patent: p, role: "Restrictive" });
+    return list;
+  }, [info.patent, foundEp, r.patents]);
   // The library's dates against the official data loaded for this page (EPO families, EMA, MRI).
   const check = useMemo(
     () =>
@@ -366,6 +380,14 @@ function RecordPage({
       {!loading && check && check.issues.length > 0 && <LibraryCheckNotice issues={check.issues} />}
       <FactsTable rows={entry} today={today} loading={loading} moleculeLabel={info.kind === "combination" ? "Combination patent" : "Molecule patent"} />
       <EstimateTable rows={entry} today={today} loading={loading} />
+
+      <FutureRisks
+        family={family.data}
+        inventions={riskInventions}
+        areas={areas}
+        today={today}
+        loading={!molReady || (needsFamily && !family.data && !family.error)}
+      />
 
       <PatentSources
         record={r}

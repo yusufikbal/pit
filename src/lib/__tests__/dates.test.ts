@@ -22,3 +22,23 @@ describe("calendar dates (case 10)", () => {
     expect(inferDayMonthOrder(["01/02/2026"])).toBe("dmy");
   });
 });
+
+describe("Brazilian patent numbers (brief §10)", async () => {
+  const { normalizeAnyNumber, looksLikePatentNumber } = await import("../patentNumber");
+  it.each([
+    ["PI 0607762-5", "BRPI0607762", "BR PI 0607762-5"],
+    ["PI0607762", "BRPI0607762", "BR PI 0607762"],
+    ["BRPI0607762", "BRPI0607762", "BR PI 0607762"],
+    ["BRPI0607762B1", "BRPI0607762", "BR PI 0607762 B1"],
+    ["BR 11 2022 013795", "BR112022013795", "BR112022013795"],
+    ["BR112022013795A2", "BR112022013795", "BR112022013795A2"],
+  ])("%s → %s", (input, epodoc, display) => {
+    const n = normalizeAnyNumber(input);
+    expect(n.country).toBe("BR");
+    expect(n.epodoc).toBe(epodoc);
+    expect(n.display).toBe(display);
+  });
+  it("is recognised as a patent number by the search box", () => {
+    expect(looksLikePatentNumber("PI 0607762-5")).toBe(true);
+  });
+});
