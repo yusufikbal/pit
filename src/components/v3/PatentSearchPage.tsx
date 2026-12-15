@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { addMonths, formatDate } from "@/lib/dates";
 import { historyKey, saveManualCase } from "@/lib/history";
@@ -9,7 +10,7 @@ import type { LatinApplication, LatinResult } from "@/lib/latin/buildLatin";
 import type { LibraryRecord } from "@/lib/library/model";
 import type { DrugRegionPatents } from "@/lib/library/regions";
 import { patentTrLabel } from "@/lib/library/status";
-import { TARGET_LABEL, type Target } from "@/lib/search/router";
+import { TARGET_LABEL, TARGETS, type Target } from "@/lib/search/router";
 import type { GlobalRegion, GlobalResult } from "@/lib/services/globalService";
 import type { ApiErrorBody } from "@/lib/types";
 import { AppealPanel } from "../AppealPanel";
@@ -23,6 +24,7 @@ import { OPS_ACTIVITY_EVENT } from "../UsageMeter";
 import { useLibrary } from "../useLibrary";
 import { PdfButton } from "./PdfButton";
 
+const SHOWN_KEY = "pit.patent.countries.v1";
 const REGION_OF: Record<Target, GlobalRegion> = { TR: "turkey", EU: "europe", US: "us", CA: "canada", LA: "latin" };
 const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, published: 3, undetermined: 4, lapsed: 5, withdrawn: 6, refused: 7, "grant-cancelled": 8 };
 const TONE: Record<string, string> = { positive: "text-[#256B42]", negative: "text-[#A12F2F]", pending: "text-orange-text", neutral: "text-mute" };
@@ -85,6 +87,32 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   const [epExtra, setEpExtra] = useState<DrugRegionPatents | null>(null);
   const lib = useLibrary(true);
   const regions = useMemo(() => [...new Set(targets.map((t) => REGION_OF[t]))], [targets]);
+  // Countries shown in the status table: from the address (?c=TR,EU), else this browser's last choice.
+  const [shown, setShown] = useState<Target[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const fromUrl = new URL(window.location.href).searchParams.get("c");
+      const saved = fromUrl ? fromUrl.split(",") : (JSON.parse(localStorage.getItem(SHOWN_KEY) ?? "[]") as string[]);
+      return TARGETS.filter((t) => saved.includes(t));
+    } catch {
+      return [];
+    }
+  });
+  const [open, setOpen] = useState(true);
+  const toggle = (t: Target) => {
+    const next = shown.includes(t) ? shown.filter((x) => x !== t) : TARGETS.filter((x) => x === t || shown.includes(x));
+    setShown(next);
+    setOpen(true);
+    try {
+      localStorage.setItem(SHOWN_KEY, JSON.stringify(next));
+      const url = new URL(window.location.href);
+      if (next.length) url.searchParams.set("c", next.join(","));
+      else url.searchParams.delete("c");
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* not kept */
+    }
+  };
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -135,14 +163,14 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
 
   const d = state.data;
   const europe = d.europe?.ok ? d.europe.data : null;
-  const table: Row[] = [];
-  const notes: string[] = [];
+  const allRows: Row[] = [];
+  const allNotes: [Target, string][] = [];
   if (targets.includes("TR")) {
     const tr = rowsFor(d.turkey, { TR: "Türkiye" }, "EPO family (INPADOC)");
     const nat = epExtra?.national?.TR;
-    if (tr.rows.length) table.push(...tr.rows);
+    if (tr.rows.length) allRows.push(...tr.rows);
     else if (nat && nat.state !== "no-report")
-      table.push({
+      allRows.push({
         key: "TR",
         country: "Türkiye",
         patent: `${europe?.patent.publicationNumber ?? ep ?? d.number} (TR)`,
@@ -154,9 +182,9 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
         related: 0,
       });
     else if (inLibrary.length)
-      table.push({ key: "TR", country: "Türkiye", patent: inLibrary[0].tr, status: "Library", tone: "text-ink", term: "—", extra: "From the drug library (no Turkish record in the EPO data)", source: "Drug library", related: 0 });
+      allRows.push({ key: "TR", country: "Türkiye", patent: inLibrary[0].tr, status: "Library", tone: "text-ink", term: "—", extra: "From the drug library (no Turkish record in the EPO data)", source: "Drug library", related: 0 });
     else
-      table.push({
+      allRows.push({
         key: "TR",
         country: "Türkiye",
         patent: "No Turkish record",
@@ -171,12 +199,12 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
         source: "EPO family (INPADOC)",
         related: 0,
       });
-    if (tr.error) notes.push(`Türkiye: ${tr.error}`);
+    if (tr.error) allNotes.push(["TR", `Türkiye: ${tr.error}`]);
   }
   if (targets.includes("EU")) {
     if (europe) {
       const spc = epExtra?.spc.filter((s) => s.state === "granted").map((s) => s.country) ?? [];
-      table.push({
+      allRows.push({
         key: "EU",
         country: "European Union (EP)",
         patent: europe.patent.publicationNumber,
@@ -187,7 +215,7 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
         source: "European Patent Register (EPO)",
         related: 0,
       });
-    } else notes.push(`Europe: ${d.europe && !d.europe.ok ? d.europe.error.message : "no EP in the family"}`);
+    } else allNotes.push(["EU", `Europe: ${d.europe && !d.europe.ok ? d.europe.error.message : "no EP in the family"}`]);
   }
   for (const [t, part, countries, source] of [
     ["US", d.us, { US: "United States" }, "EPO family + FDA Orange Book"],
@@ -196,10 +224,16 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   ] as const) {
     if (!targets.includes(t)) continue;
     const r = rowsFor(part, countries, source);
-    table.push(...r.rows);
-    if (r.none.length) notes.push(`No family member in the EPO data: ${r.none.join(", ")} (national registers not searched).`);
-    if (r.error) notes.push(`${TARGET_LABEL[t]}: ${r.error}`);
+    allRows.push(...r.rows);
+    if (r.none.length) allNotes.push([t, `No family member in the EPO data: ${r.none.join(", ")} (national registers not searched).`]);
+    if (r.error) allNotes.push([t, `${TARGET_LABEL[t]}: ${r.error}`]);
   }
+
+  // Only the countries chosen above the table (none: the table asks for a choice).
+  const targetOf = (key: string): Target => (key === "TR" || key === "EU" || key === "US" || key === "CA" ? key : "LA");
+  const table = allRows.filter((r) => shown.includes(targetOf(r.key)));
+  const notes = allNotes.filter(([t]) => shown.includes(t)).map(([, n]) => n);
+  const pdfScope = shown.length ? shown : targets;
 
   return (
     <div>
@@ -213,7 +247,7 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
                 module: "PIT Patent Search",
                 title: d.number,
                 subtitle: [europe?.patent.title, europe?.patent.proprietors[0]?.name, ep && ep !== d.number ? `European patent of the family: ${ep}` : null].filter(Boolean).join(" · "),
-                scope: targets.length === 5 ? "All target countries" : targets.map((t) => TARGET_LABEL[t]).join(", "),
+                scope: pdfScope.length === 5 ? "All target countries" : pdfScope.map((t) => TARGET_LABEL[t]).join(", "),
                 fileName: `PIT-${d.number}`,
                 blocks: [
                   ...(europe
@@ -242,9 +276,9 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
                       { title: "Term ends", width: 14 },
                       { title: "Extension · listing · source", width: 34 },
                     ],
-                    rows: table.map((r) => [r.country, r.patent, r.status + (r.related ? ` (+${r.related} related)` : ""), r.term, `${r.extra} · ${r.source}`]),
+                    rows: (shown.length ? table : allRows).map((r) => [r.country, r.patent, r.status + (r.related ? ` (+${r.related} related)` : ""), r.term, `${r.extra} · ${r.source}`]),
                   },
-                  ...(notes.length ? [{ kind: "list" as const, items: notes }] : []),
+                  ...((shown.length ? notes : allNotes.map(([, n]) => n)).length ? [{ kind: "list" as const, items: shown.length ? notes : allNotes.map(([, n]) => n) }] : []),
                   ...(inLibrary.length
                     ? [
                         { kind: "heading" as const, text: "In the drug library" },
@@ -265,44 +299,71 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
 
       <div className="mx-auto max-w-6xl space-y-5 px-5 py-6 sm:px-8">
         <section aria-label="Status in the target countries" className="rounded-[8px] border border-line bg-white">
-          <h2 className="border-b border-line px-4 py-3 text-[16px] font-semibold text-ink">Status in the target countries</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-[14px]">
-              <thead className="bg-sand text-[11.5px] font-semibold tracking-[0.06em] text-mute uppercase">
-                <tr>
-                  <th className="px-4 py-2">Country</th>
-                  <th className="px-3 py-2">Patent / application</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Term ends</th>
-                  <th className="px-3 py-2">Extension · listing</th>
-                </tr>
-              </thead>
-              <tbody>
-                {table.map((r) => (
-                  <tr key={r.key} className="border-t border-line align-top">
-                    <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">
-                      {r.country}
-                    </th>
-                    <td className="px-3 py-2.5 whitespace-nowrap">{r.patent}</td>
-                    <td className={`px-3 py-2.5 ${r.tone}`}>
-                      {r.status}
-                      {r.related > 0 && <span className="block text-[12px] text-mute">+{r.related} related (other application)</span>}
-                    </td>
-                    <td className="px-3 py-2.5 tabular">{r.term}</td>
-                    <td className="px-3 py-2.5 text-[12.5px] text-mute">
-                      {r.extra}
-                      <span className="block text-[11.5px]">{r.source}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex items-center gap-2 text-[16px] font-semibold text-ink">
+              <ChevronDown className={`size-4 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
+              Status in the target countries
+            </button>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Countries to show">
+              {TARGETS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={shown.includes(t)}
+                  onClick={() => toggle(t)}
+                  className={`rounded-[8px] border px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                    shown.includes(t) ? "border-orange bg-orange text-white" : "border-black/15 bg-white text-ink hover:border-orange"
+                  }`}
+                >
+                  {TARGET_LABEL[t]}
+                </button>
+              ))}
+            </div>
           </div>
-          {notes.map((n) => (
-            <p key={n} className="border-t border-line px-4 py-2 text-[12.5px] text-mute">
-              {n}
-            </p>
-          ))}
+          {open &&
+            (shown.length ? (
+              <>
+                <div className="overflow-x-auto border-t border-line">
+                  <table className="w-full min-w-[820px] text-left text-[14px]">
+                    <thead className="bg-sand text-[11.5px] font-semibold tracking-[0.06em] text-mute uppercase">
+                      <tr>
+                        <th className="px-4 py-2">Country</th>
+                        <th className="px-3 py-2">Patent / application</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Term ends</th>
+                        <th className="px-3 py-2">Extension · listing</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {table.map((r) => (
+                        <tr key={r.key} className="border-t border-line align-top">
+                          <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">
+                            {r.country}
+                          </th>
+                          <td className="px-3 py-2.5 whitespace-nowrap">{r.patent}</td>
+                          <td className={`px-3 py-2.5 ${r.tone}`}>
+                            {r.status}
+                            {r.related > 0 && <span className="block text-[12px] text-mute">+{r.related} related (other application)</span>}
+                          </td>
+                          <td className="px-3 py-2.5 tabular">{r.term}</td>
+                          <td className="px-3 py-2.5 text-[12.5px] text-mute">
+                            {r.extra}
+                            <span className="block text-[11.5px]">{r.source}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {notes.map((n) => (
+                  <p key={n} className="border-t border-line px-4 py-2 text-[12.5px] text-mute">
+                    {n}
+                  </p>
+                ))}
+              </>
+            ) : (
+              <p className="border-t border-line px-4 py-3 text-[14px] text-mute">Choose the countries to show.</p>
+            ))}
         </section>
 
         {inLibrary.length > 0 && (

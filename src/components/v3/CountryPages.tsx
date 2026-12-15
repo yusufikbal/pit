@@ -95,11 +95,6 @@ export function CountryPages({
 
   return (
     <section aria-label="Countries" className="space-y-4">
-      {report && (
-        <div className="flex justify-end">
-          <PdfButton disabled={loading} build={() => drugReport(rows, focus, coverage, today, moleculeLabel, report)} />
-        </div>
-      )}
       {rows.length > 1 && (
       <div role="tablist" aria-label="Country" className="flex flex-wrap gap-1.5">
         {rows.map((r) => (
@@ -120,9 +115,12 @@ export function CountryPages({
       )}
 
       <article className="rounded-[10px] border border-line bg-white">
-        <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3">
-          <h2 className="text-[20px] font-semibold text-ink">{row.label}</h2>
-          {loading && <span className="animate-pulse text-[12.5px] text-mute">Sources still loading — values may change</span>}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-[20px] font-semibold text-ink">{row.label}</h2>
+            {loading && <span className="animate-pulse text-[12.5px] text-mute">Sources still loading — values may change</span>}
+          </div>
+          {report && <PdfButton disabled={loading} build={() => drugReport(rows, focus, coverage, today, moleculeLabel, report)} />}
         </header>
 
         <dl className="px-5">
