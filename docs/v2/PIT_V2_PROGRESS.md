@@ -119,3 +119,13 @@ registers, Latin American term extensions); Türkiye has no SPC system.
   A Health Canada listing / CSP resting on a patent the EPO data shows as lapsed is flagged, not trusted.
 - Latin American data protection: legal rule and basis where PIT has one (`jurisdictions/dataProtection.ts`).
 - Library differences of up to 7 days are not reported; library issues are listed only on /library.
+
+## Two modules, country first, PDF, Türkiye products (15.12.2026)
+
+- PIT Advisor removed; a typed question opens Drug Search for the drug and country it names.
+- Drug Search always asks the country first (world map; Latin America as one group or per country).
+- PDF download (text PDF, Noto Sans embedded) for each Drug Search country result and each Patent Search result.
+- Türkiye products: weekly TİTCK "Ruhsatlı Beşeri Tıbbi Ürünler Listesi", read automatically
+  (`src/lib/turkey`), stored as a copy in Blob storage; the copy is used when TİTCK cannot be read.
+- Türkiye data exclusivity: 6 years from the first authorisation in the Customs Union (EU or TR).
+- Blocking patents link to Patent Search; MRI wording and the Excel row number removed from the pages.

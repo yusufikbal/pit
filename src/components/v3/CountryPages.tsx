@@ -281,7 +281,7 @@ function drugReport(
           { title: "Ends", width: 14 },
           { title: "PIT assessment", width: 40 },
         ],
-        rows: row.blockers.map((b) => [b.id, b.what || "Patent", show(b.end), `${STATUS[b.status].label} — ${b.note}`]),
+        rows: row.blockers.map((b) => [b.id, b.what || "Patent", show(b.end), b.note.toLowerCase().startsWith(STATUS[b.status].label.toLowerCase()) ? b.note : `${STATUS[b.status].label} — ${b.note}`]),
       });
     else blocks.push({ kind: "text", text: "None found in the library, the patent families or the national listings PIT reads." });
     if (row.cleared.length) {
