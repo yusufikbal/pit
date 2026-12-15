@@ -34,7 +34,7 @@ export interface FocusInput {
   mri: MriProduct[];
   mriFirst: MriProduct | null;
   us: { data: UsResult | null; failed: boolean };
-  canada: { data: CanadaRegulatory | null; listed: ListedPatent[] | null; failed: boolean; asOf: string | null; live: boolean };
+  canada: { data: CanadaRegulatory | null; listed: ListedPatent[] | null; failed: boolean; asOf: string | null; live: boolean; lapsed?: Map<string, string | null> };
 }
 
 /** SPC or other term extension of the molecule patent in one country. */
@@ -78,6 +78,13 @@ export function extensionCell(x: FocusInput): FocusCell {
     if (!csp.length) return cell("No CSP on record", "mute", [src]);
     const issued = csp.filter((m) => /issued/i.test(m.row.status ?? ""));
     const best = (issued.length ? issued : csp).map((m) => m.row).sort((a, b) => ((a.ends ?? "") < (b.ends ?? "") ? 1 : -1))[0];
+    const lapsedOn = x.canada.lapsed?.get(best.patent.replace(/\D/g, ""));
+    if (issued.length && x.canada.lapsed?.has(best.patent.replace(/\D/g, "")))
+      return cell(`CSP until ${show(best.ends)} — effect not confirmed`, "warn", [
+        src,
+        [best.csp, `${best.status ?? "status not stated"} · patent ${best.patent} · ${show(best.begins)} – ${show(best.ends)}`],
+        ["Conflict", `The EPO data shows patent ${best.patent} lapsed${lapsedOn ? ` on ${show(lapsedOn)}` : ""}. A CSP takes effect when the patent's term ends; whether it has effect for a lapsed patent must be checked with CIPO.`],
+      ], `patent ${best.patent} lapsed${lapsedOn ? ` ${show(lapsedOn)}` : ""}`);
     return cell(
       issued.length ? `CSP until ${show(best.ends)}` : `CSP ${(best.status ?? "status not stated").toLowerCase()}`,
       issued.length ? "ink" : "warn",

@@ -438,6 +438,17 @@ function RecordPage({
     }
     return out;
   }, [entry, family.data, family.error, eu, mri.data, us.data, us.error, hc.data, hcReg.data]);
+  // Canadian patents the EPO data shows as lapsed (number → effective date).
+  const caLapsed = useMemo(() => {
+    const m = new Map<string, string | null>();
+    for (const f of family.data ?? [])
+      for (const a of f.canada)
+        if (/lapsed|expired/i.test(a.status.code + a.status.label) && a.status.code !== "granted") {
+          const eff = /Effective DATE\s+(\d{4})(\d{2})(\d{2})/.exec(a.lastEvent?.text.join(" ") ?? "");
+          m.set(a.applicationNumber.replace(/\D/g, ""), eff ? `${eff[1]}-${eff[2]}-${eff[3]}` : a.status.date);
+        }
+    return m;
+  }, [family.data]);
   // SPC / extension and product on the market, per country row.
   const focus = useMemo(() => {
     const usForm = us.data ? forRouteGroup(us.data, recordRouteGroup(r)) : null;
@@ -453,12 +464,19 @@ function RecordPage({
         mri: mriProducts,
         mriFirst: mriFirst?.product ?? null,
         us: { data: usForm, failed: !!us.error },
-        canada: { data: canada, listed: hcReg.data?.patents ?? (hcReg.loaded ? [] : null), failed: !!hc.error, asOf: hc.data?.csp.asOf ?? null, live: hc.data?.source === "live" },
+        canada: {
+          data: canada,
+          listed: hcReg.data?.patents ?? (hcReg.loaded ? [] : null),
+          failed: !!hc.error,
+          asOf: hc.data?.csp.asOf ?? null,
+          live: hc.data?.source === "live",
+          lapsed: caLapsed,
+        },
       };
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed]);
   // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
   const riskInventions = useMemo<RiskInvention[]>(() => {
     const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);

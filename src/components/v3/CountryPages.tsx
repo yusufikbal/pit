@@ -60,6 +60,7 @@ export function CountryPages({
   moleculeLabel: string;
   notes?: string[];
 }) {
+  const [all, setAll] = useState(false);
   const [key, setKey] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     return new URL(window.location.href).searchParams.get("c") ?? "";
@@ -71,6 +72,7 @@ export function CountryPages({
   }, [row, key]);
   const pick = (k: string) => {
     setKey(k);
+    setAll(false);
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("c", k);
@@ -155,7 +157,7 @@ export function CountryPages({
           </h3>
           {row.blockers.length ? (
             <ul className="mt-2 divide-y divide-line">
-              {row.blockers.map((b, i) => (
+              {(all ? row.blockers : row.blockers.slice(0, 8)).map((b, i) => (
                 <li key={`${b.id}-${i}`} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[150px_1fr_110px_120px] sm:items-baseline">
                   <span className="text-[14px] font-medium text-ink tabular">{b.id}</span>
                   <span className="text-[13.5px] text-ink">
@@ -171,6 +173,11 @@ export function CountryPages({
             </ul>
           ) : (
             <p className="mt-1 text-[13.5px] text-mute">{loading ? "Still loading." : "None found in the library, the patent families or the national listings PIT reads."}</p>
+          )}
+          {row.blockers.length > 8 && (
+            <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[13px] font-medium text-orange-text hover:underline">
+              {all ? "Show the 8 longest-running" : `Show all ${row.blockers.length}`}
+            </button>
           )}
           {row.cleared.length > 0 && (
             <details className="mt-3">
