@@ -77,6 +77,10 @@ export function SiteFooter() {
           PIT Search Engine · Not legal advice ·{" "}
           <a href="/status" className={footLink}>
             System status
+          </a>{" "}
+          ·{" "}
+          <a href="/admin/coverage" className={footLink}>
+            Data coverage
           </a>
         </p>
       </div>

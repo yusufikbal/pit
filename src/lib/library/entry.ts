@@ -37,6 +37,30 @@ export interface Fact {
   source: string;
 }
 
+/**
+ * How a value is known (shown beside every date):
+ * OFFICIAL     stated by an official source
+ * CALCULATED   computed from official inputs with the applicable rule (e.g. filing + 20 years)
+ * ESTIMATED    rests on an assumption or missing input
+ * UNVERIFIED   not checked against an official source (e.g. library only)
+ * CONFLICTING  sources disagree and the conflict is not resolved
+ * NOT_APPLICABLE  the protection does not exist here (official rule)
+ */
+export type Verification = "OFFICIAL" | "CALCULATED" | "ESTIMATED" | "UNVERIFIED" | "CONFLICTING" | "NOT_APPLICABLE";
+
+/** The verification status of a fact, from where it comes from. */
+export function verificationOf(f: Fact): Verification {
+  const src = f.source;
+  if (/conflict|effect not confirmed/i.test(src)) return "CONFLICTING";
+  if (f.state === "none" && /no regulatory data protection|no data exclusivity|none for human|no spc system|not applicable/i.test(src)) return "NOT_APPLICABLE";
+  if (f.state === "unknown") return "UNVERIFIED";
+  if (/at the latest|estimate|possibly|assumed/i.test(src)) return "ESTIMATED";
+  if (/register of innovative drugs: data protection ends|orange book|protected (entities|chemical)|INVIMA ·|SRS El Salvador|INPADOC P(G25|GFP)|lapsed|MKLA|CSP register|Patent Register/i.test(src)) return "OFFICIAL";
+  if (/\+ ?\d+ years|filing|EPO family|EMA:|MRI:|first customs union/i.test(src)) return "CALCULATED";
+  if (/^Library/i.test(src)) return "UNVERIFIED";
+  return f.state === "none" || f.state === "ended" ? "OFFICIAL" : "UNVERIFIED";
+}
+
 export interface EntryCase {
   /** ISO date or a year; null with `unknown` false means generic entry is open now. */
   date: string | null;
@@ -847,13 +871,27 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
         if (!n || !seen.has(n)) others.push(c);
       }
     }
-    const base = latest((canada?.dataProtection ?? []).map((m) => ({ date: addMonths(m.row.noc, 96), drug: m.row.drug })));
+    // The register states the end of data protection itself (paediatric extension included); NOC + 8 years only when it does not.
+    const base = latest(
+      (canada?.dataProtection ?? []).map((m) => ({
+        date: m.row.ends && /^\d{4}-\d{2}-\d{2}$/.test(m.row.ends) ? m.row.ends : addMonths(m.row.noc, 96),
+        drug: m.row.drug,
+        official: !!(m.row.ends && /^\d{4}-\d{2}-\d{2}$/.test(m.row.ends)),
+        noc: m.row.noc,
+        pediatric: m.row.pediatric,
+      })),
+    );
     // A copy is still useful when canada.ca cannot be read, with its date beside the value (case 13).
     const fresh = canadaFreshness?.source === "snapshot" ? ` · PIT copy of ${canadaFreshness.asOf ? formatDate(canadaFreshness.asOf) : "an earlier date"} (live source unavailable)` : "";
     const dp = !canada
       ? unknown("Health Canada register not loaded")
       : base
-        ? fact(base.date, `Health Canada: ${base.drug} + 8 years${fresh}`)
+        ? fact(
+            base.date,
+            base.official
+              ? `Health Canada Register of Innovative Drugs: data protection ends (${base.drug}, NOC ${formatDate(base.noc)}${base.pediatric ? ", paediatric extension" : ""})${fresh}`
+              : `Health Canada: ${base.drug} NOC ${formatDate(base.noc)} + 8 years${fresh}`,
+          )
         : canadaFreshness?.source === "snapshot"
           ? unknown(`Not in PIT's copy of the Register of Innovative Drugs${fresh}`)
           : none("Not in the Register of Innovative Drugs");

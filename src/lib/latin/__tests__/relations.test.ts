@@ -34,7 +34,19 @@ describe("case 3 / 6: US term reference", () => {
     const us = buildLatinResult(fam, "EP4106724", "4106724", new Date("2026-12-15"), "us");
     const a = [...us.direct, ...us.related][0];
     expect(a.termEnd).toBe("2041-02-17");
-    expect(a.termBasis).toMatch(/international filing date \(PCT\)/);
+    expect(a.termBasis).toMatch(/earliest PCT filing date/);
+  });
+
+  it("a continuation runs from its US non-provisional parent; a provisional (kind P) does not count", async () => {
+    const { termReference } = await import("../buildLatin");
+    const cont = member(["US", "2026123456"], ["US", "202618765432", "2026-07-10"], [
+      ({ country: "US", docNumber: "201962812345", kind: "P", date: "2019-03-01" } as never),
+      ({ country: "US", docNumber: "202016774666", kind: "A", date: "2020-01-28" } as never),
+    ]);
+    expect(termReference([cont], "US")).toMatchObject({ date: "2020-01-28" });
+    expect(termReference([cont], "US").basis).toMatch(/US non-provisional parent/);
+    const onlyProvisional = member(["US", "2020999"], ["US", "202016774666", "2020-01-28"], [({ country: "US", docNumber: "201962812345", kind: "P", date: "2019-03-01" } as never)]);
+    expect(termReference([onlyProvisional], "US").date).toBe("2020-01-28");
   });
 });
 

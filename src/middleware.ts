@@ -9,8 +9,25 @@ import { sessionSecret, verifySession } from "@/lib/auth/session";
  */
 const PUBLIC = new Set(["/login", "/api/auth/login", "/api/auth/logout"]);
 
+/** Vercel cron calls carry "Authorization: Bearer <CRON_SECRET>"; compared in constant time. */
+function cronAllowed(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret || secret.length < 16) return false;
+  const got = req.headers.get("authorization") ?? "";
+  const want = `Bearer ${secret}`;
+  if (got.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return diff === 0;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  if (pathname.startsWith("/api/cron/")) {
+    return cronAllowed(req)
+      ? NextResponse.next()
+      : NextResponse.json({ ok: false, error: { code: "AUTH_REQUIRED", message: "Not allowed." } }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
   const secret = sessionSecret();
   const session = secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
 

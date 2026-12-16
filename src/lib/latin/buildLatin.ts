@@ -272,9 +272,21 @@ export function termReference(members: FamilyMember[], country: string): { date:
     .filter((p) => p.country === "WO" && p.date)
     .map((p) => p.date!)
     .sort()[0];
-  const usNote = country === "US" ? " (estimate: US parent applications, PTA, PTE, terminal disclaimers not included)" : "";
-  if (pct && (!own || pct < own)) return { date: pct, basis: `international filing date (PCT) + 20 years${usNote}` };
-  return { date: own, basis: own ? `filing date + 20 years${usNote}` : null };
+  if (country === "US") {
+    // 35 U.S.C. 154(a)(2): 20 years from the earliest US non-provisional or PCT application whose
+    // benefit is claimed (continuations, divisionals). Provisional (kind P) and foreign priorities do not count.
+    const parent = members
+      .flatMap((m) => m.priorities)
+      .filter((p) => p.date && ((p.country === "US" && p.kind !== "P") || p.country === "WO"))
+      .map((p) => ({ date: p.date!, pct: p.country === "WO" }))
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    const note = " (estimate: PTA, PTE and terminal disclaimers not included)";
+    if (parent && (!own || parent.date < own))
+      return { date: parent.date, basis: `earliest ${parent.pct ? "PCT" : "US non-provisional parent"} filing date + 20 years${note}` };
+    return { date: own, basis: own ? `filing date + 20 years${note}` : null };
+  }
+  if (pct && (!own || pct < own)) return { date: pct, basis: "international filing date (PCT) + 20 years" };
+  return { date: own, basis: own ? "filing date + 20 years" : null };
 }
 
 function displayApplication(d: DocRef | null, fallback: string): string {
