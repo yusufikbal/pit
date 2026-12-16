@@ -1,0 +1,31 @@
+# Weekly refresh of official data-protection lists (INVIMA Colombia, SRS El Salvador):
+# finds the newest edition on the official site, compares its checksum, parses it, records what
+# changed and commits the new copy (Vercel then redeploys). A failed run keeps the previous copy.
+name: Official lists
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Refresh lists
+        run: python3 -I scripts/update-protected-lists.py refresh
+      - name: Commit new copies
+        run: |
+          if git diff --quiet -- src/lib/jurisdictions; then echo "No change."; exit 0; fi
+          git config user.name "pit-bot"
+          git config user.email "pit-bot@users.noreply.github.com"
+          git add src/lib/jurisdictions/protectedLists.json src/lib/jurisdictions/protectedListsChanges.json
+          git commit -m "Official lists: weekly refresh"
+          git push
