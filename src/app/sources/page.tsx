@@ -11,7 +11,7 @@ import { REGISTRY_VERSION, SOURCES as REGISTRY_SOURCES } from "@/lib/jurisdictio
 export const metadata: Metadata = { title: "Sources — PIT", robots: { index: false, follow: false } };
 
 /** One source in a cell: automatic (PIT reads it), rule (written law PIT applies) or none (not available). */
-type S = { name: string; href?: string; kind: "auto" | "rule" | "none"; note?: string };
+type S = { name: string; href?: string; kind: "auto" | "copy" | "rule" | "none"; note?: string };
 
 const OPS = "https://www.epo.org/en/searching-for-patents/data/web-services/ops";
 const EPO_FAMILY: S = { name: "EPO INPADOC family and legal events", href: OPS, kind: "auto", note: "each search" };
@@ -81,7 +81,10 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
     country: "Colombia",
     patents: [EPO_FAMILY, { name: "SIC register", kind: "none" }],
     products: [{ name: "INVIMA Código Único de Medicamentos (datos.gov.co)", href: "https://www.datos.gov.co/d/i7cb-raxc", kind: "auto", note: "daily" }],
-    protection: [{ name: "5 years from approval", kind: "rule", note: "Decree 2085/2002" }],
+    protection: [
+      { name: "INVIMA list of protected chemical entities", href: "https://www.invima.gov.co/biblioteca/download/136499", kind: "copy", note: "list of 31.10.2024" },
+      { name: "5 years from approval", kind: "rule", note: "Decree 2085/2002" },
+    ],
     extension: [{ name: "Not available", kind: "none" }],
   },
   {
@@ -119,6 +122,7 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
 
 const BADGE: Record<S["kind"], { label: string; tone: string }> = {
   auto: { label: "Automatic", tone: "bg-[#E8F3EC] text-[#256B42]" },
+  copy: { label: "PIT copy", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
   rule: { label: "Rule", tone: "bg-[#E9EEF3] text-ink" },
   none: { label: "Not available", tone: "bg-sand text-mute" },
 };
@@ -159,6 +163,7 @@ export default function SourcesPage() {
         <h1 className="text-[36px] font-medium tracking-[-0.02em] text-ink">Sources</h1>
         <p className="mt-2 max-w-3xl text-[15px] text-mute">
           What PIT reads for each target country. <b className="font-semibold text-ink">Automatic</b>: read by PIT from the official source.{" "}
+          <b className="font-semibold text-ink">PIT copy</b>: an official list (PDF) PIT has read, with its date.{" "}
           <b className="font-semibold text-ink">Rule</b>: written law PIT applies to an official date. <b className="font-semibold text-ink">Not available</b>: no
           automated access yet — PIT says so on the page instead of guessing.
         </p>

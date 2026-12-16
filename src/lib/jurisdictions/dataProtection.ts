@@ -1,3 +1,7 @@
+import { formatDate } from "../dates";
+import { innKey } from "../inn";
+import lists from "./protectedLists.json";
+
 /**
  * Regulatory data protection for new (small-molecule) human medicines in Latin America: the legal
  * rule and its basis. The start date (local marketing approval) is not in PIT's sources, so the
@@ -26,3 +30,29 @@ export const LA_DATA_PROTECTION: Record<string, DataProtectionRule> = {
   SV: { years: 5, rule: "5 years from approval in El Salvador", basis: CAFTA },
   NI: { years: 5, rule: "5 years from approval in Nicaragua", basis: CAFTA },
 };
+
+type ListRow = { file: string; inn: string; product: string; start: string | null; end: string | null; status: "protected" | "under-study" };
+type ProtectedList = { asOf: string; source: string; url: string; rows: ListRow[] };
+const LISTS = lists as Record<string, ProtectedList>;
+
+/**
+ * Data protection from a regulator's official list of protected entities (e.g. INVIMA's list under
+ * Decree 2085/2002), matched by active ingredient(s). null when the country has no such list.
+ */
+export function protectedEntity(
+  country: string,
+  ingredients: string[],
+): { state: "date" | "none" | "unknown"; date: string | null; source: string } | null {
+  const list = LISTS[country];
+  if (!list) return null;
+  const want = ingredients.map(innKey).sort().join("+");
+  const rows = list.rows.filter((r) => r.inn.split(/\s*\+\s*/).map(innKey).sort().join("+") === want);
+  const asOf = `as of ${formatDate(list.asOf)}`;
+  const granted = rows.filter((r) => r.status === "protected" && r.end).sort((a, b) => b.end!.localeCompare(a.end!));
+  if (granted.length) {
+    const g = granted[0];
+    return { state: "date", date: g.end, source: `${list.source}, ${asOf}: ${formatDate(g.start!)} – ${formatDate(g.end!)} · ${g.product}` };
+  }
+  if (rows.length) return { state: "unknown", date: null, source: `${list.source}, ${asOf}: requested, under study — 5 years from approval if granted` };
+  return { state: "none", date: null, source: `Not in ${list.source}, ${asOf} (later approvals not covered)` };
+}

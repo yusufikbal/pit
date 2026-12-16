@@ -23,7 +23,7 @@ import type { PatentTypeInfo } from "./patentType";
 import { patentEnd } from "./status";
 import { forRouteGroup, recordRouteGroup } from "./productForm";
 import { futureRisk } from "../jurisdictions/futureRisk";
-import { LA_DATA_PROTECTION } from "../jurisdictions/dataProtection";
+import { LA_DATA_PROTECTION, protectedEntity } from "../jurisdictions/dataProtection";
 import type { NationalStatus } from "../epo/nationalStatus";
 import { PATENT_TYPE_LABEL } from "./patentType";
 
@@ -894,7 +894,10 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
         : (molFam && counterpartFact(molFam.latin.filter((a) => a.country === cc), molName)) ?? none(`The molecule patent's family has no member in ${name} (EPO data)`);
       const others = familyOthers(family, restrictiveEps, cc, (f) => f.latin, today, mol?.ep ?? null, labels);
       const rule = LA_DATA_PROTECTION[cc];
-      const dp: Fact = !rule
+      const listed = protectedEntity(cc, r.ingredients);
+      const dp: Fact = listed
+        ? listed
+        : !rule
         ? unknown("No national source for data protection")
         : rule.years === null
           ? none(`${rule.rule} (${rule.basis})`)
