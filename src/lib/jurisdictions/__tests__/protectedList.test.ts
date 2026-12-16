@@ -21,3 +21,11 @@ describe("INVIMA protected entities (Colombia)", () => {
     expect(protectedEntity("MX", ["Semaglutide"])).toBeNull();
   });
 });
+
+describe("SRS protected products (El Salvador)", () => {
+  it("finds the ingredient inside the list text, with the official end date", () => {
+    expect(protectedEntity("SV", ["Binimetinib"])!.date).toBe("2028-03-09");
+    expect(protectedEntity("SV", ["Netarsudil"])!.date).toBe("2031-02-19");
+    expect(protectedEntity("SV", ["Semaglutide"])!.state).toBe("none");
+  });
+});

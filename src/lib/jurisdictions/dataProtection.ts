@@ -32,7 +32,8 @@ export const LA_DATA_PROTECTION: Record<string, DataProtectionRule> = {
 };
 
 type ListRow = { file: string; inn: string; product: string; start: string | null; end: string | null; status: "protected" | "under-study" };
-type ProtectedList = { asOf: string; source: string; url: string; rows: ListRow[] };
+/** "exact": the row's ingredients are exactly the record's; "contains": the row text contains every ingredient. */
+type ProtectedList = { asOf: string; source: string; url: string; match?: "exact" | "contains"; rows: ListRow[] };
 const LISTS = lists as Record<string, ProtectedList>;
 
 /**
@@ -46,12 +47,20 @@ export function protectedEntity(
   const list = LISTS[country];
   if (!list) return null;
   const want = ingredients.map(innKey).sort().join("+");
-  const rows = list.rows.filter((r) => r.inn.split(/\s*[+/]\s*/).map(innKey).sort().join("+") === want);
+  const keys = ingredients.map(innKey);
+  const rows = list.rows.filter((r) => {
+    if (list.match === "contains") {
+      const words = new Set(r.inn.split(/[\s,/+()]+/).map(innKey).filter(Boolean));
+      const text = ` ${[...words].join(" ")} `;
+      return keys.every((k) => text.includes(` ${k} `));
+    }
+    return r.inn.split(/\s*[+/]\s*/).map(innKey).sort().join("+") === want;
+  });
   const asOf = `as of ${formatDate(list.asOf)}`;
   const granted = rows.filter((r) => r.status === "protected" && r.end).sort((a, b) => b.end!.localeCompare(a.end!));
   if (granted.length) {
     const g = granted[0];
-    return { state: "date", date: g.end, source: `${list.source}, ${asOf}: ${formatDate(g.start!)} – ${formatDate(g.end!)} · ${g.product}` };
+    return { state: "date", date: g.end, source: `${list.source}, ${asOf}: ${g.start ? `${formatDate(g.start)} – ` : "until "}${formatDate(g.end!)}${g.product ? ` · ${g.product}` : ` · ${g.file}`}` };
   }
   if (rows.length) return { state: "unknown", date: null, source: `${list.source}, ${asOf}: requested, under study — 5 years from approval if granted` };
   return { state: "none", date: null, source: `Not in ${list.source}, ${asOf} (later approvals not covered)` };

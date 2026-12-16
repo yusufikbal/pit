@@ -3,6 +3,7 @@
   "asOf": "2026-09-30",
   "source": "INVIMA · entidades químicas con información no divulgada protegida (Decreto 2085 de 2002)",
   "url": "https://www.invima.gov.co/biblioteca/download/146152",
+  "match": "exact",
   "rows": [
    {
     "file": "20165217",
@@ -1323,6 +1324,302 @@
     "start": null,
     "end": null,
     "status": "under-study"
+   }
+  ]
+ },
+ "SV": {
+  "asOf": "2026-03-31",
+  "source": "SRS El Salvador · productos farmacéuticos con protección de datos de prueba",
+  "url": "https://www.srs.gob.sv/wp-content/uploads/2026/03/Listado-de-moleculas-con-proteccion-de-datos-Marzo-2026.pdf",
+  "match": "contains",
+  "rows": [
+   {
+    "file": "BL100024102024",
+    "inn": "POLISACÁRIDO DEL SEROTIPO 1, 3, 4, 5, 6A, 6B, 7F, 8, 9V, 10A, 11A, 12F, 14, 15B, 18C, 19A, 19F, 22F, 23F, 33F Antígeno F",
+    "product": "",
+    "start": null,
+    "end": "2029-10-24",
+    "status": "protected"
+   },
+   {
+    "file": "BL100121112024",
+    "inn": "estabilizado en prefusión del subgrupo A del Virus Respiratorio Sincitial, Antígeno F estabilizado en prefusión del subgrupo B del",
+    "product": "",
+    "start": null,
+    "end": "2029-11-21",
+    "status": "protected"
+   },
+   {
+    "file": "BT001010042025",
+    "inn": "Virus Respiratorio Sincitial NONACOG BETA PEGOL",
+    "product": "",
+    "start": null,
+    "end": "2030-04-10",
+    "status": "protected"
+   },
+   {
+    "file": "BT001110042025",
+    "inn": "NONACOG BETA PEGOL",
+    "product": "",
+    "start": null,
+    "end": "2030-04-10",
+    "status": "protected"
+   },
+   {
+    "file": "BT001728082025",
+    "inn": "AMIVANTAMAB",
+    "product": "",
+    "start": null,
+    "end": "2030-08-28",
+    "status": "protected"
+   },
+   {
+    "file": "BT100310102024",
+    "inn": "Trastuzumab Deruxtecan",
+    "product": "",
+    "start": null,
+    "end": "2029-10-10",
+    "status": "protected"
+   },
+   {
+    "file": "BT100517102024",
+    "inn": "TUROCTOCOG ALFA PEGOL",
+    "product": "",
+    "start": null,
+    "end": "2029-10-17",
+    "status": "protected"
+   },
+   {
+    "file": "BT100617102024",
+    "inn": "TUROCTOCOG ALFA PEGOL",
+    "product": "",
+    "start": null,
+    "end": "2029-10-17",
+    "status": "protected"
+   },
+   {
+    "file": "BT100828112024",
+    "inn": "RSVPreF3 antígeno",
+    "product": "",
+    "start": null,
+    "end": "2029-11-28",
+    "status": "protected"
+   },
+   {
+    "file": "F007429012026",
+    "inn": "CICLOSILICATO CIRCONIO",
+    "product": "",
+    "start": null,
+    "end": "2031-01-29",
+    "status": "protected"
+   },
+   {
+    "file": "F013719022026",
+    "inn": "MESILATO DE NETARSUDIL",
+    "product": "",
+    "start": null,
+    "end": "2031-02-19",
+    "status": "protected"
+   },
+   {
+    "file": "F014409032023",
+    "inn": "BINIMETINIB",
+    "product": "",
+    "start": null,
+    "end": "2028-03-09",
+    "status": "protected"
+   },
+   {
+    "file": "BT001609122021",
+    "inn": "BENRALIZUMAB",
+    "product": "",
+    "start": null,
+    "end": "2026-12-09",
+    "status": "protected"
+   },
+   {
+    "file": "F023925052023",
+    "inn": "SULFATO DE RIMEGEPANT",
+    "product": "",
+    "start": null,
+    "end": "2028-05-25",
+    "status": "protected"
+   },
+   {
+    "file": "F029810062021",
+    "inn": "DAROLUTAMIDA",
+    "product": "",
+    "start": null,
+    "end": "2026-06-10",
+    "status": "protected"
+   },
+   {
+    "file": "F031510062021",
+    "inn": "COMPRIMIDO MACITENTAN",
+    "product": "",
+    "start": null,
+    "end": "2026-06-10",
+    "status": "protected"
+   },
+   {
+    "file": "F031630052024",
+    "inn": "NIRMATRELVIR",
+    "product": "",
+    "start": null,
+    "end": "2029-05-30",
+    "status": "protected"
+   },
+   {
+    "file": "F032510062021",
+    "inn": "SELEXIPAG",
+    "product": "",
+    "start": null,
+    "end": "2026-06-10",
+    "status": "protected"
+   },
+   {
+    "file": "F034324062021",
+    "inn": "RISDIPLAM",
+    "product": "",
+    "start": null,
+    "end": "2026-06-24",
+    "status": "protected"
+   },
+   {
+    "file": "F045306102022",
+    "inn": "ENCORAFENIB",
+    "product": "",
+    "start": null,
+    "end": "2027-10-06",
+    "status": "protected"
+   },
+   {
+    "file": "F047013102022",
+    "inn": "ENCORAFENIB",
+    "product": "",
+    "start": null,
+    "end": "2027-10-13",
+    "status": "protected"
+   },
+   {
+    "file": "F051917072025",
+    "inn": "ENAVOGLIFLOZIN",
+    "product": "",
+    "start": null,
+    "end": "2030-07-17",
+    "status": "protected"
+   },
+   {
+    "file": "F055808122022",
+    "inn": "ABROCITINIB",
+    "product": "",
+    "start": null,
+    "end": "2027-12-08",
+    "status": "protected"
+   },
+   {
+    "file": "F055908122022",
+    "inn": "ABROCITINIB",
+    "product": "",
+    "start": null,
+    "end": "2027-12-08",
+    "status": "protected"
+   },
+   {
+    "file": "F056008122022",
+    "inn": "ABROCITINIB",
+    "product": "",
+    "start": null,
+    "end": "2027-12-08",
+    "status": "protected"
+   },
+   {
+    "file": "F064511092025",
+    "inn": "LAZERTINIB",
+    "product": "",
+    "start": null,
+    "end": "2030-09-11",
+    "status": "protected"
+   },
+   {
+    "file": "F066218092025",
+    "inn": "LAZERTINIB",
+    "product": "",
+    "start": null,
+    "end": "2030-09-18",
+    "status": "protected"
+   },
+   {
+    "file": "F069302102025",
+    "inn": "FEXUPRAZÁN CLORHIDRATO",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F069702102025",
+    "inn": "MAVACAMTEN",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F069802102025",
+    "inn": "MAVACAMTEN",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F070002102025",
+    "inn": "MAVACAMTEN",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F070102102025",
+    "inn": "MAVACAMTEN",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F070202102025",
+    "inn": "COMPRIMIDO CAPIVASERTIB",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F070602102025",
+    "inn": "COMPRIMIDO CAPIVASERTIB",
+    "product": "",
+    "start": null,
+    "end": "2030-10-02",
+    "status": "protected"
+   },
+   {
+    "file": "F077606112025",
+    "inn": "INAVOLISIB",
+    "product": "",
+    "start": null,
+    "end": "2030-11-06",
+    "status": "protected"
+   },
+   {
+    "file": "F077706112025",
+    "inn": "INAVOLISIB",
+    "product": "",
+    "start": null,
+    "end": "2030-11-06",
+    "status": "protected"
    }
   ]
  }

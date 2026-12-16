@@ -108,7 +108,10 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
     country: "Other Latin America",
     patents: [EPO_FAMILY],
     products: [{ name: "No open national register found", kind: "none" }],
-    protection: [{ name: "CAFTA-DR / TPA countries: 5 years", kind: "rule", note: "others: no source" }],
+    protection: [
+      { name: "El Salvador: SRS list of products with data protection", href: "https://www.srs.gob.sv/", kind: "copy", note: "PIT copy of 03.2026" },
+      { name: "CAFTA-DR / TPA countries: 5 years", kind: "rule", note: "others: no source" },
+    ],
     extension: [{ name: "Not available", kind: "none" }],
   },
   {

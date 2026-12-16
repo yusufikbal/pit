@@ -3,7 +3,8 @@
 Builds src/lib/jurisdictions/protectedLists.json from official data-protection lists (PDF):
   CO — INVIMA "Listado de entidades químicas con información no divulgada protegida según el
        Decreto 2085 de 2002".
-Usage: python3 -I scripts/update-protected-lists.py <invima.pdf> <as-of YYYY-MM-DD> <source-url>
+  SV — SRS "Listado de productos farmacéuticos con protección de datos de prueba".
+Usage: python3 -I scripts/update-protected-lists.py CO|SV <list.pdf> <as-of YYYY-MM-DD> <source-url>
 Needs pdftotext (poppler). The JSON is committed; PIT shows its as-of date.
 """
 import json, re, subprocess, sys
@@ -37,11 +38,50 @@ def co_rows(pdf: str):
             out.append({"file": m.group(2), "inn": inn, "product": product, "start": iso(dates[0]), "end": iso(dates[1]), "status": "protected"})
     return out
 
+def sv_rows(pdf: str):
+    """Words with positions (pdftotext -tsv): each registration number anchors a row; the active
+    ingredient words of the column are given to the nearest anchor. Form words are dropped."""
+    import csv, collections, io
+    tsv = subprocess.run(["pdftotext", "-tsv", pdf, "-"], capture_output=True, text=True, check=True).stdout
+    words = [r for r in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE) if r["level"] == "5" and r["text"].strip()]
+    pages = collections.defaultdict(list)
+    for w in words:
+        pages[w["page_num"]].append(w)
+    FORM = {"POLVO", "SOLUCION", "SOLUCIÓN", "TABLETA", "INYECTABLE", "SUSPENSION", "SUSPENSIÓN", "Y", "y", "DISOLVENTE", "PARA"}
+    out = []
+    for ws in pages.values():
+        hdr = {w["text"]: float(w["left"]) for w in ws if w["text"] in ("PRINCIPIO", "FORMA")}
+        if "PRINCIPIO" not in hdr or "FORMA" not in hdr:
+            continue
+        lo, hi = hdr["PRINCIPIO"] - 25, hdr["FORMA"] - 8
+        head_y = max(float(w["top"]) for w in ws if w["text"] == "PRINCIPIO")
+        anchors = [dict(w, y=float(w["top"]), pa=[]) for w in ws if re.match(r"^[A-Z]{1,3}\d{8,}$", w["text"])]
+        if not anchors:
+            continue
+        for w in ws:
+            x, y = float(w["left"]), float(w["top"])
+            if y <= head_y + 8 or not (lo <= x < hi) or w["text"] in FORM:
+                continue
+            min(anchors, key=lambda a: abs(a["y"] - y))["pa"].append((y, x, w["text"]))
+        for a in anchors:
+            dates = [w["text"] for w in ws if abs(float(w["top"]) - a["y"]) < 3 and re.match(r"^\d{1,2}/\d{1,2}/\d{4}$", w["text"])]
+            if not dates:
+                continue
+            d, m_, y_ = dates[-1].split("/")
+            out.append({"file": a["text"], "inn": " ".join(t for _, _, t in sorted(a["pa"])), "product": "", "start": None, "end": f"{y_}-{m_:0>2}-{d:0>2}", "status": "protected"})
+    return out
+
+SOURCES = {
+    "CO": ("INVIMA · entidades químicas con información no divulgada protegida (Decreto 2085 de 2002)", co_rows, "exact"),
+    "SV": ("SRS El Salvador · productos farmacéuticos con protección de datos de prueba", sv_rows, "contains"),
+}
+
 if __name__ == "__main__":
-    pdf, as_of, url = sys.argv[1:4]
+    cc, pdf, as_of, url = sys.argv[1:5]
+    name, parse, match = SOURCES[cc]
     target = Path(__file__).resolve().parent.parent / "src/lib/jurisdictions/protectedLists.json"
     data = json.loads(target.read_text()) if target.exists() else {}
-    rows = co_rows(pdf)
-    data["CO"] = {"asOf": as_of, "source": "INVIMA · entidades químicas con información no divulgada protegida (Decreto 2085 de 2002)", "url": url, "rows": rows}
+    rows = parse(pdf)
+    data[cc] = {"asOf": as_of, "source": name, "url": url, "match": match, "rows": rows}
     target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    print(f"CO: {len(rows)} rows written to {target}")
+    print(f"{cc}: {len(rows)} rows written to {target}")
