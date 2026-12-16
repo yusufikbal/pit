@@ -46,7 +46,7 @@ export function protectedEntity(
   const list = LISTS[country];
   if (!list) return null;
   const want = ingredients.map(innKey).sort().join("+");
-  const rows = list.rows.filter((r) => r.inn.split(/\s*\+\s*/).map(innKey).sort().join("+") === want);
+  const rows = list.rows.filter((r) => r.inn.split(/\s*[+/]\s*/).map(innKey).sort().join("+") === want);
   const asOf = `as of ${formatDate(list.asOf)}`;
   const granted = rows.filter((r) => r.status === "protected" && r.end).sort((a, b) => b.end!.localeCompare(a.end!));
   if (granted.length) {

@@ -1,201 +1,9 @@
 {
  "CO": {
-  "asOf": "2024-10-31",
+  "asOf": "2026-09-30",
   "source": "INVIMA · entidades químicas con información no divulgada protegida (Decreto 2085 de 2002)",
-  "url": "https://www.invima.gov.co/biblioteca/download/136499",
+  "url": "https://www.invima.gov.co/biblioteca/download/146152",
   "rows": [
-   {
-    "file": "20157002",
-    "inn": "AVIBACTAM + CEFTAZIDIMA",
-    "product": "PFIZER S A S",
-    "start": "2019-11-22",
-    "end": "2024-12-09",
-    "status": "protected"
-   },
-   {
-    "file": "20145962",
-    "inn": "ATEZOLIZUMAB",
-    "product": "TECENTRIQ®",
-    "start": "2019-12-27",
-    "end": "2024-12-26",
-    "status": "protected"
-   },
-   {
-    "file": "20131917",
-    "inn": "AVELUMAB",
-    "product": "BAVENCIO®",
-    "start": "2020-01-14",
-    "end": "2025-01-02",
-    "status": "protected"
-   },
-   {
-    "file": "20157000",
-    "inn": "ALECTINIB",
-    "product": "ALECENSA 150 mg",
-    "start": "2020-02-13",
-    "end": "2025-03-02",
-    "status": "protected"
-   },
-   {
-    "file": "20123410",
-    "inn": "IXAZOMIB",
-    "product": "NINLARO 2.3 MG",
-    "start": "2020-02-26",
-    "end": "2025-02-25",
-    "status": "protected"
-   },
-   {
-    "file": "20147970",
-    "inn": "IXAZOMIB",
-    "product": "NINLARO® 3.0 mg",
-    "start": "2020-02-26",
-    "end": "2025-02-25",
-    "status": "protected"
-   },
-   {
-    "file": "20147921",
-    "inn": "IXAZOMIB",
-    "product": "NINLARO 4.0 MG",
-    "start": "2020-02-26",
-    "end": "2025-02-25",
-    "status": "protected"
-   },
-   {
-    "file": "20139971",
-    "inn": "VENETOCLAX",
-    "product": "ABBVIE SAS",
-    "start": "2020-04-01",
-    "end": "2025-04-02",
-    "status": "protected"
-   },
-   {
-    "file": "20143749",
-    "inn": "DURVALUMAB",
-    "product": "CONCENTRADO PARA SOLUCIÓN",
-    "start": "2020-07-15",
-    "end": "2025-08-29",
-    "status": "protected"
-   },
-   {
-    "file": "20154172",
-    "inn": "RISANKIZUMAB",
-    "product": "SKYRIZI ®",
-    "start": "2020-07-28",
-    "end": "2025-07-27",
-    "status": "protected"
-   },
-   {
-    "file": "20154566",
-    "inn": "LANADELUMAB",
-    "product": "INVIMA 2020MBT-0000016",
-    "start": "2020-09-10",
-    "end": "2025-09-09",
-    "status": "protected"
-   },
-   {
-    "file": "20147822",
-    "inn": "ERENUMAB",
-    "product": "PASURTA® 70 mg/mL",
-    "start": "2020-11-27",
-    "end": "2025-11-26",
-    "status": "protected"
-   },
-   {
-    "file": "20155490",
-    "inn": "ERENUMAB",
-    "product": "PASURTA® 140 mg /mL",
-    "start": "2020-11-27",
-    "end": "2025-11-26",
-    "status": "protected"
-   },
-   {
-    "file": "20160261",
-    "inn": "APREMILAST",
-    "product": "CELGENE PTY LTD.",
-    "start": "2021-03-01",
-    "end": "2026-03-01",
-    "status": "protected"
-   },
-   {
-    "file": "20176806",
-    "inn": "BROLUCIZUMAB",
-    "product": "VSIQQ ® SOLUCION INYECTABLE",
-    "start": "2021-03-30",
-    "end": "2026-03-29",
-    "status": "protected"
-   },
-   {
-    "file": "20173530",
-    "inn": "SELEXIPAG",
-    "product": "JANSSEN CILAG S.A.",
-    "start": "2021-04-09",
-    "end": "2026-04-08",
-    "status": "protected"
-   },
-   {
-    "file": "20187776",
-    "inn": "ABEMACICLIB 150 mg.",
-    "product": "VERZENIO 150MG",
-    "start": "2021-05-07",
-    "end": "2026-05-06",
-    "status": "protected"
-   },
-   {
-    "file": "20188001",
-    "inn": "ABEMACICLIB 100 mg.",
-    "product": "VERZENIO 100 mg",
-    "start": "2021-05-07",
-    "end": "2026-05-06",
-    "status": "protected"
-   },
-   {
-    "file": "20187782",
-    "inn": "ABEMACICLIB 50 mg.",
-    "product": "VERZENIO 50MG",
-    "start": "2021-05-07",
-    "end": "2026-05-06",
-    "status": "protected"
-   },
-   {
-    "file": "20155001",
-    "inn": "GALCANEZUMAB",
-    "product": "EMGALITY",
-    "start": "2021-06-10",
-    "end": "2026-06-09",
-    "status": "protected"
-   },
-   {
-    "file": "20150419",
-    "inn": "BUROSUMAB",
-    "product": "INVIMA 2021MBT-0000031",
-    "start": "2021-08-11",
-    "end": "2026-08-10",
-    "status": "protected"
-   },
-   {
-    "file": "20177276",
-    "inn": "BUROSUMAB",
-    "product": "INVIMA 2021MBT-0000032",
-    "start": "2021-08-11",
-    "end": "2026-08-10",
-    "status": "protected"
-   },
-   {
-    "file": "20177279",
-    "inn": "BUROSUMAB",
-    "product": "INVIMA 2021MBT-0000033",
-    "start": "2021-08-11",
-    "end": "2026-08-10",
-    "status": "protected"
-   },
-   {
-    "file": "20166381",
-    "inn": "ROMOSOZUMAB",
-    "product": "EVENITY® 90mg/mL",
-    "start": "2021-09-15",
-    "end": "2026-09-14",
-    "status": "protected"
-   },
    {
     "file": "20165217",
     "inn": "LENVATINIB",
@@ -206,7 +14,7 @@
    },
    {
     "file": "20149117",
-    "inn": "LENVATINIB 10 mg",
+    "inn": "LENVATINIB",
     "product": "LENVIMA 10 mg",
     "start": "2021-10-25",
     "end": "2026-10-22",
@@ -214,7 +22,7 @@
    },
    {
     "file": "20194849",
-    "inn": "LETERMOVIR 240 mg",
+    "inn": "LETERMOVIR",
     "product": "PREVYMIS® 240 mg TABLETA",
     "start": "2021-10-30",
     "end": "2026-12-29",
@@ -222,7 +30,7 @@
    },
    {
     "file": "20139595",
-    "inn": "VONOPRAZAN 10 mg",
+    "inn": "VONOPRAZAN",
     "product": "VOCINTI® 10 MG",
     "start": "2021-11-09",
     "end": "2026-11-08",
@@ -238,7 +46,7 @@
    },
    {
     "file": "20196555",
-    "inn": "LETERMOVIR 240 mg",
+    "inn": "LETERMOVIR",
     "product": "INVIMA 2021M-0020572",
     "start": "2021-12-30",
     "end": "2026-12-29",
@@ -263,7 +71,7 @@
    {
     "file": "20199891",
     "inn": "LAROTRECTINIB SULFATO",
-    "product": "VITRAKVI®CÁPSULAS DE 2 mg.",
+    "product": "BAYER AG",
     "start": "2022-02-01",
     "end": "2027-01-31",
     "status": "protected"
@@ -271,7 +79,7 @@
    {
     "file": "20201285",
     "inn": "LAROTRECTINIB SULFATO",
-    "product": "VITRAKVI®CÁPSULAS DE 100 mg",
+    "product": "BAYER AG",
     "start": "2022-02-01",
     "end": "2027-01-31",
     "status": "protected"
@@ -287,7 +95,7 @@
    {
     "file": "20172869",
     "inn": "CABOZANTINIB",
-    "product": "CABOMETYX 20 mg, 40 mg, 60 mg",
+    "product": "IPSEN PHARMA S.A.",
     "start": "2022-04-09",
     "end": "2026-10-27",
     "status": "protected"
@@ -302,7 +110,7 @@
    },
    {
     "file": "20195560",
-    "inn": "SIPONIMOD 0,25 mg",
+    "inn": "SIPONIMOD",
     "product": "0.25 MG TABLETAS",
     "start": "2022-07-05",
     "end": "2027-07-08",
@@ -310,8 +118,8 @@
    },
    {
     "file": "20187789",
-    "inn": "PFIZER S.A.S.",
-    "product": "INVIMA 2022MBT-0000063",
+    "inn": "LIOFILIZADO PARA",
+    "product": "PFIZER S.A.S.",
     "start": "2022-09-14",
     "end": "2027-09-13",
     "status": "protected"
@@ -319,7 +127,7 @@
    {
     "file": "20190627",
     "inn": "CRIZANLIZUMAB",
-    "product": "CONCENTRADO PARA SOLUCIÓN",
+    "product": "CONCENTRADO PARA",
     "start": "2023-01-06",
     "end": "2028-01-05",
     "status": "protected"
@@ -374,7 +182,7 @@
    },
    {
     "file": "20165652",
-    "inn": "TALAZOPARIB 0,25 mg",
+    "inn": "TALAZOPARIB",
     "product": "TALZENNA",
     "start": "2023-06-07",
     "end": "2028-06-06",
@@ -415,7 +223,7 @@
    {
     "file": "20200934",
     "inn": "FOSTEMSAVIR",
-    "product": "TABLETAS DE LIBERACIÓN",
+    "product": "600MG TABLETAS DE",
     "start": "2023-08-16",
     "end": "2028-08-15",
     "status": "protected"
@@ -423,7 +231,7 @@
    {
     "file": "20210314",
     "inn": "ABROCITINIB",
-    "product": "PFIZER S.A.S.",
+    "product": "MG TABLETAS",
     "start": "2023-10-10",
     "end": "2028-10-09",
     "status": "protected"
@@ -431,7 +239,7 @@
    {
     "file": "20210312",
     "inn": "ABROCITINIB",
-    "product": "PFIZER S.A.S.",
+    "product": "MG TABLETAS",
     "start": "2023-10-10",
     "end": "2028-10-09",
     "status": "protected"
@@ -439,7 +247,7 @@
    {
     "file": "20210286",
     "inn": "ABROCITINIB",
-    "product": "PFIZER S.A.S.",
+    "product": "100MG TABLETAS",
     "start": "2023-10-10",
     "end": "2028-10-09",
     "status": "protected"
@@ -453,8 +261,16 @@
     "status": "protected"
    },
    {
+    "file": "20213253",
+    "inn": "INVIMA",
+    "product": "IMPORTAR Y VENDER",
+    "start": "2023-11-10",
+    "end": "2028-11-09",
+    "status": "protected"
+   },
+   {
     "file": "20212494",
-    "inn": "INVIMA 2024M-0021433",
+    "inn": "INVIMA",
     "product": "IMPORTAR Y VENDER",
     "start": "2024-04-19",
     "end": "2029-04-18",
@@ -462,7 +278,7 @@
    },
    {
     "file": "20212006",
-    "inn": "INVIMA 2024M-0021432",
+    "inn": "INVIMA",
     "product": "IMPORTAR Y VENDER",
     "start": "2024-04-19",
     "end": "2029-04-18",
@@ -474,6 +290,182 @@
     "product": "VABYSMO",
     "start": "2024-09-26",
     "end": "2029-09-25",
+    "status": "protected"
+   },
+   {
+    "file": "20235052",
+    "inn": "SACITUZUMAB GOVITECAN",
+    "product": "TRODELVY®",
+    "start": "2025-01-01",
+    "end": "2029-12-31",
+    "status": "protected"
+   },
+   {
+    "file": "20234980",
+    "inn": "INEBILIZUMAB",
+    "product": "UPLIZNA®",
+    "start": "2024-12-25",
+    "end": "2029-12-24",
+    "status": "protected"
+   },
+   {
+    "file": "20234945",
+    "inn": "TEPROTUMUMAB",
+    "product": "TEPEZZA",
+    "start": "2024-12-30",
+    "end": "2029-12-29",
+    "status": "protected"
+   },
+   {
+    "file": "20239832",
+    "inn": "NIVOLUMAB + RILATLIMAB",
+    "product": "OPDUALAG®",
+    "start": "2025-01-31",
+    "end": "2030-01-29",
+    "status": "protected"
+   },
+   {
+    "file": "20240366",
+    "inn": "ATOGEPANT",
+    "product": "AQUIPTA 10 MG",
+    "start": "2025-04-24",
+    "end": "2030-04-23",
+    "status": "protected"
+   },
+   {
+    "file": "20241285",
+    "inn": "ATOGEPANT",
+    "product": "AQUIPTA 60 MG",
+    "start": "2025-04-29",
+    "end": "2030-04-28",
+    "status": "protected"
+   },
+   {
+    "file": "20239625",
+    "inn": "TEZEPELUMAB",
+    "product": "TEZSPIRE®",
+    "start": "2025-05-08",
+    "end": "2030-05-07",
+    "status": "protected"
+   },
+   {
+    "file": "20240782",
+    "inn": "RIMEGEPANT SULFATO",
+    "product": "NURTEC® ODT",
+    "start": "2025-05-08",
+    "end": "2030-05-07",
+    "status": "protected"
+   },
+   {
+    "file": "20239631",
+    "inn": "MARIBAVIR",
+    "product": "LIVTENCITY",
+    "start": "2025-06-19",
+    "end": "2030-06-20",
+    "status": "protected"
+   },
+   {
+    "file": "20242609",
+    "inn": "FEXUPRAZAN CLORHIDRATO",
+    "product": "CLORHIDRATO 40 MG",
+    "start": "2025-06-19",
+    "end": "2030-06-20",
+    "status": "protected"
+   },
+   {
+    "file": "20245007",
+    "inn": "BEROTRALSTAT",
+    "product": "BEROTRALSTAT 150MG",
+    "start": "2025-06-19",
+    "end": "2030-06-20",
+    "status": "protected"
+   },
+   {
+    "file": "20253450",
+    "inn": "MAVACAMTEN",
+    "product": "2.5MG CAPSULAS DURAS DE",
+    "start": "2025-08-14",
+    "end": "2030-08-13",
+    "status": "protected"
+   },
+   {
+    "file": "20253486",
+    "inn": "MAVACAMTEN",
+    "product": "10MG CAPSULAS DURAS DE",
+    "start": "2025-08-14",
+    "end": "2030-08-13",
+    "status": "protected"
+   },
+   {
+    "file": "20253465",
+    "inn": "MAVACAMTEN",
+    "product": "5MG CAPSULAS DURAS DE",
+    "start": "2025-08-14",
+    "end": "2030-08-13",
+    "status": "protected"
+   },
+   {
+    "file": "20254275",
+    "inn": "PEGCETACOPLAN",
+    "product": "PINT PHARMA GMBH",
+    "start": "2025-08-25",
+    "end": "2030-08-26",
+    "status": "protected"
+   },
+   {
+    "file": "20253505",
+    "inn": "MAVACAMTEN",
+    "product": "15 MG CAPSULAS DURAS DE",
+    "start": "2026-01-06",
+    "end": "2031-01-05",
+    "status": "protected"
+   },
+   {
+    "file": "20254506",
+    "inn": "SPESOLIMAB",
+    "product": "SPEVIGO",
+    "start": "2026-02-27",
+    "end": "2031-02-26",
+    "status": "protected"
+   },
+   {
+    "file": "20254271",
+    "inn": "RYEQO ®",
+    "product": "GEDEON RICHTER PLC",
+    "start": "2026-09-11",
+    "end": "2031-09-10",
+    "status": "protected"
+   },
+   {
+    "file": "20260660",
+    "inn": "FOSTAMATINIB",
+    "product": "TAVALISSE® 150MG",
+    "start": "2026-09-11",
+    "end": "2031-09-10",
+    "status": "protected"
+   },
+   {
+    "file": "20260647",
+    "inn": "FOSTAMATINIB",
+    "product": "TAVALISSE® 100MG",
+    "start": "2026-09-11",
+    "end": "2031-09-10",
+    "status": "protected"
+   },
+   {
+    "file": "20267633",
+    "inn": "FEZOLINETANT",
+    "product": "ASTELLAS PHARMA US INC",
+    "start": "2026-09-15",
+    "end": "2026-09-14",
+    "status": "protected"
+   },
+   {
+    "file": "20242789",
+    "inn": "ASCIMINIB CLORHIDRATO",
+    "product": "NOVARTIS PHARMA A.G",
+    "start": "2026-10-13",
+    "end": "2031-10-12",
     "status": "protected"
    },
    {
@@ -510,7 +502,7 @@
    },
    {
     "file": "20133528",
-    "inn": "GLECAPREVIR/",
+    "inn": "GLECAPREVIR",
     "product": "MAVIRET",
     "start": null,
     "end": null,
@@ -525,473 +517,9 @@
     "status": "under-study"
    },
    {
-    "file": "20205655",
-    "inn": "DOXILAMINA SUCCINATO",
-    "product": "EXELTIS S. A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20210237",
-    "inn": "ZEPZELCA",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20212317",
-    "inn": "JANSSEN CILAG S.A.",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20212324",
-    "inn": "JANSSEN CILAG S.A.",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20212325",
-    "inn": "JANSSEN CILAG S.A.",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20212321",
-    "inn": "JANSSEN CILAG S.A.",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20212849",
-    "inn": "JANSSEN CILAG S.A.",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20213253",
-    "inn": "EN ESTUDIO",
-    "product": "IMPORTAR Y VENDER",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20213542",
-    "inn": "CRISABOROL",
-    "product": "UNGUENTO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20214436",
-    "inn": "EPTINEZUMAB",
-    "product": "MG/ML CONCENTRADO PARA",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20222234",
-    "inn": "FINERENONA",
-    "product": "BAYER AG",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20224013",
-    "inn": "FINERENONE",
-    "product": "FIRIALTA® 10MG TABLETAS",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20224761",
-    "inn": "OSILODROSTAT",
-    "product": "ISTURISA® 1 MG (OSILODROSTAT)",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20227233",
-    "inn": "EXALIEF 800 MG COMPRIMIDOS",
-    "product": "BIAL - PORTELA & Cª, S.A.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20228043",
-    "inn": "ENCORAFENIB",
-    "product": "PFIZER S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20228037",
-    "inn": "ENCCORAFENIB",
-    "product": "PFIZER S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20228033",
-    "inn": "BINIMETINIB",
-    "product": "PFIZER S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20229372",
-    "inn": "TALAZOPARIB",
-    "product": "TALZENNA 0,25 MG CAPSULAS",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20229923",
-    "inn": "OZANIMOD",
-    "product": "ZEPOSIA® 0.23 MG/0.46 MG",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20229925",
-    "inn": "OZANIMOD",
-    "product": "ZEPOSIA® 0.92 MG",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20236109",
-    "inn": "ANDEXANET ALFA",
-    "product": "ONDEXXYA®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20235052",
-    "inn": "SACITUZUMAB GOVITECAN",
-    "product": "TRODELVY®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20234980",
-    "inn": "INEBILIZUMAB",
-    "product": "UPLIZNA®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20234945",
-    "inn": "TEPROTUMUMAB",
-    "product": "TEPEZZA",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20231805",
-    "inn": "VOSORITIDA",
-    "product": "VOXZOGO 0,8 MG/ML",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20231810",
-    "inn": "VOSORITIDA",
-    "product": "VOXZOGO 2 MG/ML",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20232006",
-    "inn": "ISATUXIMAB",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20232785",
-    "inn": "7F, 9V, 14, 18C, 19A,",
-    "product": "VAXNEUVANCE®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20236924",
-    "inn": "INHIBIDOR DE C1",
-    "product": "PROLASTIN® C LIQUID",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20239625",
-    "inn": "TEZEPELUMAB",
-    "product": "TEZSPIRE®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20239832",
-    "inn": "NIVOLUMAB + RILATLIMAB",
-    "product": "OPDUALAG®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20240733",
-    "inn": "ENHERTU®",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20243000",
-    "inn": "TREMELIMUMAB",
-    "product": "IMJUDO®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20210939",
-    "inn": "VORETIGÉN NEPARVOVEC",
-    "product": "LUXTURNA®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20223380",
-    "inn": "ZOLGENSMA®",
-    "product": "NOVARTIS PHARMA AG",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20243650",
-    "inn": "TAFASITAMAB",
-    "product": "MINJUVI®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20243852",
-    "inn": "OLIPUDASA ALFA",
-    "product": "XENPOZYME®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20244110",
-    "inn": "SPIKEVAX®",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20250453",
-    "inn": "EPCORITAMAB",
-    "product": "ABBVIE S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20251333",
-    "inn": "EPCORITAMAB",
-    "product": "EPKINLY® 5MG/ML",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20251339",
-    "inn": "SOMATROGÓN",
-    "product": "PFIZER S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20251362",
-    "inn": "SOMATROGÓN",
-    "product": "PFIZER S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20252920",
-    "inn": "MIRIKIZUMAB",
-    "product": "OMVOH® 300MG/15ML",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20252934",
-    "inn": "MIRIKIZUMAB",
-    "product": "OMVOH® 100MG/ML",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253174",
-    "inn": "TALQUETAMAB",
-    "product": "JANSSEN CILAG S.A.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253218",
-    "inn": "TALQUETAMAB",
-    "product": "JANSSEN CILAG S.A.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253813",
-    "inn": "MOSUNETUZUMAB",
-    "product": "LUNSUMIO®",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20254506",
-    "inn": "SPESOLIMAB",
-    "product": "SPEVIGO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20255121",
-    "inn": "AMIVANTAMAB",
-    "product": "RYBREVANT 50 MG/ML",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20236928",
-    "inn": "RIMEGEPANT",
-    "product": "NURTEC® ODT",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20239631",
-    "inn": "MARIBAVIR",
-    "product": "LIVTENCITY",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20240366",
-    "inn": "ATOGEPANT",
-    "product": "AQUIPTA 10 MG",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20240782",
-    "inn": "RIMEGEPANT",
-    "product": "NURTEC® ODT",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20240879",
-    "inn": "RITONAVIR",
-    "product": "RITONAVIR 100MG TABLETAS",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20241285",
-    "inn": "ATOGEPANT",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20241886",
-    "inn": "ASCIMINIB",
-    "product": "PHARMACEUTICAL",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20242658",
-    "inn": "DEUCRAVACITINIB",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20242609",
-    "inn": "FEXUPRAZAN CLORHIDRATO",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20242789",
-    "inn": "ASCIMINIB",
-    "product": "PHARMACEUTICAL",
+    "file": "20242674",
+    "inn": "ABALOPARATIDA",
+    "product": "TYMLOS",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -999,71 +527,7 @@
    {
     "file": "20244902",
     "inn": "VOLANESORSÉN",
-    "product": "ML SOLUCIÓN INYECTABLE EN JERINGA",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20245007",
-    "inn": "BEROTRALSTAT",
-    "product": "CÁPSULA DURA",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20248060",
-    "inn": "PEMIGATINIB",
-    "product": "BIOTOSCANA FARMA S.A.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20248070",
-    "inn": "PEMIGATINIB",
-    "product": "BIOTOSCANA FARMA S.A.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20248050",
-    "inn": "PEMIGATINIB",
-    "product": "BIOTOSCANA FARMA S.A.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253465",
-    "inn": "MAVACAMTEN",
-    "product": "CAPSULAS DURAS DE",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253505",
-    "inn": "MAVACAMTEN",
-    "product": "CAPSULAS DURAS DE",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253486",
-    "inn": "MAVACAMTEN",
-    "product": "CAPSULAS DURAS DE",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20253450",
-    "inn": "MAVACAMTEN",
-    "product": "CAPSULAS DURAS DE",
+    "product": "MG/1,5 ML SOLUCIÓN",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1071,55 +535,23 @@
    {
     "file": "20253766",
     "inn": "ELEXACAFTOR",
-    "product": "PHARMACEUTICALS",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20254271",
-    "inn": "NORETISTERONA",
-    "product": "GEDEON RICHTER PLC",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20254275",
-    "inn": "PEGCETACOPLAN",
-    "product": "PINT PHARMA GMBH",
+    "product": "100MG; IVACAFTOR 75MG;",
     "start": null,
     "end": null,
     "status": "under-study"
    },
    {
     "file": "20255570",
-    "inn": "PHARMACEUTICALS",
-    "product": "EN ESTUDIO",
+    "inn": "EN ESTUDIO",
+    "product": "IMPORTAR Y VENDER",
     "start": null,
     "end": null,
     "status": "under-study"
    },
    {
     "file": "20255355",
-    "inn": "LITFULO® 50 MG CÁPSULAS",
-    "product": "RITLECITINIB",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20260660",
-    "inn": "FOSTAMATINIB",
-    "product": "TAVALISSE® 150MG",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20260647",
-    "inn": "FOSTAMATINIB",
-    "product": "TAVALISSE® 100MG",
+    "inn": "RITLECITINIB",
+    "product": "LITFULO® 50 MG CÁPSULAS",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1133,30 +565,6 @@
     "status": "under-study"
    },
    {
-    "file": "20262984",
-    "inn": "ZANUBRUTINIB",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20265792",
-    "inn": "AVATROMBOPAG",
-    "product": "PINT PHARMA GMBH",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20264893",
-    "inn": "PFIZER S.A.S.",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
     "file": "20265711",
     "inn": "DONANEMAB",
     "product": "KISUNLA®",
@@ -1165,17 +573,9 @@
     "status": "under-study"
    },
    {
-    "file": "20267633",
-    "inn": "FEZOLINETANT",
-    "product": "EN ESTUDIO",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
     "file": "20271420",
     "inn": "CAPIVASERTIB",
-    "product": "EN ESTUDIO",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1237,17 +637,9 @@
     "status": "under-study"
    },
    {
-    "file": "20277669",
-    "inn": "RAXTOZINAMERAN",
-    "product": "PFIZER S.A.S.",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
     "file": "20277991",
-    "inn": "ALFA-2B 500 MCG/ML SOLUCIÓN",
-    "product": "PINT PHARMA GMBH",
+    "inn": "ROPEGINTERFERÓN ALFA-2B",
+    "product": "ALFA-2B 500 MCG/ML SOLUCIÓN",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1279,7 +671,7 @@
    {
     "file": "20280094",
     "inn": "DANICOPAN",
-    "product": "EN ESTUDIO",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1287,7 +679,7 @@
    {
     "file": "20280106",
     "inn": "DANICOPAN",
-    "product": "RECUBIERTA",
+    "product": "TABLETA RECUBIERTA",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1311,7 +703,7 @@
    {
     "file": "20282862",
     "inn": "MOMELOTINIB",
-    "product": "EN ESTUDIO",
+    "product": "DIHIDROCLORURO",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1319,7 +711,7 @@
    {
     "file": "20282874",
     "inn": "MOMELOTINIB",
-    "product": "EN ESTUDIO",
+    "product": "DIHIDROCLORURO",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1327,7 +719,7 @@
    {
     "file": "20282880",
     "inn": "MOMELOTINIB",
-    "product": "EN ESTUDIO",
+    "product": "DIHIDROCLORURO",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1335,7 +727,7 @@
    {
     "file": "20268796",
     "inn": "ATALURENO",
-    "product": "EN ESTUDIO",
+    "product": "PTC THERAPEUTICS COLOMBIA",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1343,7 +735,7 @@
    {
     "file": "20268736",
     "inn": "ATALURENO",
-    "product": "EN ESTUDIO",
+    "product": "PTC THERAPEUTICS COLOMBIA",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1351,7 +743,7 @@
    {
     "file": "20268785",
     "inn": "ATALURENO",
-    "product": "EN ESTUDIO",
+    "product": "PTC THERAPEUTICS COLOMBIA",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1382,8 +774,8 @@
    },
    {
     "file": "20284718",
-    "inn": "PALONOSETRON 0,5MG CÁPSULA",
-    "product": "EN ESTUDIO",
+    "inn": "PALONOSETRON / NETUPITANT",
+    "product": "PALONOSETRON 0,5MG CÁPSULA",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1407,7 +799,7 @@
    {
     "file": "20285337",
     "inn": "CONCIZUMAB",
-    "product": "ML) SOLUCIÓN PARA INYECCIÓN.",
+    "product": "NOVO NORDISK A/S",
     "start": null,
     "end": null,
     "status": "under-study"
@@ -1431,30 +823,14 @@
    {
     "file": "20287101",
     "inn": "OMAVELOXOLONA",
-    "product": "BIIB COLOMBIA SAS",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20287015",
-    "inn": "CARIPRAZINA",
-    "product": "CLORHIDRATO EQUIVALENTE A",
-    "start": null,
-    "end": null,
-    "status": "under-study"
-   },
-   {
-    "file": "20287021",
-    "inn": "CARIPRAZINA",
-    "product": "CLORHIDRATO EQUIVALENTE A",
+    "product": "OMAVELOXOLONA",
     "start": null,
     "end": null,
     "status": "under-study"
    },
    {
     "file": "20287654",
-    "inn": "VIPIVOTIDA TETRAXETÁN",
+    "inn": "SOLUCIÓN CONTIENE",
     "product": "NOVARTIS PHARMA AG",
     "start": null,
     "end": null,
@@ -1471,7 +847,479 @@
    {
     "file": "20290377",
     "inn": "ELAFIBRANOR",
+    "product": "IPSEN CONSUMER HEALTHCARE",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20294125",
+    "inn": "ODEVIXIBAT",
+    "product": "IPSEN PHARMA",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20294158",
+    "inn": "ODEVIXIBAT",
+    "product": "IPSEN PHARMA",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20297085",
+    "inn": "ODEVIXIBAT",
+    "product": "IPSEN PHARMA",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20297452",
+    "inn": "PACRITINIB",
+    "product": "VONJO®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20298144",
+    "inn": "IMLUNESTRANT",
+    "product": "INLURIYO® 200 MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20302318",
+    "inn": "GLOFITAMAB",
+    "product": "COLUMVI® (GLOFITAMAB)",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20303161",
+    "inn": "NEMOLIZUMAB",
+    "product": "30MG POLVO LIOFILIZADO PARA",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20304237",
+    "inn": "TUCATINIB",
+    "product": "RECUBIERTAS (TUCATINIB",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20304557",
+    "inn": "TUCATINIB",
+    "product": "PFIZER S.A.S.",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20308105",
+    "inn": "SELPERCATINIB",
+    "product": "RECUBIERTAS (SELPERCATINIB",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20308107",
+    "inn": "SELPERCATINIB",
+    "product": "RECUBIERTAS (SELPERCATINIB",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20308200",
+    "inn": "EPLONTERSEN",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20310627",
+    "inn": "ROZANOLIXIZUMAB",
+    "product": "UCB PHARMA, S.A.",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20312059",
+    "inn": "GARADACIMAB",
+    "product": "ANDEMBRY 200 MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20310604",
+    "inn": "DROSPIRENONA",
+    "product": "LYNDELLE",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20315653",
+    "inn": "REMIBRUTINIB",
+    "product": "NOVARTIS PHARMA AG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20316233",
+    "inn": "BELINOSTAT",
+    "product": "PINT PHARMA GMBH",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20317517",
+    "inn": "TALQUETAMAB",
+    "product": "JANSSEN CILAG S.A.",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20317788",
+    "inn": "AVACOPAN",
+    "product": "TAVNEOS® 10mg",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20317786",
+    "inn": "INSULINA EFSITORA ALFA",
+    "product": "ONSWIK 1000U/ML",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20317577",
+    "inn": "TALQUETAMAB",
+    "product": "JANSSEN CILAG S.A.",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20315739",
+    "inn": "SUGEMALIMAB",
+    "product": "CEJEMLY® 600mg",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20317810",
+    "inn": "INSULINA EFSITORA ALFA",
+    "product": "ONSWIK® 500U/mL",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319513",
+    "inn": "ORFORGLIPRON",
+    "product": "ORFORGLIPRON 2.5MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319501",
+    "inn": "ORFORGLIPRON",
+    "product": "ORFORGLIPRON 17.2MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319499",
+    "inn": "ORFORGLIPRON",
+    "product": "ORFORGLIPRON 14.5MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319507",
+    "inn": "ORFORGLIPRON",
+    "product": "TABLETAS RECUBIERTAS",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319515",
+    "inn": "ORFORGLIPRON",
+    "product": "ORFORGLIPRON 9MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319600",
+    "inn": "NERANDOMILAST",
+    "product": "JASCAYD® 18MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319612",
+    "inn": "NERANDOMILAS",
+    "product": "JASCAYD® 9MG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319679",
+    "inn": "ORFORGLIPRON",
+    "product": "ELI LILLY AND COMPANY",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20318622",
+    "inn": "CLESROVIMAB",
+    "product": "ENFLONSIATM",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20319514",
+    "inn": "DONANEMAB",
+    "product": "KISUNLA®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20320123",
+    "inn": "FITUSIRAN",
+    "product": "QFITLIA®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20320057",
+    "inn": "SELUMETINIB",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20321384",
+    "inn": "SELUMETINIB",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20321618",
+    "inn": "ELINZANETANT",
+    "product": "LYNKUET® 60 mg",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20321390",
+    "inn": "CAPVAXIVE®",
+    "product": "MERCK SHARP & DOHME LLC.",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20325396",
+    "inn": "BAXDROSTAT",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20325369",
+    "inn": "EPCORITAMAB",
+    "product": "EPKINLY TM 48MG/0.8ML",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20325642",
+    "inn": "ICOTROKINRA",
+    "product": "JANSSEN CILAG S.A.",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20325432",
+    "inn": "EPCORITAMAB",
+    "product": "EPKINLY TM 4MG/0.8ML",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326311",
+    "inn": "DEPEMOKIMAB",
     "product": "EN ESTUDIO",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326024",
+    "inn": "ANAKINRA",
+    "product": "KINERET®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326331",
+    "inn": "BAXDROSTAT",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326919",
+    "inn": "IBERDOMIDA",
+    "product": "EN ESTUDIO",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326673",
+    "inn": "RAMELTEON",
+    "product": "ZERETON®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326816",
+    "inn": "BELZUTIFAN",
+    "product": "WELIREG",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20326911",
+    "inn": "IBERDOMIDA",
+    "product": "EN ESTUDIO",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20327366",
+    "inn": "SEPIAPTERINA",
+    "product": "EN ESTUDIO",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20327433",
+    "inn": "RILZABRUTINIB",
+    "product": "WAYRILZ®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20327369",
+    "inn": "SEPIAPTERINA",
+    "product": "EN ESTUDIO",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20327352",
+    "inn": "NIPOCALIMAB",
+    "product": "CONCENTRADO PARA SOLUCIÓN",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20329921",
+    "inn": "FOSLEVODOPA / FOSCARBIDOPA",
+    "product": "VYALEV®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20333411",
+    "inn": "CAMIZESTRANT",
+    "product": "ASTRAZENECA COLOMBIA S.A.S",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20332910",
+    "inn": "OLUTASIDENIB",
+    "product": "REZLIDHIA® 150 mg cápsulas duras",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20333240",
+    "inn": "LEVONORGESTREL",
+    "product": "OLEVIA",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20332724",
+    "inn": "LANALUMAB",
+    "product": "KHONDAYA®",
+    "start": null,
+    "end": null,
+    "status": "under-study"
+   },
+   {
+    "file": "20334206",
+    "inn": "BEPIROVIRSEN",
+    "product": "SÓDICO 150MG/ML SOLUCIÓN",
     "start": null,
     "end": null,
     "status": "under-study"

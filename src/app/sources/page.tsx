@@ -82,7 +82,7 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
     patents: [EPO_FAMILY, { name: "SIC register", kind: "none" }],
     products: [{ name: "INVIMA Código Único de Medicamentos (datos.gov.co)", href: "https://www.datos.gov.co/d/i7cb-raxc", kind: "auto", note: "daily" }],
     protection: [
-      { name: "INVIMA list of protected chemical entities", href: "https://www.invima.gov.co/biblioteca/download/136499", kind: "copy", note: "list of 31.10.2024" },
+      { name: "INVIMA list of protected chemical entities", href: "https://www.invima.gov.co/productos-vigilados/medicamentos-y-productos-biologicos/autorizacion-de-comercializacion-registros", kind: "copy", note: "monthly list, PIT copy of 30.09.2026" },
       { name: "5 years from approval", kind: "rule", note: "Decree 2085/2002" },
     ],
     extension: [{ name: "Not available", kind: "none" }],
