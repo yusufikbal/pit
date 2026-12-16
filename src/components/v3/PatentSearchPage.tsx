@@ -168,14 +168,16 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   if (targets.includes("TR")) {
     const tr = rowsFor(d.turkey, { TR: "Türkiye" }, "EPO family (INPADOC)");
     const nat = epExtra?.national?.TR;
+    // A fee paid in an earlier year does not keep the patent alive past its 20-year term.
+    const termOver = !!(nat?.state === "in-force" && europe?.patent.filingDate && addMonths(europe.patent.filingDate, 240) < new Date().toISOString().slice(0, 10));
     if (tr.rows.length) allRows.push(...tr.rows);
     else if (nat && nat.state !== "no-report")
       allRows.push({
         key: "TR",
         country: "Türkiye",
         patent: `${europe?.patent.publicationNumber ?? ep ?? d.number} (TR)`,
-        status: nat.state === "in-force" ? "In force" : nat.neverValidated ? "Not validated" : "Lapsed",
-        tone: nat.state === "in-force" ? "text-[#256B42]" : "text-[#A12F2F]",
+        status: termOver ? "Expired (term ended)" : nat.state === "in-force" ? "In force" : nat.neverValidated ? "Not validated" : "Lapsed",
+        tone: termOver ? "text-mute" : nat.state === "in-force" ? "text-[#256B42]" : "text-[#A12F2F]",
         term: nat.state === "in-force" && europe?.patent.filingDate ? formatDate(addMonths(europe.patent.filingDate, 240)) : nat.date ? `Lapsed ${formatDate(nat.date)}` : "—",
         extra: nat.basis,
         source: "Reported by TÜRKPATENT to the EPO (INPADOC)",
