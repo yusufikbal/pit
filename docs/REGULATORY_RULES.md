@@ -1,0 +1,32 @@
+# Regulatory rules applied by PIT
+
+Status of each rule: **verified** = read in the official legal text or an official register on the
+date given; **secondary** = from secondary sources only (law firms, agencies' summaries), shown as
+such on the page.
+
+| Country | Protection | Rule PIT applies | Reference date | Legal basis | Status |
+| --- | --- | --- | --- | --- | --- |
+| EU | Data / market protection | 8 years data, 10 years market (+1 new indication, not verified per product) | first EU authorisation (EMA; MRI exports when uploaded) | Directive 2001/83/EC art. 10(1), Regulation 726/2004 art. 14(11) | verified (legislation), product dates CALCULATED |
+| EU | Orphan market exclusivity | 10 years, orphan indication only | orphan MA | Regulation 141/2000 art. 8 | verified |
+| TR | Data exclusivity | 6 years from the first authorisation in the Customs Union, limited to the patent period | earliest EU or TR authorisation | Beşeri Tıbbi Ürünler Ruhsatlandırma Yönetmeliği (data exclusivity article) | secondary (article number not re-read) |
+| TR | SPC | none | — | no SPC law | verified |
+| US | NCE etc. | as listed in the Orange Book | — | 21 U.S.C. 355 | OFFICIAL per product |
+| US | Biologics | 12 years from first licensure | BLA original approval (Drugs@FDA) | 42 U.S.C. 262(k)(7) (BPCIA) | verified (statute) |
+| US | Patent term | 20 years from the earliest US non-provisional / PCT application claimed; PTA from USPTO when the key is set; PTE as listed in the Orange Book | — | 35 U.S.C. 154(a)(2), 154(b), 156 | verified |
+| CA | Data protection | end date as stated in the Register of Innovative Drugs | — | Food and Drug Regulations C.08.004.1 | OFFICIAL per product |
+| CA | CSP | as in the CSP register; effect checked against patent status | — | Patent Act ss. 104–134 | OFFICIAL / CONFLICTING |
+| BR | Data protection | none for human medicines | — | Law 10.603/2002 (veterinary, agrochemical) | verified |
+| CO | Data protection | official list of protected entities (end dates); otherwise 5 years from approval | INVIMA list | Decree 2085/2002 | OFFICIAL (list) |
+| SV | Data protection | official SRS list (end dates) | SRS list | CAFTA-DR art. 15.10 | OFFICIAL (list) |
+| MX | Data protection | 5 years from approval — rule only, no product date | — | USMCA art. 20.48; COFEPRIS practice | secondary |
+| CL | Data protection | 5 years from approval — rule only | — | Law 19.039 arts. 89–91 | secondary |
+| PE | Data protection | 5 years from approval — rule only | — | Legislative Decree 1072 | secondary |
+| AR | Data protection | none (confidentiality only) | — | Law 24.766 | secondary |
+| PA, CR, DO, GT, HN, NI | Data protection | 5 years from approval — rule only | — | US-Panama TPA / CAFTA-DR art. 15.10 | secondary; membership alone never yields a date |
+| SA | Data protection | at least 5 years from approval | approval in the Kingdom | Regulations for the Protection of Confidential Commercial Information (2005), art. 5 — WIPO Lex text read 16.12.2026 | verified (text) |
+| AE | Data protection | 8 years from UAE approval | UAE approval | Ministerial Decree 321/2020 (MOHAP) | secondary — official text not read |
+| SA | Patent term extension | exists for approval delay | — | Patent Law implementing regulations | secondary, not modelled |
+
+Jurisdiction registry (`src/lib/jurisdictions/registry.ts`, version 2026-12-15, Gulf entries added
+16.12.2026): PCT membership dates and national phase limits from WIPO tables; Paris Convention dates
+from WIPO Lex.

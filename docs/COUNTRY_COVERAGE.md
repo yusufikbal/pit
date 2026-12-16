@@ -1,0 +1,16 @@
+# Country coverage — before (15.12.2026) and after (16.12.2026)
+
+| Country | Before | Added / fixed 15–16.12.2026 | Still missing |
+| --- | --- | --- | --- |
+| Türkiye | library; EPO family | TİTCK products (weekly list); TÜRKPATENT fees / lapses from INPADOC; data exclusivity (Customs Union + 6 y); "no SPC" | TÜRKPATENT register; originator / generic flag; reference-product lists |
+| EU | EMA; EPO register; INPADOC SPC events | verification status on values | national SPC registers; MRP / DCP only by upload |
+| US | Orange Book; family terms | Drugs@FDA BLAs + 12-year exclusivity; continuation term fix; USPTO connector (key-gated) | USPTO key; Purple Book; terminal disclaimers |
+| Canada | HC registers; EPO family | DPD products; molecule patent incl. lapsed (CA 2601784); official data-protection end date; CSP / lapse conflict flagged | CIPO register (status of applications not reported to the EPO) |
+| Brazil | EPO family | ANVISA registrations with category; data-protection rule (none) | INPI / RPI; dosage form |
+| Colombia | EPO family | INVIMA CUM products; INVIMA protected-entities list (official end dates, weekly refresh) | SIC register |
+| Mexico | EPO family | data-protection rule (secondary) | PATMED (import), COFEPRIS, approval dates |
+| Argentina, Chile, Peru | EPO family | rules (AR none; CL, PE 5 y, secondary) | registers, products (DIGEMID 403) |
+| El Salvador | EPO family | SRS official list (weekly probe for new editions) | products |
+| Other Latin America | EPO family | CAFTA / TPA rules (no product date) | products, registers, rules for UY, PY, BO, EC, VE, CU |
+| Saudi Arabia | — | new target: SA / GC members, Gulf coverage gap handled, rule (≥5 y, official text), registry | SAIP; SFDA products (CAPTCHA) |
+| UAE | — | new target: AE / GC members, rule (8 y, secondary), registry | patent register; EDE / MOHAP (paid) |
