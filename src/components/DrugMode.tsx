@@ -1,20 +1,18 @@
 "use client";
 
-import { Globe2, Pill } from "lucide-react";
+import { Pill } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { addMonths, formatDate, todayIso } from "@/lib/dates";
-import type { LibraryPatent, LibraryRecord, ProtectionValue } from "@/lib/library/model";
+import type { LibraryRecord, ProtectionValue } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
-import { patentEnd, patentTrLabel, protectionState, regionSummary } from "@/lib/library/status";
+import { protectionState, regionSummary } from "@/lib/library/status";
 import type { DrugRegionPatents } from "@/lib/library/regions";
-import type { LatinApplication, LatinTone } from "@/lib/latin/buildLatin";
 import { euProtection, type EmaData } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
-import { exactEnd, filingDates, isCombination, moleculeInfo, patentTypeMap, restrictive } from "@/lib/library/entry";
-import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "@/lib/library/patentType";
+import { isCombination, moleculeInfo, patentTypeMap } from "@/lib/library/entry";
+import { type PatentTypeInfo } from "@/lib/library/patentType";
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
-import { FutureRisks, type RiskInvention } from "./FutureRisks";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import type { BrProduct } from "@/lib/brazil/anvisa";
 import type { CaProduct } from "@/lib/canada/dpd";
@@ -24,13 +22,10 @@ import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/l
 import { CHOICE_LABEL, CountryChooser, type CountryChoice } from "./v3/CountryChooser";
 import { type Coverage } from "./v2/CountryOverview";
 import { CountryPages } from "./v3/CountryPages";
-import { PatentsTable } from "./v2/PatentsTable";
 import { sameIngredient } from "@/lib/library/search";
 import type { MoleculeFind } from "@/lib/library/moleculeFinder";
-import type { SpcCountry } from "@/lib/spc/fromLegal";
 import { genericEntry } from "@/lib/library/entry";
-import { exclusivityLabel, usPatentUrl, type UsResult } from "@/lib/us/orangeBook";
-import { Flag } from "./Flag";
+import { exclusivityLabel, type UsResult } from "@/lib/us/orangeBook";
 import type { OrphanDesignation } from "@/lib/ema/orphan";
 import { mriFirstAuthorisation, mriProductsFor, type MriData } from "@/lib/mri/model";
 import { LibraryPanel } from "./LibraryPanel";
@@ -92,7 +87,6 @@ export function DrugMode({
     if (recordTitle) return hits.find((h) => h.record.title === recordTitle)?.record ?? lib.library.records.find((r) => r.title === recordTitle) ?? null;
     return hits.length === 1 ? hits[0].record : null;
   }, [lib.library, hits, recordTitle]);
-  const patentHit = record ? hits.find((h) => h.record === record && h.kind === "patent") : undefined;
   const noLibrary = !lib.loading && !lib.library;
   // The country is always asked first (map), unless the address or the question names one.
   const [country, setCountry] = useState<CountryChoice | null>(() => {
@@ -190,7 +184,6 @@ export function DrugMode({
             record={record}
             areas={areas}
             country={country}
-            patents={patentHit?.patents}
             components={
               isCombination(record)
                 ? (lib.library?.records ?? []).filter((c) => !isCombination(c) && record.ingredients.some((i) => sameIngredient(i, c.ingredients[0] ?? "")))
@@ -271,20 +264,17 @@ function RecordPage({
   record: r,
   areas,
   country,
-  patents,
   components,
 }: {
   record: LibraryRecord;
   areas: Area[];
   /** The country being assessed: TR, EU, US, CA, LA (all) or LA-<country>. */
   country: CountryChoice;
-  patents?: LibraryPatent[];
   components: LibraryRecord[];
 }) {
   const today = todayIso();
   const [showText, setShowText] = useState(false);
   const has = (a: Area) => areas.includes(a);
-  const list = patents ?? r.patents;
   // What each named patent protects, read from its first claim: the molecule patent claims the compound.
   const libEps = useMemo(() => [...new Set(r.patents.map((p) => p.ep).filter((x): x is string => !!x))].slice(0, 20), [r.patents]);
   const typesRes = useShared<PatentTypeInfo[]>(libEps.length ? `/api/patent-types?eps=${encodeURIComponent(libEps.join(","))}` : null);
@@ -365,23 +355,6 @@ function RecordPage({
     [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
-  // Result view (kept in the address so a link opens the same view).
-  const [tab, setTab] = useState<"overview" | "patents" | "risks">(() => {
-    if (typeof window === "undefined") return "overview";
-    const t = new URL(window.location.href).searchParams.get("tab");
-    return t === "patents" || t === "risks" ? t : "overview";
-  });
-  const selectTab = (t: "overview" | "patents" | "risks") => {
-    setTab(t);
-    try {
-      const url = new URL(window.location.href);
-      if (t === "overview") url.searchParams.delete("tab");
-      else url.searchParams.set("tab", t);
-      window.history.replaceState(window.history.state, "", url);
-    } catch {
-      /* ignore */
-    }
-  };
   // Research coverage per country: which sources were checked, which are not available to PIT.
   const coverage = useMemo<Record<string, Coverage>>(() => {
     const out: Record<string, Coverage> = {};
@@ -500,19 +473,6 @@ function RecordPage({
     }
     return out;
   }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error]);
-  // Inventions whose future rights matter: the molecule patent and the library's restrictive patents.
-  const riskInventions = useMemo<RiskInvention[]>(() => {
-    const mol = info.patent ?? (foundEp ? r.patents.find((p) => p.ep && p.ep.replace(/[A-Z]\d?$/, "") === foundEp.replace(/[A-Z]\d?$/, "")) ?? null : null);
-    const list: RiskInvention[] = [];
-    if (mol?.ep) list.push({ patent: mol, role: "Molecule" });
-    else if (foundEp)
-      list.push({
-        patent: { ep: foundEp, tr: null, wo: null, tr_validity: "unknown", expiry: { text: null, year: null, date: null, tr: null, eu: null, spc: false }, flag: null, subject: "Molecule (identified by PIT)", line: "" },
-        role: "Molecule",
-      });
-    for (const p of r.patents) if (p.ep && p !== mol && restrictive(p)) list.push({ patent: p, role: "Restrictive" });
-    return list;
-  }, [info.patent, foundEp, r.patents]);
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||
@@ -524,28 +484,7 @@ function RecordPage({
   return (
     <div className="space-y-5">
 
-      <div role="tablist" aria-label="Result views" className="flex gap-1 border-b border-line">
-        {(
-          [
-            ["overview", "Overview"],
-            ["patents", "Patents"],
-            ["risks", "Future risks"],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            role="tab"
-            type="button"
-            aria-selected={tab === k}
-            onClick={() => selectTab(k)}
-            className={`-mb-px border-b-2 px-3 py-2 text-[14px] font-medium ${tab === k ? "border-orange text-ink" : "border-transparent text-mute hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "overview" && (
+      {(
         <CountryPages
           rows={shown}
           focus={focus}
@@ -563,55 +502,12 @@ function RecordPage({
               ? "Loading the sources…"
               : !family.data
                 ? "The patent families could not be loaded."
-                : `${CHOICE_LABEL[country]}: no member of this medicine's patent families in the EPO data${country === "LA" ? " in any Latin American country" : ""} — nothing found that would block a generic. Filing routes that are still open: see Future risks.`
+                : `${CHOICE_LABEL[country]}: no member of this medicine's patent families in the EPO data${country === "LA" ? " in any Latin American country" : ""} — nothing found that would block a generic.`
           }
         />
       )}
 
-      {tab === "risks" && (
-        <FutureRisks
-          family={family.data}
-          inventions={riskInventions}
-          areas={areas}
-          today={today}
-          loading={!molReady || (needsFamily && !family.data && !family.error)}
-        />
-      )}
-
-      {tab === "patents" && (
-        <PatentsTable
-          library={list}
-          molecule={info.patent}
-          types={typesRes.data}
-          us={has("US") && us.data ? forRouteGroup(us.data, recordRouteGroup(r)) : null}
-          hc={has("CA") ? (hcReg.data?.patents ?? null) : null}
-          filings={filingDates(family.data)}
-          today={today}
-        />
-      )}
-
-      {tab === "patents" && (
-      <details className="rounded-[6px] border border-line bg-white">
-        <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Source tables (library, Orange Book, Health Canada, EPO families)</summary>
-        <div className="border-t border-line p-4">
-      <PatentSources
-        record={r}
-        list={list}
-        areas={areas}
-        family={family}
-        hasEps={eps.length > 0}
-        spcByEp={spcByEp}
-        us={us}
-        hcReg={hcReg}
-        today={today}
-        found={!own ? found : null}
-        types={typesRes.data}
-      />
-        </div>
-      </details>
-      )}
-
-      {tab === "overview" && (
+      {(
       <details className="rounded-[6px] border border-line bg-white">
         <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Regulatory details</summary>
       <section className="space-y-3 border-t border-line p-4">
@@ -727,377 +623,16 @@ const td = "py-2.5 pr-4 align-top";
 
 /* ---------------- Türkiye / Europe (library) ---------------- */
 
-const FLAG: Record<NonNullable<LibraryPatent["flag"]>, string> = {
-  revoked: "Revoked",
-  "revoked-appeal": "Revoked · under appeal",
-  withdrawn: "Withdrawn",
-  expired: "Expired",
-  invalid: "Not valid",
-};
 
-const TR_COLOR: Record<LibraryPatent["tr_validity"], string> = {
-  validated: "#B8540B",
-  possibly: "#5E5A55",
-  invalid: "#256B42",
-  expired: "#8A8580",
-  unknown: "#A8A29E",
-};
 
-/** Opens a number in PIT's Global Patent Search (new tab): EP, WO and national numbers. */
-function SearchLink({ number }: { number: string }) {
-  return (
-    <a
-      href={pageUrl.global(number.replace(/\s+/g, ""))}
-      {...newTab}
-      title="Open in Global Patent Search (new tab)"
-      className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11.5px] font-medium text-mute transition-colors hover:border-orange hover:text-orange-text"
-    >
-      <Globe2 className="size-3" aria-hidden />
-      Search
-    </a>
-  );
-}
 
-function EpLink({ ep }: { ep: string }) {
-  return (
-    <a
-      href={pageUrl.europe(ep)}
-      {...newTab}
-      title="Open in PIT Europe (new tab)"
-      className="font-medium text-ink underline decoration-black/20 underline-offset-4 hover:decoration-orange"
-    >
-      {ep}
-    </a>
-  );
-}
 
-function SpcFlags({ list }: { list: SpcCountry[] }) {
-  return (
-    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      <span className="rounded-[4px] bg-ink px-1.5 py-[1px] text-[10.5px] font-semibold tracking-[0.06em] text-white">SPC</span>
-      {list.map((c) => (
-        <Flag
-          key={c.country}
-          code={c.country}
-          dim={c.state === "ended"}
-          title={`${c.country}: SPC granted${c.grantedOn ? ` ${formatDate(c.grantedOn)}` : ""}${c.state === "ended" ? `, ended${c.endedOn ? ` ${formatDate(c.endedOn)}` : ""}` : ""}${c.expires ? `, expires ${formatDate(c.expires)}` : ""}${c.product ? ` · ${c.product}` : ""}`}
-        />
-      ))}
-    </span>
-  );
-}
 
-type SourceKey = "library" | "ob" | "hc" | "family";
 
-/** Patents by source: the library, the FDA Orange Book, the Health Canada Patent Register and the EPO families. */
-function PatentSources({
-  record: r,
-  list,
-  areas,
-  family,
-  hasEps,
-  spcByEp,
-  us,
-  hcReg,
-  today,
-  found,
-  types,
-}: {
-  found: { data: MoleculeFind | null; loaded: boolean } | null;
-  types: PatentTypeInfo[] | null;
-  record: LibraryRecord;
-  list: LibraryPatent[];
-  areas: Area[];
-  family: { data: DrugRegionPatents[] | null; error: string | null };
-  hasEps: boolean;
-  spcByEp: Map<string, SpcCountry[]>;
-  us: { data: UsResult | null; error: string | null };
-  hcReg: { data: { meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null; error: string | null; loaded: boolean };
-  today: string;
-}) {
-  const familyAreas = areas.filter((a): a is "US" | "CA" | "LA" => a === "US" || a === "CA" || a === "LA");
-  const tabs: { key: SourceKey; label: string; count: number | null }[] = [
-    { key: "library", label: "Patent library", count: list.length },
-    ...(areas.includes("US") ? [{ key: "ob" as const, label: "FDA Orange Book", count: us.data ? us.data.patents.length : null }] : []),
-    ...(areas.includes("CA") ? [{ key: "hc" as const, label: "Health Canada Patent Register", count: hcReg.data ? hcReg.data.patents.length : null }] : []),
-    ...(familyAreas.length ? [{ key: "family" as const, label: "EPO patent families", count: null }] : []),
-  ];
-  const [tab, setTab] = useState<SourceKey>("library");
-  const active = tabs.some((t) => t.key === tab) ? tab : "library";
-  return (
-    <section>
-      <h2 className="text-[20px] font-medium tracking-[-0.01em] text-ink">Patents</h2>
-      <div role="tablist" aria-label="Patent sources" className="mt-3 flex flex-wrap gap-1.5 border-b border-line">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active === t.key}
-            onClick={() => setTab(t.key)}
-            className={`-mb-px border-b-2 px-3 py-2 text-[14px] font-medium transition-colors ${
-              active === t.key ? "border-orange text-ink" : "border-transparent text-mute hover:text-ink"
-            }`}
-          >
-            {t.label}
-            {t.count !== null && <span className="ml-1.5 text-[12px] text-mute">{t.count}</span>}
-          </button>
-        ))}
-      </div>
-      <div key={active} className="pit-swap pt-4">
-        {active === "library" && (
-          <LibraryPatents
-            record={r}
-            list={list}
-            areas={areas}
-            spcByEp={spcByEp}
-            spcLoading={hasEps && areas.includes("EU") && !family.data && !family.error}
-            found={found}
-            filings={filingDates(family.data)}
-            types={types}
-          />
-        )}
-        {active === "ob" && <ObPatents us={us} today={today} group={recordRouteGroup(r)} />}
-        {active === "hc" && <HcRegisterPatents reg={hcReg} today={today} />}
-        {active === "family" && <FamilyPatents areas={familyAreas} family={family} hasEps={hasEps} today={today} />}
-      </div>
-    </section>
-  );
-}
 
-function SourceNote({ children }: { children: ReactNode }) {
-  return <p className="mb-3 text-[12.5px] text-mute">Data source: {children}</p>;
-}
 
-function LibraryPatents({
-  record,
-  list,
-  areas,
-  spcByEp,
-  spcLoading,
-  found,
-  filings,
-  types,
-}: {
-  record: LibraryRecord;
-  list: LibraryPatent[];
-  areas: Area[];
-  spcByEp: Map<string, SpcCountry[]>;
-  spcLoading: boolean;
-  found: { data: MoleculeFind | null; loaded: boolean } | null;
-  filings: Map<string, string>;
-  types: PatentTypeInfo[] | null;
-}) {
-  const info = moleculeInfo(record, patentTypeMap(types));
-  const own = info.patent;
-  const claimOf = (ep: string | null) => (ep ? types?.find((t) => t.ep.replace(/[A-Z]\d?$/, "") === ep.replace(/[A-Z]\d?$/, "")) : undefined);
-  const f = found?.data?.ep && found.data.confidence !== "low" ? found.data : null;
-  const strip = (n: string) => n.replace(/[A-Z]\d?$/, "");
-  const inList = f ? list.find((p) => p.ep && strip(p.ep) === strip(f.ep!)) : undefined;
-  const mol = own ?? inList ?? null;
-  const showTr = areas.includes("TR");
-  return (
-    <>
-      <SourceNote>
-        PIT patent library (uploaded Excel){areas.includes("EU") ? " · SPC grants from EPO INPADOC legal events" : ""}
-        {spcLoading && <span className="ml-2 animate-pulse">· checking SPCs…</span>}
-      </SourceNote>
-      {found && !found.loaded && <p className="mb-3 animate-pulse text-[13px] text-mute">Looking for the molecule patent (Orange Book, Health Canada, EPO families)…</p>}
-      {found?.loaded && (
-        <MoleculeFound find={found.data} inList={!!inList} />
-      )}
-      {list.length === 0 ? (
-        <p className="text-[14px] text-mute">No patent in the library.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-[14px]">
-            <thead>
-              <tr>
-                <th className={th}>Patent</th>
-                {showTr && <th className={th}>Türkiye</th>}
-                <th className={th}>Ends</th>
-                <th className={th}>Subject</th>
-                <th className={th} title="What claim 1 protects (EPO full text)">Claim 1</th>
-                <th className={th}>Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p, i) => {
-                const exact = exactEnd(patentEnd(p, showTr && !areas.includes("EU") ? "TR" : "EU"), p, filings);
-                const end = exact.end;
-                const year = end ? Number(/\d{4}/.exec(end)?.[0]) : null;
-                const dim = (!!year && year < new Date().getFullYear()) || (!!p.flag && p.flag !== "revoked-appeal");
-                const spc = p.ep && areas.includes("EU") ? spcByEp.get(p.ep) : undefined;
-                const claim = claimOf(p.ep);
-                const role =
-                  p === mol
-                    ? own
-                      ? `${info.label}${info.source === "date" ? " · matched to the date by PIT" : info.source === "claims" ? " · claim 1, by PIT" : ""}`
-                      : "Molecule patent · identified by PIT"
-                    : p === info.rejected?.patent
-                      ? "Named as molecule patent, claim 1 is not"
-                      : restrictive(p)
-                        ? "Restrictive"
-                        : "Not restrictive (library)";
-                return (
-                  <tr key={`${p.ep ?? p.tr ?? p.wo}-${i}`} className={`border-t border-line align-top transition-colors hover:bg-sand/40 ${dim ? "text-ink/55" : "text-ink"}`}>
-                    <td className={`${td} whitespace-nowrap`}>
-                      <span className="flex items-center gap-2">
-                        {p.ep ? <EpLink ep={p.ep} /> : <span className="font-medium">{p.wo ?? p.tr}</span>}
-                        {(p.ep ?? p.wo) && <SearchLink number={(p.ep ?? p.wo)!} />}
-                      </span>
-                      {p.tr && p.ep && <span className="block text-[12px] text-mute">{p.tr}</span>}
-                      {spc && spc.length > 0 && <SpcFlags list={spc} />}
-                    </td>
-                    {showTr && (
-                      <td className={`${td} text-[13.5px] whitespace-nowrap`} style={{ color: TR_COLOR[p.tr_validity] }}>
-                        {patentTrLabel(p)}
-                      </td>
-                    )}
-                    <td className={`${td} whitespace-nowrap tabular`}>
-                      {p.flag && p.flag !== "revoked-appeal" ? (
-                        <span className="font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>
-                      ) : end ? (
-                        /^\d{4}-\d{2}-\d{2}$/.test(end) ? formatDate(end) : end
-                      ) : (
-                        "—"
-                      )}
-                      {exact.exact && !p.flag && <span className="block text-[11.5px] text-mute" title="Library gives the year; the date is the EP filing date + 20 years">filing + 20 y</span>}
-                      {p.flag === "revoked-appeal" && <span className="block text-[12px] font-medium text-[#A12F2F]">{FLAG[p.flag]}</span>}
-                    </td>
-                    <td className="py-2.5 pr-4">{p.subject ?? "—"}</td>
-                    <td className={`${td} text-[12.5px] whitespace-nowrap`} title={claim?.claim ?? claim?.note ?? undefined}>
-                      {!p.ep ? "—" : !types ? <span className="animate-pulse text-mute">…</span> : (
-                        <span className={claim?.type === "compound" ? "font-medium text-ink" : claim?.type === "unknown" || !claim ? "text-mute" : "text-ink"}>
-                          {PATENT_TYPE_LABEL[claim?.type ?? "unknown"]}
-                        </span>
-                      )}
-                    </td>
-                    <td className={`${td} text-[12.5px] whitespace-nowrap ${p === mol ? "font-semibold text-orange-text" : p === info.rejected?.patent ? "font-medium text-[#A12F2F]" : "text-mute"}`}>{role}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  );
-}
 
-function ObPatents({ us: usAll, today, group }: { us: { data: UsResult | null; error: string | null }; today: string; group: RouteGroup | null }) {
-  const filtered = usAll.data ? forRouteGroup(usAll.data, group) : null;
-  const us = { ...usAll, data: filtered };
-  return (
-    <>
-      <SourceNote>
-        FDA Orange Book via the openFDA API{us.data?.updated ? ` · updated ${formatDate(us.data.updated)}` : ""} · patents listed for products with
-        exactly these ingredients (paediatric listings not shown)
-      </SourceNote>
-      {filtered && filtered.excluded.length > 0 && (
-        <p className="mb-3 text-[12.5px] text-mute">Other dosage forms left out: {filtered.excluded.join(" · ")}</p>
-      )}
-      {us.error ? (
-        <p className="text-[14px] text-[#A12F2F]">{us.error}</p>
-      ) : !us.data ? (
-        <p className="animate-pulse text-[14px] text-mute">Loading the Orange Book…</p>
-      ) : !us.data.patents.length ? (
-        <p className="text-[14px] text-mute">{us.data.products.length ? "No patent listed." : "No FDA-approved product with exactly these active ingredients."}</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-[14px]">
-            <thead>
-              <tr>
-                <th className={th}>Patent</th>
-                <th className={th}>Type</th>
-                <th className={th}>Expires</th>
-              </tr>
-            </thead>
-            <tbody>
-              {us.data.patents.map((p) => (
-                <tr key={p.number} className="border-t border-line align-top transition-colors hover:bg-sand/40">
-                  <td className={td}>
-                    <span className="flex items-center gap-2">
-                      <a href={usPatentUrl(p.number)} {...newTab} className="font-medium underline decoration-black/20 underline-offset-4 hover:decoration-orange">
-                        US {p.number}
-                      </a>
-                      <SearchLink number={`US${p.number}`} />
-                    </span>
-                  </td>
-                  <td className={`${td} text-[13.5px]`}>{[p.substance && "Molecule", p.product && "Product", p.uses.length > 0 && "Use"].filter(Boolean).join(" · ") || "—"}</td>
-                  <td className={td}>
-                    <D iso={p.expires} today={today} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  );
-}
 
-function HcRegisterPatents({
-  reg,
-  today,
-}: {
-  reg: { data: { meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null; error: string | null; loaded: boolean };
-  today: string;
-}) {
-  return (
-    <>
-      <SourceNote>
-        Health Canada Patent Register (Patent.zip uploaded on{" "}
-        <a href="/uploads" className="underline underline-offset-4 hover:text-ink">
-          Uploads
-        </a>
-        {reg.data ? `, ${formatDate(reg.data.meta.updatedAt.slice(0, 10))}` : ""}) · patents listed for products with exactly these ingredients
-      </SourceNote>
-      {reg.error ? (
-        <p className="text-[14px] text-[#A12F2F]">{reg.error}</p>
-      ) : !reg.loaded ? (
-        <p className="animate-pulse text-[14px] text-mute">Loading…</p>
-      ) : !reg.data ? (
-        <p className="text-[14px] text-mute">The Patent Register has not been uploaded yet.</p>
-      ) : !reg.data.patents.length ? (
-        <p className="text-[14px] text-mute">No patent listed for a product with exactly these ingredients.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-[14px]">
-            <thead>
-              <tr>
-                <th className={th}>Patent</th>
-                <th className={th}>Category</th>
-                <th className={th}>Products</th>
-                <th className={th}>Expires</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reg.data.patents.map((p) => (
-                <tr key={p.patent} className="border-t border-line align-top transition-colors hover:bg-sand/40">
-                  <td className={td}>
-                    <span className="flex items-center gap-2">
-                      <a href={CIPO_PATENT_URL(p.patent)} {...newTab} className="font-medium underline decoration-black/20 underline-offset-4 hover:decoration-orange">
-                        CA {p.patent}
-                      </a>
-                      <SearchLink number={`CA${p.patent}`} />
-                    </span>
-                  </td>
-                  <td className={`${td} text-[13.5px]`}>{p.category ?? "—"}</td>
-                  <td className={`${td} text-[13.5px]`}>{p.brands.join(", ") || "—"}</td>
-                  <td className={td}>
-                    <D iso={p.expires} today={today} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  );
-}
 
 /** EU regulatory data protection from the EMA list of centrally authorised medicines. */
 function EuRegulatory({
@@ -1312,99 +847,7 @@ function CanadaDataProtection({ canada, error, hc, today }: { canada: CanadaRegu
 
 /* ---------------- Canada / Latin America patents ---------------- */
 
-const TONE: Record<LatinTone, string> = { positive: "#256B42", negative: "#A12F2F", pending: "#B8540B", neutral: "#5E5A55" };
 
-function FamilyPatents({
-  areas,
-  family,
-  hasEps,
-  today,
-}: {
-  areas: ("US" | "CA" | "LA")[];
-  family: { data: DrugRegionPatents[] | null; error: string | null };
-  hasEps: boolean;
-  today: string;
-}) {
-  const rows: { app: LatinApplication; ep: string }[] = [];
-  const seen = new Set<string>();
-  for (const f of family.data ?? [])
-    for (const app of [...(areas.includes("US") ? f.us : []), ...(areas.includes("CA") ? f.canada : []), ...(areas.includes("LA") ? f.latin : [])]) {
-      const key = `${app.country}${app.applicationNumber}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      rows.push({ app, ep: f.ep });
-    }
-  const order = (c: string) => (c === "US" ? 0 : c === "CA" ? 1 : 2);
-  rows.sort((a, b) => order(a.app.country) - order(b.app.country) || a.app.country.localeCompare(b.app.country) || Number(b.app.relation === "direct") - Number(a.app.relation === "direct"));
-  const failed = family.data?.filter((f) => f.error) ?? [];
-
-  return (
-    <>
-      <SourceNote>EPO INPADOC family and legal events of the library&apos;s EP patents · status derived by PIT · term = filing date + 20 years</SourceNote>
-      {!hasEps ? (
-        <p className="text-[14px] text-mute">No EP patent in the library to follow.</p>
-      ) : family.error ? (
-        <p className="text-[14px] text-[#A12F2F]">{family.error}</p>
-      ) : !family.data ? (
-        <p className="animate-pulse text-[14px] text-mute">Loading the patent families from the EPO…</p>
-      ) : rows.length === 0 ? (
-        <p className="text-[14px] text-mute">No family member in the selected regions.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-[14px]">
-            <thead>
-              <tr>
-                <th className={th}>Patent</th>
-                <th className={th}>Status</th>
-                <th className={th}>Term ends</th>
-                <th className={th}>From</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ app, ep }) => {
-                const digits = app.applicationNumber.replace(/\D/g, "");
-                const pub = app.publications.at(-1)?.number;
-                const link =
-                  app.country === "CA" ? CIPO_PATENT_URL(digits) : app.country === "US" && pub ? `https://patents.google.com/patent/${pub}` : (app.office?.url ?? app.espacenetUrl);
-                return (
-                  <tr key={app.country + app.applicationNumber} className="border-t border-line align-top transition-colors hover:bg-sand/40">
-                    <td className={td}>
-                      <span className="flex items-center gap-2">
-                        <Flag code={app.country} title={app.countryName} />
-                        <a href={link} {...newTab} className="font-medium underline decoration-black/20 underline-offset-4 hover:decoration-orange">
-                          {app.applicationNumber}
-                        </a>
-                        {pub && <SearchLink number={pub} />}
-                      </span>
-                      {pub && <span className="ml-[26px] block text-[12px] text-mute">{pub}</span>}
-                      {app.relation === "related" && <span className="ml-[26px] block text-[12px] text-mute">Related family member</span>}
-                    </td>
-                    <td className={td} style={{ color: TONE[app.status.tone] }}>
-                      {app.status.label}
-                      {app.flags.map((f) => (
-                        <span key={f.kind} className="block text-[12px] text-[#A12F2F]">
-                          {f.label}
-                        </span>
-                      ))}
-                    </td>
-                    <td className={td} title={app.termBasis ?? undefined}>
-                      <D iso={app.termEnd} today={today} />
-                      {app.country === "US" && app.termEnd && <span className="block text-[11.5px] text-mute">estimate · see Orange Book</span>}
-                    </td>
-                    <td className={td}>
-                      <EpLink ep={ep} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {failed.length > 0 && <p className="mt-2 text-[12.5px] text-mute">Not retrieved: {failed.map((f) => f.ep).join(", ")}</p>}
-    </>
-  );
-}
 
 /* ---------------- United States ---------------- */
 
@@ -1451,52 +894,5 @@ function UsRegulatory({ us, today }: { us: { data: UsResult | null; error: strin
   );
 }
 
-/** What PIT found for a molecule patent the library names only by date. */
-const VERIFICATION_LABEL: Record<string, string> = {
-  VERIFIED: "Verified: claims the compound, dates confirm it",
-  SUPPORTED_CANDIDATE: "Candidate: claims the compound, the library's dates do not confirm it",
-  MANUAL_REVIEW_REQUIRED: "Review required",
-  UNVERIFIED: "Unverified",
-  CONFLICTING: "Conflicting sources",
-};
 
-function MoleculeFound({ find, inList }: { find: MoleculeFind | null; inList: boolean }) {
-  if (!find) return null;
-  const incomplete = find.incomplete?.length ? (
-    <span className="block text-[12.5px] text-[#8a5a00]">Search incomplete: {find.incomplete.join(" · ")}</span>
-  ) : null;
-  const read = (find.candidates ?? []).filter((c) => c.type && c.type !== "compound");
-  if (!find.ep || find.confidence === "none" || find.confidence === "low")
-    return (
-      <div className="mb-3 text-[13px] text-mute">
-        Molecule patent not identified: {find.check.toLowerCase()}.
-        {read.length > 0 && (
-          <span className="block text-[12.5px]">
-            Set aside (claims are not the compound): {read.slice(0, 6).map((c) => `${c.ep} (${c.type})`).join(", ")}
-          </span>
-        )}
-        {incomplete}
-      </div>
-    );
-  const tone = find.verification === "VERIFIED" || find.confidence === "high" ? "border-[#2E7D4F]/30 bg-[#F3FAF5]" : "border-[#B7791F]/35 bg-[#FFF8E8]";
-  return (
-    <div className={`mb-4 rounded-[10px] border px-4 py-3 text-[13.5px] ${tone}`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-medium text-ink">
-          Molecule patent identified by PIT:{" "}
-          <a href={pageUrl.europe(find.ep)} {...newTab} className="underline decoration-black/20 underline-offset-4 hover:decoration-orange">
-            {find.ep}
-          </a>
-        </span>
-        <SearchLink number={find.ep} />
-        <span className="text-mute">
-          {VERIFICATION_LABEL[find.verification ?? ""] ?? find.check} · {find.check}
-          {find.termEnd ? ` · term ${formatDate(find.termEnd)}` : ""} · via {find.via}
-          {!inList ? " · not in the library's patent list" : ""}
-        </span>
-      </div>
-      {incomplete}
-    </div>
-  );
-}
 
