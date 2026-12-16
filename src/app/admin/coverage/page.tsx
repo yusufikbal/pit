@@ -82,7 +82,7 @@ export default async function CoveragePage() {
                         {list.length ? (
                           list.map((s) => {
                             const h = state(s.id);
-                            const dot = !s.check && s.id !== "epo-ops" ? "bg-black/20" : !h ? "bg-black/20" : h.last.ok ? "bg-[#256B42]" : "bg-[#A12F2F]";
+                            const dot = !s.check && s.id !== "epo-ops" && s.id !== "us-uspto-odp" ? "bg-black/20" : !h ? "bg-black/20" : h.last.ok ? "bg-[#256B42]" : "bg-[#A12F2F]";
                             return (
                               <span key={s.id} className="mb-1 flex items-center gap-1.5">
                                 <span className={`inline-block size-2 shrink-0 rounded-full ${dot}`} />
@@ -136,7 +136,7 @@ export default async function CoveragePage() {
                       <span className={`rounded-full px-1.5 text-[10.5px] font-semibold ${AUTO_LABEL[s.automation].tone}`}>{AUTO_LABEL[s.automation].label}</span>
                     </td>
                     <td className="px-3 py-2">
-                      {!s.check && s.id !== "epo-ops" ? (
+                      {!s.check && s.id !== "epo-ops" && s.id !== "us-uspto-odp" ? (
                         <span className="text-mute">not checkable</span>
                       ) : h ? (
                         <span className={h.last.ok ? "text-[#256B42]" : "text-[#A12F2F]"}>

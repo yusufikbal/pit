@@ -18,6 +18,7 @@ import type { BrProduct } from "@/lib/brazil/anvisa";
 import type { CaProduct } from "@/lib/canada/dpd";
 import type { CoProduct } from "@/lib/colombia/invima";
 import type { UsApplication } from "@/lib/us/drugsFda";
+import type { UsStatus } from "@/lib/us/uspto";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
 import { CHOICE_LABEL, CountryChooser, type CountryChoice } from "./v3/CountryChooser";
 import { type Coverage } from "./v2/CountryOverview";
@@ -305,6 +306,12 @@ function RecordPage({
   const usBla = useShared<UsApplication[]>(
     has("US") ? `/api/us-bla?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
+  // USPTO status of the US applications in the patent families (only when the server has a USPTO key).
+  const usApps = useMemo(
+    () => [...new Set((family.data ?? []).flatMap((f) => f.us.map((a) => a.applicationNumber)))].slice(0, 40),
+    [family.data],
+  );
+  const usStatus = useShared<Record<string, UsStatus> | null>(has("US") && usApps.length ? `/api/us-status?apps=${encodeURIComponent(usApps.join(","))}` : null);
   const usBlaFirst = useMemo(() => {
     const list = [...(usBla.data ?? [])].filter((a) => a.approved).sort((a, b) => a.approved!.localeCompare(b.approved!));
     const ref = list.find((a) => a.reference) ?? list[0];
@@ -351,8 +358,9 @@ function RecordPage({
         types,
         trFirst,
         usBlaFirst,
+        usStatus: usStatus.data,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst],
+    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst, usStatus.data],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   // Research coverage per country: which sources were checked, which are not available to PIT.

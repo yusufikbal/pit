@@ -201,10 +201,10 @@ export const SOURCES: SourceDef[] = [
     dataTypes: ["patent-status", "patent-family"],
     access: "rest-api",
     auth: "api-key",
-    automation: "none",
-    implementation: null,
+    automation: "auto",
+    implementation: "src/lib/us/uspto*.ts, /api/us-status",
     env: ["USPTO_API_KEY"],
-    limitations: "Needs an API key (pending from the owner).",
+    limitations: "Active only when USPTO_API_KEY is set (pending from the owner). Routes and key header verified 16.12.2026; response field names verified at the first call with a key.",
   },
   // ── Canada ─────────────────────────────────────────────────────────────────
   {

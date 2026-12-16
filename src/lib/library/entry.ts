@@ -25,6 +25,7 @@ import { forRouteGroup, recordRouteGroup } from "./productForm";
 import { futureRisk } from "../jurisdictions/futureRisk";
 import { LA_DATA_PROTECTION, protectedEntity } from "../jurisdictions/dataProtection";
 import type { NationalStatus } from "../epo/nationalStatus";
+import type { UsStatus } from "../us/uspto";
 import { PATENT_TYPE_LABEL } from "./patentType";
 
 /** One protection as the sources give it. */
@@ -484,6 +485,8 @@ export interface EntryInputs {
   components?: LibraryRecord[];
   /** What each EP patent protects (first claim): the molecule patent must claim the compound. */
   types?: PatentTypes;
+  /** USPTO file wrapper status per US application number (null: no USPTO_API_KEY). */
+  usStatus?: Record<string, UsStatus> | null;
   /** First FDA licence of the reference biologic (BLA), when the Orange Book lists no product. */
   usBlaFirst?: { date: string; name: string } | null;
   /** First licence in Türkiye (TİTCK list): product and date. */
@@ -606,7 +609,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst, usStatus }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -794,7 +797,30 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       for (const c of familyOthers(family, restrictiveEps, "US", (f) => f.us, today, mol?.ep ?? null, labels))
         if (![...listed].some((n) => c.reason.includes(n))) others.push(c);
     }
-    row("US", "US", "United States", molecule, dp, others, usCombo ? molName : "Molecule patent");
+    // USPTO file wrapper (when USPTO_API_KEY is set): abandoned / expired applications leave the
+    // list; granted ones become confirmed rights with their term (PTA included, PTE not).
+    const cleared: string[] = [];
+    const checked = usStatus
+      ? others.flatMap((c): Cand[] => {
+          const st = c.id ? usStatus[c.id] : undefined;
+          if (!st || st.missing.length) return [c];
+          if (st.abandoned || st.expired) {
+            cleared.push(`${c.id}: ${st.status} (USPTO)`);
+            return [];
+          }
+          const term = st.termEnd ?? c.date;
+          if (term < today) {
+            cleared.push(`${c.id}: term ended ${formatDate(term)} (USPTO filing data)`);
+            return [];
+          }
+          return [
+            st.patentNumber
+              ? { ...c, date: term, layer: "confirmed", statusUnknown: false, link: `US${st.patentNumber}`, note: `Granted US ${st.patentNumber} (USPTO: ${st.status}) — term from ${st.earliestParent ? `parent ${st.earliestParent}` : "its filing"} + 20 years${st.ptaDays ? ` + ${st.ptaDays} days PTA` : ""}; PTE and terminal disclaimers not included` }
+              : { ...c, date: term, layer: "pending", statusUnknown: false, note: `Pending at the USPTO (${st.status}) — counted as if granted` },
+          ];
+        })
+      : others;
+    row("US", "US", "United States", molecule, dp, checked, usCombo ? molName : "Molecule patent", cleared);
   }
 
   // Canada — Health Canada Patent Register first, EPO family otherwise; data protection from the Register of Innovative Drugs

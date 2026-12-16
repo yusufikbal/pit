@@ -34,6 +34,18 @@ async function checkOne(s: SourceDef): Promise<HealthResult> {
       return { id: s.id, ok: false, status: null, ms: Date.now() - t, bytes: 0, detail: (e as Error).message.slice(0, 200), at };
     }
   }
+  if (s.id === "us-uspto-odp") {
+    const key = process.env.USPTO_API_KEY?.trim();
+    if (!key) return { id: s.id, ok: false, status: null, ms: 0, bytes: 0, detail: "USPTO_API_KEY not set", at };
+    try {
+      const r = await fetch("https://api.uspto.gov/api/v1/patent/applications/16774666", { headers: { "X-API-KEY": key, Accept: "application/json" }, cache: "no-store" });
+      const body = await r.text();
+      const ok = r.ok && /applicationMetaData/.test(body);
+      return { id: s.id, ok, status: r.status, ms: Date.now() - t, bytes: body.length, detail: ok ? "application 16774666 read" : `HTTP ${r.status}: expected fields not found`, at };
+    } catch (e) {
+      return { id: s.id, ok: false, status: null, ms: Date.now() - t, bytes: 0, detail: (e as Error).message.slice(0, 200), at };
+    }
+  }
   if (!s.check) return { id: s.id, ok: false, status: null, ms: 0, bytes: 0, detail: "no automated check (not connected)", at };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30_000);
@@ -70,7 +82,7 @@ export async function runHealthChecks(): Promise<HealthSnapshot> {
   const prev = (await readHealth()) ?? { updatedAt: "", sources: {} };
   const results: HealthResult[] = [];
   let next = 0;
-  const list = SOURCES.filter((s) => s.check || s.id === "epo-ops");
+  const list = SOURCES.filter((s) => s.check || s.id === "epo-ops" || s.id === "us-uspto-odp");
   async function worker() {
     while (next < list.length) results.push(await checkOne(list[next++]));
   }
