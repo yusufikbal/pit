@@ -1,29 +1,153 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/DataNotices";
 import { Logo } from "@/components/Logo";
-import { getHealthCanadaRegisters } from "@/lib/canada/fetch";
 import { HC_CSP_URL, HC_RICD_URL } from "@/lib/canada/register";
 import { HC_PATENT_REGISTER_PAGE } from "@/lib/canada/patentRegister";
-import { formatDate, formatDateTime } from "@/lib/dates";
 import { EMA_MEDICINES_URL } from "@/lib/ema/medicines";
-import { EMA_ORPHAN_URL, IRIS_ORPHAN_REGISTER } from "@/lib/ema/orphan";
-import { NATIONAL_OFFICE } from "@/lib/latin/buildLatin";
+import { ANVISA_MEDICINES_CSV } from "@/lib/brazil/fetch";
+import { TITCK_LIST_PAGE } from "@/lib/turkey/fetch";
+import { REGISTRY_VERSION, SOURCES as REGISTRY_SOURCES } from "@/lib/jurisdictions/registry";
 
 export const metadata: Metadata = { title: "Sources — PIT", robots: { index: false, follow: false } };
-export const dynamic = "force-dynamic";
 
-export default async function SourcesPage() {
-  const hc = await getHealthCanadaRegisters();
-  const hcState = (asOf: string | null) =>
-    hc.source === "live"
-      ? `Read from canada.ca every 12 hours (last ${formatDateTime(hc.retrievedAt!)}).`
-      : `canada.ca could not be read just now; PIT uses its copy of ${formatDate(asOf)}.`;
+/** One source in a cell: automatic (PIT reads it), rule (written law PIT applies) or none (not available). */
+type S = { name: string; href?: string; kind: "auto" | "rule" | "none"; note?: string };
 
+const OPS = "https://www.epo.org/en/searching-for-patents/data/web-services/ops";
+const EPO_FAMILY: S = { name: "EPO INPADOC family and legal events", href: OPS, kind: "auto", note: "each search" };
+
+const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]; extension: S[] }[] = [
+  {
+    country: "Türkiye",
+    patents: [
+      { name: "Drug library", kind: "auto", note: "uploaded" },
+      EPO_FAMILY,
+      { name: "TÜRKPATENT annual fees and lapses reported to the EPO", href: OPS, kind: "auto", note: "each search" },
+      { name: "TÜRKPATENT register", href: "https://www.turkpatent.gov.tr/", kind: "none" },
+    ],
+    products: [{ name: "TİTCK licensed products list", href: TITCK_LIST_PAGE, kind: "auto", note: "weekly" }],
+    protection: [{ name: "6 years from the first Customs Union authorisation", kind: "rule", note: "Ruhsatlandırma Yönetmeliği" }],
+    extension: [{ name: "No SPC system in Türkiye", kind: "rule" }],
+  },
+  {
+    country: "European Union",
+    patents: [
+      { name: "European Patent Register (OPS)", href: OPS, kind: "auto", note: "each search" },
+      EPO_FAMILY,
+    ],
+    products: [{ name: "EMA medicines data", href: EMA_MEDICINES_URL, kind: "auto", note: "every 12 hours" }],
+    protection: [{ name: "8 years data · 10 years market · orphan 10 years", kind: "rule", note: "from the first EU authorisation" }],
+    extension: [
+      { name: "SPC grants in INPADOC events", href: OPS, kind: "auto" },
+      { name: "National SPC registers", kind: "none" },
+    ],
+  },
+  {
+    country: "United States",
+    patents: [
+      { name: "FDA Orange Book (openFDA)", href: "https://open.fda.gov/apis/drug/orangebook/", kind: "auto", note: "every 12 hours" },
+      EPO_FAMILY,
+      { name: "USPTO Open Data Portal", href: "https://data.uspto.gov/", kind: "none", note: "needs an API key" },
+    ],
+    products: [
+      { name: "FDA Orange Book", href: "https://open.fda.gov/apis/drug/orangebook/", kind: "auto" },
+      { name: "Drugs@FDA (biologics, BLA)", href: "https://open.fda.gov/apis/drug/drugsfda/", kind: "auto", note: "every 12 hours" },
+    ],
+    protection: [
+      { name: "Orange Book exclusivities (NCE …)", kind: "auto" },
+      { name: "Biologics: 12 years from first licensure", kind: "rule", note: "BPCIA" },
+    ],
+    extension: [{ name: "PTE included in Orange Book dates", kind: "rule" }],
+  },
+  {
+    country: "Canada",
+    patents: [
+      { name: "Health Canada Patent Register", href: HC_PATENT_REGISTER_PAGE, kind: "auto" },
+      EPO_FAMILY,
+      { name: "CIPO register", href: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html", kind: "none" },
+    ],
+    products: [{ name: "Drug Product Database (DPD) API", href: "https://health-products.canada.ca/api/documentation/dpd-documentation-en.html", kind: "auto", note: "daily" }],
+    protection: [{ name: "Register of Innovative Drugs", href: HC_RICD_URL, kind: "auto", note: "every 12 hours" }],
+    extension: [{ name: "CSP register", href: HC_CSP_URL, kind: "auto", note: "every 12 hours" }],
+  },
+  {
+    country: "Brazil",
+    patents: [EPO_FAMILY, { name: "INPI Brazil register", href: "https://busca.inpi.gov.br/", kind: "none" }],
+    products: [{ name: "ANVISA open data (registered medicines)", href: ANVISA_MEDICINES_CSV, kind: "auto", note: "weekly" }],
+    protection: [{ name: "None for human medicines", kind: "rule", note: "Law 10.603/2002" }],
+    extension: [{ name: "No term extension", kind: "rule" }],
+  },
+  {
+    country: "Colombia",
+    patents: [EPO_FAMILY, { name: "SIC register", kind: "none" }],
+    products: [{ name: "INVIMA Código Único de Medicamentos (datos.gov.co)", href: "https://www.datos.gov.co/d/i7cb-raxc", kind: "auto", note: "daily" }],
+    protection: [{ name: "5 years from approval", kind: "rule", note: "Decree 2085/2002" }],
+    extension: [{ name: "Not available", kind: "none" }],
+  },
+  {
+    country: "Mexico",
+    patents: [EPO_FAMILY, { name: "IMPI register / linkage gazette", kind: "none" }],
+    products: [{ name: "COFEPRIS (search viewer only, no download)", kind: "none" }],
+    protection: [{ name: "5 years from approval", kind: "rule", note: "USMCA art. 20.48" }],
+    extension: [{ name: "Supplementary certificate for grant delays", kind: "none" }],
+  },
+  {
+    country: "Argentina · Chile · Peru",
+    patents: [EPO_FAMILY, { name: "National registers (INPI AR, INAPI, INDECOPI)", kind: "none" }],
+    products: [{ name: "ANMAT, ISP, DIGEMID (no open download)", kind: "none" }],
+    protection: [
+      { name: "Argentina: none", kind: "rule", note: "Law 24.766" },
+      { name: "Chile, Peru: 5 years from approval", kind: "rule", note: "Law 19.039 · D.Leg. 1072" },
+    ],
+    extension: [{ name: "Not available", kind: "none" }],
+  },
+  {
+    country: "Other Latin America",
+    patents: [EPO_FAMILY],
+    products: [{ name: "No open national register found", kind: "none" }],
+    protection: [{ name: "CAFTA-DR / TPA countries: 5 years", kind: "rule", note: "others: no source" }],
+    extension: [{ name: "Not available", kind: "none" }],
+  },
+  {
+    country: "Saudi Arabia",
+    patents: [EPO_FAMILY, { name: "SAIP register", kind: "none" }],
+    products: [{ name: "SFDA registered drugs list (no automated download)", href: "https://www.sfda.gov.sa/en/drugs-list", kind: "none" }],
+    protection: [{ name: "At least 5 years from approval", kind: "rule", note: "2005 Regulations, art. 5" }],
+    extension: [{ name: "Term extension for approval delay", kind: "none", note: "Patent Law regulations" }],
+  },
+];
+
+const BADGE: Record<S["kind"], { label: string; tone: string }> = {
+  auto: { label: "Automatic", tone: "bg-[#E8F3EC] text-[#256B42]" },
+  rule: { label: "Rule", tone: "bg-[#E9EEF3] text-ink" },
+  none: { label: "Not available", tone: "bg-sand text-mute" },
+};
+
+function Cell({ items }: { items: S[] }) {
+  return (
+    <ul className="space-y-1.5">
+      {items.map((s) => (
+        <li key={s.name} className="text-[13px] leading-snug">
+          <span className={`mr-1.5 inline-block rounded-full px-1.5 py-px align-[1px] text-[10.5px] font-semibold ${BADGE[s.kind].tone}`}>{BADGE[s.kind].label}</span>
+          {s.href ? (
+            <a href={s.href} target="_blank" rel="noopener" className="text-ink underline-offset-4 hover:text-orange-text hover:underline">
+              {s.name}
+            </a>
+          ) : (
+            <span className={s.kind === "none" ? "text-mute" : "text-ink"}>{s.name}</span>
+          )}
+          {s.note && <span className="text-mute"> · {s.note}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function SourcesPage() {
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <header className="border-b border-black/[0.06]">
-        <div className="mx-auto flex h-16 max-w-4xl items-center px-5 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-6xl items-center px-5 sm:px-8">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- PIT home */}
           <a href="/" aria-label="PIT home">
             <Logo height={26} />
@@ -31,161 +155,80 @@ export default async function SourcesPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-12 sm:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-8">
         <h1 className="text-[36px] font-medium tracking-[-0.02em] text-ink">Sources</h1>
-        <p className="mt-2 text-[15px] text-mute">Where PIT takes its data from, and what it calculates itself.</p>
+        <p className="mt-2 max-w-3xl text-[15px] text-mute">
+          What PIT reads for each target country. <b className="font-semibold text-ink">Automatic</b>: read by PIT from the official source.{" "}
+          <b className="font-semibold text-ink">Rule</b>: written law PIT applies to an official date. <b className="font-semibold text-ink">Not available</b>: no
+          automated access yet — PIT says so on the page instead of guessing.
+        </p>
 
-        <div className="mt-10 divide-y divide-line border-y border-line">
-          <Source
-            name="European Patent Office · Open Patent Services"
-            href="https://www.epo.org/en/searching-for-patents/data/web-services/ops"
-            items={[
-              ["European Patent Register", "PIT Europe: status, timeline, time limits, opposition, appeal"],
-              ["Published data", "Claims and claim drawings"],
-              ["INPADOC family and legal events", "PIT Canada, PIT Latin, PIT Global; in PIT Drug: Canada and Latin America patents, granted SPCs"],
-            ]}
-            note="Read live on each search."
-          />
-          <Source
-            name="European Medicines Agency · Medicines data"
-            href={EMA_MEDICINES_URL}
-            items={[["Centrally authorised human medicines", "PIT Drug · Europe: first EU authorisation, data exclusivity, market protection, orphan exclusivity"]]}
-            note="Refreshed every 12 hours. Data protection (8 years), market protection (10 years, + 1 year for a qualifying new indication) and orphan market exclusivity (10 years, orphan indication only) are separate protections; orphan exclusivity does not replace data protection."
-          />
-          <Source
-            name="European Medicines Agency · Orphan designations"
-            href={IRIS_ORPHAN_REGISTER}
-            items={[
-              ["Public register of orphan designations (IRIS)", "PIT Drug · Europe: designations of the active substance, with status (designated, withdrawn, expired)"],
-              ["Data file", "EMA orphan designation report (Excel), read by PIT", EMA_ORPHAN_URL],
-            ]}
-            note="Refreshed every 12 hours."
-          />
-          <Source
-            name="HMA · Mutual Recognition Index (MRI)"
-            href="https://mri-production.cts-mrp.eu/product-search"
-            items={[["Decentralised and mutual-recognition products", "PIT Drug · Europe: DCP / MRP products; the first non-generic authorisation starts data protection"]]}
-            note="Read from MRI exports uploaded on the Uploads page."
-          />
-          <Source
-            name="U.S. FDA · Orange Book (openFDA API)"
-            href="https://open.fda.gov/apis/drug/orangebook/"
-            items={[
-              ["Approved products, patents, exclusivities", "PIT Drug · United States: products, molecule / product / use patents, NCE and other exclusivities"],
-              ["Patent listings", "PIT US: approved products that list a US family member"],
-            ]}
-            note="Read live through the openFDA API; kept for 12 hours. Paediatric (*PED) listings and PED exclusivity are not used in calculations."
-          />
-          <Source
-            name="Health Canada · Register of Innovative Drugs"
-            href={HC_RICD_URL}
-            items={[["Human use", "PIT Drug · Canada: data protection"]]}
-            note={hcState(hc.innovativeDrugs.asOf)}
-          />
-          <Source
-            name="Health Canada · Register of Certificates of Supplementary Protection"
-            href={HC_CSP_URL}
-            items={[["Human use", "PIT Drug · Canada and PIT Canada: CSP"]]}
-            note={hcState(hc.csp.asOf)}
-          />
-          <Source
-            name="Health Canada · Patent Register"
-            href={HC_PATENT_REGISTER_PAGE}
-            items={[["Patents listed for drug products (human use)", "PIT Drug · Canada: listed patents; a “medicinal ingredient” patent is taken as the molecule patent"]]}
-            note="Patent.zip (updated nightly by Health Canada): PIT downloads it once a day; it can also be fetched or uploaded on the Uploads page."
-          />
-          <Source
-            name="PIT drug patent library"
-            items={[["Library Excel", "PIT Drug · Türkiye and Europe: molecule patent, data protection, patent list and TR validity"]]}
-            note={
-              <>
-                Updated by upload in the{" "}
-                <a href="/uploads" className="text-ink underline underline-offset-4">
-                  Uploads
-                </a>
-                .
-              </>
-            }
-          />
-          <Source
-            name="National patent offices"
-            items={Object.entries(NATIONAL_OFFICE).map(([cc, o]) => [cc, o.name, o.url] as [string, string, string])}
-            note="Linked for verification. PIT does not read them."
-          />
+        <div className="mt-8 overflow-x-auto rounded-[10px] border border-line">
+          <table className="w-full min-w-[980px] text-left">
+            <thead className="bg-sand text-[11.5px] font-semibold tracking-[0.06em] text-mute uppercase">
+              <tr>
+                <th className="px-4 py-2.5">Country</th>
+                <th className="px-3 py-2.5">Patents</th>
+                <th className="px-3 py-2.5">Products on market</th>
+                <th className="px-3 py-2.5">Data protection</th>
+                <th className="px-3 py-2.5">SPC / extension</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COUNTRIES.map((c) => (
+                <tr key={c.country} className="border-t border-line align-top">
+                  <th scope="row" className="px-4 py-3 text-[14px] font-semibold text-ink">
+                    {c.country}
+                  </th>
+                  <td className="px-3 py-3">
+                    <Cell items={c.patents} />
+                  </td>
+                  <td className="px-3 py-3">
+                    <Cell items={c.products} />
+                  </td>
+                  <td className="px-3 py-3">
+                    <Cell items={c.protection} />
+                  </td>
+                  <td className="px-3 py-3">
+                    <Cell items={c.extension} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
-        <h2 className="mt-12 text-[20px] font-medium text-ink">Calculated by PIT</h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14.5px] text-ink/85">
-          <li>Status classification (from Register events and INPADOC legal events).</li>
-          <li>Opposition and appeal time limits.</li>
-          <li>Patent term end: filing date + 20 years, without extensions.</li>
-          <li>
-            EU, from the first EU authorisation (centralised or DCP / MRP), three separate protections: data protection 8 years (a generic
-            application may be filed after it), market protection 10 years (no generic marketed before it; + 1 year for a qualifying new
-            indication, not verified by PIT), and for an orphan medicine, orphan market exclusivity 10 years from its orphan authorisation, for
-            the orphan indication only. Orphan exclusivity does not replace data protection.
-          </li>
-          <li>SPC: a country counts only when a grant is recorded; filed or refused applications are left out.</li>
-          <li>
-            Worst case: restrictive patents granted or pending in the country, patents that may still be validated (Türkiye) and families whose
-            PCT national phase is still open (earliest priority + 30 months).
-          </li>
-          <li>
-            Generic entry: best case = molecule patent (with SPC / CSP) and regulatory protection; worst case = also every restrictive
-            patent still running (patents the library marks out of scope or not infringed are left out).
-          </li>
-          <li>
-            Library check: the library&apos;s dates against official data. Patent ends against filing date + 20 years (Türkiye has no SPC);
-            EU molecule-patent ends at most first EU authorisation + 15 years and term + 5 years (+ 6 months paediatric); EU data protection as
-            above; EP numbers unknown to the EPO. Dates are compared exactly: a one-day difference is reported.
-          </li>
-        </ul>
-        <p className="mt-6 text-[13.5px] text-mute">These are not official statements. Not legal advice; verify at the office concerned.</p>
+        <section className="mt-10 grid gap-6 sm:grid-cols-2">
+          <div>
+            <h2 className="text-[16px] font-semibold text-ink">Shared by every country</h2>
+            <ul className="mt-2 space-y-1.5 text-[13.5px] text-ink">
+              <li>
+                <a href={OPS} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">EPO Open Patent Services</a>
+                <span className="text-mute"> — European Patent Register, claims (molecule patent from claim 1), INPADOC families and legal events.</span>
+              </li>
+              <li>
+                Jurisdiction registry {REGISTRY_VERSION}
+                <span className="text-mute">
+                  {" "}— PCT and Paris Convention dates and national-phase time limits from{" "}
+                  <a href={REGISTRY_SOURCES.pctTimeLimits.url} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">WIPO</a>.
+                </span>
+              </li>
+              <li>
+                Drug library <span className="text-mute">— the uploaded Excel; its possible errors are listed on the Patent library page.</span>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h2 className="text-[16px] font-semibold text-ink">What PIT calculates</h2>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13.5px] text-ink">
+              <li>Patent term: filing date (international filing date for a PCT national phase) + 20 years.</li>
+              <li>Data protection end: the official first approval date + the legal period of the country.</li>
+              <li>Worst case: the latest of the molecule patent, regulatory protection and every patent that could block a generic (pending and unconfirmed rights counted as in force).</li>
+            </ul>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>
-  );
-}
-
-function Source({
-  name,
-  href,
-  items,
-  note,
-}: {
-  name: string;
-  href?: string;
-  items: ([string, string] | [string, string, string])[];
-  note: ReactNode;
-}) {
-  return (
-    <section className="py-6">
-      <h2 className="text-[17px] font-medium text-ink">
-        {href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">
-            {name} ↗
-          </a>
-        ) : (
-          name
-        )}
-      </h2>
-      <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[14px] sm:grid-cols-[240px_1fr]">
-        {items.map(([k, v, url]) => (
-          <div key={k} className="contents">
-            <dt className="text-mute">{k}</dt>
-            <dd className="text-ink">
-              {url ? (
-                <a href={url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">
-                  {v} ↗
-                </a>
-              ) : (
-                v
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-3 text-[13px] text-mute">{note}</p>
-    </section>
   );
 }
