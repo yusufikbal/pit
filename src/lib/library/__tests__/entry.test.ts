@@ -490,3 +490,21 @@ describe("Saudi Arabia", () => {
     expect(sa.dataProtection.source).toContain("5 years");
   });
 });
+
+describe("Gulf countries when the EPO data has no member there", () => {
+  const r: LibraryRecord = { ...record, patents: [patent("EP2376080B1", "2029", "API"), patent("EP3982971B1", "2041", "Formülasyon")] };
+  const family = [
+    { ep: "EP2376080B1", us: [], canada: [], latin: [], saudi: [], pct: null, epFiling: "2006-03-20", spc: [], error: null },
+    { ep: "EP3982971B1", us: [], canada: [], latin: [], saudi: [], pct: null, epFiling: "2021-02-17", spc: [], error: null },
+  ] as never;
+
+  it("never reads 'no patent': the families' patents count as possibly in force until their term", () => {
+    for (const key of ["SA", "AE"] as const) {
+      const row = genericEntry({ record: r, today: "2026-12-16", regions: [key], family }).find((x) => x.key === key)!;
+      expect(row.molecule).toMatchObject({ state: "date", date: "2026-03-20" });
+      expect(row.molecule.source).toContain("at the latest");
+      expect(row.blockers[0]).toMatchObject({ id: "EP3982971 family", status: "assumed", end: "2041-02-17" });
+      expect(row.worstCase.date).toBe("2041-02-17");
+    }
+  });
+});

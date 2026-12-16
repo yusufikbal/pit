@@ -159,3 +159,15 @@ the other Latin American countries. USPTO status / PTE needs an API key (not pro
   El Salvador SRS (copy of 03.2026). Protected entities get their official end date; requested ones
   read "under study".
 - Not automated (by design): IMPI PATMED (anti-forgery token), SFDA (bot challenge), DIGEMID (403).
+
+## 16.12.2026 (2)
+
+- Sign-in required again (user name `ertem`, same password hash); robots.txt allows no crawler.
+- Drug page: single country view (Patents and Future risks tabs removed: they repeated the
+  country's blocking-patent list and its "May still be filed" group, and showed EP patents on
+  non-European countries).
+- Saudi Arabia analysis: the EPO data holds few or no SA / GCC (GC) members for most families, so the
+  page read "nothing found" — a coverage gap, not an absence. Now a family with no member there
+  counts as possibly in force until its term; the molecule patent shows its latest possible end.
+- United Arab Emirates added (AE + GC members; PCT 10.03.1999, 30 months; Paris 19.09.1996, WIPO;
+  data protection 8 years from UAE approval, Ministerial Decree 321/2020 — secondary sources).

@@ -119,10 +119,17 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   },
   {
     country: "Saudi Arabia",
-    patents: [EPO_FAMILY, { name: "SAIP register", kind: "none" }],
+    patents: [EPO_FAMILY, { name: "EPO coverage of SA / GCC patents is incomplete: missing members counted as possibly in force", kind: "rule" }, { name: "SAIP register", kind: "none" }],
     products: [{ name: "SFDA registered drugs list (no automated download)", href: "https://www.sfda.gov.sa/en/drugs-list", kind: "none" }],
     protection: [{ name: "At least 5 years from approval", kind: "rule", note: "2005 Regulations, art. 5" }],
     extension: [{ name: "Term extension for approval delay", kind: "none", note: "Patent Law regulations" }],
+  },
+  {
+    country: "United Arab Emirates",
+    patents: [EPO_FAMILY, { name: "EPO coverage of AE / GCC patents is incomplete: missing members counted as possibly in force", kind: "rule" }, { name: "UAE patent register", kind: "none" }],
+    products: [{ name: "EDE / MOHAP registered medicines (paid request only)", kind: "none" }],
+    protection: [{ name: "8 years from approval in the UAE", kind: "rule", note: "Ministerial Decree 321/2020 (secondary sources)" }],
+    extension: [{ name: "Not available", kind: "none" }],
   },
 ];
 

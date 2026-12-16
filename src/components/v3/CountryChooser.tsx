@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LATIN_AMERICA } from "@/lib/epo/familyParser";
 
-type Shape = { iso: string | null; group: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | null; name: string; d: string };
+type Shape = { iso: string | null; group: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | null; name: string; d: string };
 
 /** A choice: TR, EU, US, CA, LA (all of Latin America) or LA-<country>. */
 export type CountryChoice = string;
@@ -15,6 +15,7 @@ export const CHOICE_LABEL: Record<string, string> = {
   CA: "Canada",
   LA: "Latin America",
   SA: "Saudi Arabia",
+  AE: "United Arab Emirates",
   ...Object.fromEntries(Object.entries(LATIN_AMERICA).map(([k, v]) => [`LA-${k}`, v])),
 };
 
@@ -73,7 +74,7 @@ export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) =
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2.5">
-        {(["TR", "EU", "US", "CA", "SA", "LA"] as const).map((c) => (
+        {(["TR", "EU", "US", "CA", "SA", "AE", "LA"] as const).map((c) => (
           <button
             key={c}
             type="button"

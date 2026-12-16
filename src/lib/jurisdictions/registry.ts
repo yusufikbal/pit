@@ -109,6 +109,9 @@ export const JURISDICTIONS: Record<string, Jurisdiction> = Object.fromEntries(
       extensions: [NOT_MODELLED("Patent term extension for regulatory approval delay (Saudi Patent Law implementing regulations)")],
       unverified: ["extensions"],
     }),
+    // United Arab Emirates (added 16.12.2026): PCT bound 10 March 1999, 30 months (WIPO tables); no PCT
+    // incompatibility notified; Paris Convention in force 19 September 1996 (WIPO Lex).
+    J("AE", "United Arab Emirates", "1996-09-19", pct("1999-03-10", 30), { unverified: ["extensions"] }),
     J("AR", "Argentina", "1967-02-10", nonPct),
     J("BO", "Bolivia", "1993-11-04", nonPct),
     J("BR", "Brazil", "1884-07-07", pct("1978-04-09", 30, { priorityRestoration: false })),

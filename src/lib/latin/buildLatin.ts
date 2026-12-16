@@ -26,7 +26,8 @@ import type { ISODate } from "../types";
 export const REGIONS = {
   turkey: { name: "Türkiye", countries: { TR: "Türkiye" } as Record<string, string> },
   // Saudi Arabia: national patents (SA) and, before 2021, GCC Patent Office patents (GC) that covered it.
-  saudi: { name: "Saudi Arabia", countries: { SA: "Saudi Arabia", GC: "GCC Patent Office" } as Record<string, string> },
+  // Gulf: Saudi Arabia (SA), United Arab Emirates (AE) and GCC Patent Office (GC) members.
+  saudi: { name: "Gulf", countries: { SA: "Saudi Arabia", AE: "United Arab Emirates", GC: "GCC Patent Office" } as Record<string, string> },
   latin: { name: "Latin America", countries: LATIN_AMERICA },
   canada: { name: "Canada", countries: { CA: "Canada" } as Record<string, string> },
   us: { name: "United States", countries: { US: "United States" } as Record<string, string> },

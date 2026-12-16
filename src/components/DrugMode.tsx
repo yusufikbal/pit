@@ -35,7 +35,7 @@ import { useShared } from "./useShared";
 import { inPage, newTab, pageUrl } from "./links";
 import { useLibrary } from "./useLibrary";
 
-export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA" | "SA";
+export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE";
 export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "US", "CA", "LA"];
 type Area = Exclude<DrugRegion, "ALL">;
 const ROUTE_LABEL: Record<RouteGroup, string> = {
@@ -391,9 +391,9 @@ function RecordPage({
         if (fam) checked.push(fam);
         missing.push("CIPO register");
         label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
-      } else if (row.key === "SA") {
+      } else if (row.key === "SA" || row.key === "AE") {
         if (fam) checked.push(fam);
-        missing.push("SAIP patent register", "SFDA registered drugs list");
+        missing.push(...(row.key === "SA" ? ["SAIP patent register", "SFDA registered drugs list"] : ["UAE patent register", "EDE / MOHAP registered medicines list (paid request only)"]));
         label = fam ? "Partial coverage" : "Limited coverage";
       } else {
         if (fam) checked.push(fam);

@@ -7,9 +7,9 @@
  */
 import { looksLikePatentNumber } from "../patentNumber";
 
-export type Target = "TR" | "EU" | "US" | "CA" | "LA" | "SA";
-export const TARGETS: Target[] = ["TR", "EU", "US", "CA", "LA", "SA"];
-export const TARGET_LABEL: Record<Target, string> = { TR: "Türkiye", EU: "European Union", US: "United States", CA: "Canada", LA: "Latin America", SA: "Saudi Arabia" };
+export type Target = "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE";
+export const TARGETS: Target[] = ["TR", "EU", "US", "CA", "LA", "SA", "AE"];
+export const TARGET_LABEL: Record<Target, string> = { TR: "Türkiye", EU: "European Union", US: "United States", CA: "Canada", LA: "Latin America", SA: "Saudi Arabia", AE: "United Arab Emirates" };
 
 export type Intent = "expiry" | "molecule" | "spc" | "product" | "dataProtection" | "restrictive";
 export const INTENT_LABEL: Record<Intent, string> = {
@@ -40,6 +40,7 @@ const COUNTRY_WORDS: [RegExp, Target][] = [
   [/\b(us|usa|abd|amerika|america|united states|fda)\b\w*/, "US"],
   [/\b(ca|kanada|canada)\b\w*/, "CA"],
   [/\b(suudi|saudi|ksa|arabistan|arabia)\w*/, "SA"],
+  [/\b(bae|uae|emirlik\w*|emirates|birlesik arap|dubai|abu dhabi)\b/, "AE"],
   [/\b(latin|latam|latin amerika|brezilya|brazil|meksika|mexico|arjantin|argentina|kolombiya|colombia|sili|chile|peru|ekvador|ecuador)\w*/, "LA"],
 ];
 

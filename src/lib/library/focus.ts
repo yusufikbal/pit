@@ -115,6 +115,8 @@ export function extensionCell(x: FocusInput): FocusCell {
       [src, ...csp.map((m) => [m.row.csp, `${m.row.status ?? "status not stated"} · patent ${m.row.patent} · ${show(m.row.begins)} – ${show(m.row.ends)}`] as [string, string])],
     );
   }
+  if (x.key === "AE")
+    return cell("Not in PIT's sources", "mute", [["Not searched", "UAE patent register (no automated access)"]]);
   if (x.key === "SA")
     return cell("Possible, not in PIT's sources", "mute", [
       ["Basis", "Saudi Patent Law and its implementing regulations allow a term extension for regulatory approval delay (SFDA approval required)."],
@@ -266,5 +268,6 @@ export function productCell(x: FocusInput): FocusCell {
     );
   }
   if (x.key === "SA") return cell("No source", "mute", [["Not searched", "SFDA registered drugs list (the SFDA site does not allow automated download)."]]);
+  if (x.key === "AE") return cell("No source", "mute", [["Not searched", "EDE / MOHAP registered medicines list (published only on paid request)."]]);
   return cell("No source", "mute", [["Not searched", "National medicines register of this country (no automated access yet)."]]);
 }
