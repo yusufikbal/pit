@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfig, sameOrigin, sessionCookieName } from "@/lib/auth/config";
+import { acceptedUsers, authConfig, sameOrigin, sessionCookieName } from "@/lib/auth/config";
 import { clearFailures, lockedFor, recordFailure } from "@/lib/auth/loginLimiter";
 import { safeEqual, verifyPassword } from "@/lib/auth/password";
 import { REMEMBER_SECONDS, SESSION_SECONDS, signSession } from "@/lib/auth/session";
@@ -41,7 +41,9 @@ export async function POST(req: NextRequest) {
 
   // Always hash, so a wrong user name takes as long as a wrong password.
   const passwordOk = await verifyPassword(password, cfg.hash);
-  const ok = safeEqual(username, cfg.user) && passwordOk;
+  // User names are not case-sensitive; every accepted name is compared in constant time.
+  const userOk = acceptedUsers(cfg).map((u) => safeEqual(username.toLowerCase(), u.toLowerCase())).some(Boolean);
+  const ok = userOk && passwordOk;
   if (!ok) {
     recordFailure(keys);
     await pause(250 + Math.floor(Math.random() * 250));
@@ -51,7 +53,7 @@ export async function POST(req: NextRequest) {
 
   const now = Math.floor(Date.now() / 1000);
   const ttl = remember ? REMEMBER_SECONDS : SESSION_SECONDS;
-  const token = await signSession({ u: cfg.user, iat: now, exp: now + ttl }, cfg.secret);
+  const token = await signSession({ u: username.toLowerCase(), iat: now, exp: now + ttl }, cfg.secret);
   const res = NextResponse.json({ ok: true }, { headers: NO_STORE });
   res.cookies.set(sessionCookieName(), token, {
     httpOnly: true,

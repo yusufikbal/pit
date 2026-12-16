@@ -74,8 +74,9 @@ export async function verifySession(
     const p = JSON.parse(new TextDecoder().decode(raw)) as SessionPayload;
     if (typeof p.u !== "string" || typeof p.exp !== "number" || typeof p.iat !== "number") return null;
     if (p.exp <= nowSec || p.iat > nowSec + 60) return null;
-    const expected = process.env.PIT_AUTH_USER?.trim();
-    if (!expected || p.u !== expected) return null; // user renamed or not configured: sessions end
+    // Only the accepted user names keep a session ("ertem", or PIT_AUTH_USER when set); a renamed user's sessions end.
+    const accepted = new Set(["ertem", process.env.PIT_AUTH_USER?.trim().toLowerCase()].filter(Boolean));
+    if (!accepted.has(p.u.toLowerCase())) return null;
     return p;
   } catch {
     return null;

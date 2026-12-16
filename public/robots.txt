@@ -1,6 +1,3 @@
-# While the site is temporarily open: ChatGPT may open pages a user asks it to (no indexing: noindex).
-User-agent: ChatGPT-User
-Allow: /
-
+# PIT is private: no crawling.
 User-agent: *
 Disallow: /

@@ -13,21 +13,28 @@ export function sessionCookieName(): string {
 }
 
 /**
- * TEMPORARY: the site can be viewed without signing in. Changes (uploads, settings, e-mail, running
- * the library check) still need a sign-in. To close it again: set this to false (or set the Vercel
- * environment variable PIT_PUBLIC_ACCESS=0 and redeploy).
+ * The site is closed: every page and API route needs a signed-in session (16.12.2026). It opens to
+ * visitors only if this is set to true again AND the Vercel variable PIT_PUBLIC_ACCESS=1 is set.
  */
-const PUBLIC_ACCESS = true;
+const PUBLIC_ACCESS = false;
 
 export function publicAccess(): boolean {
-  return PUBLIC_ACCESS && process.env.PIT_PUBLIC_ACCESS?.trim() !== "0";
+  return PUBLIC_ACCESS && process.env.PIT_PUBLIC_ACCESS?.trim() === "1";
 }
 
+/** The sign-in user name (owner's choice, 16.12.2026). PIT_AUTH_USER may name it too. */
+export const DEFAULT_USER = "ertem";
+
 export function authConfig(): { user: string; hash: string; secret: string } | null {
-  const user = process.env.PIT_AUTH_USER?.trim();
+  const user = process.env.PIT_AUTH_USER?.trim() || DEFAULT_USER;
   const hash = process.env.PIT_AUTH_PASSWORD_HASH?.trim();
   const secret = sessionSecret();
   return user && hash && secret ? { user, hash, secret } : null;
+}
+
+/** User names accepted at sign-in: "ertem", and PIT_AUTH_USER when it names another (same password). */
+export function acceptedUsers(cfg: { user: string }): string[] {
+  return [...new Set([DEFAULT_USER, cfg.user])];
 }
 
 /**
@@ -36,7 +43,6 @@ export function authConfig(): { user: string; hash: string; secret: string } | n
  */
 export function authConfigProblems(): string[] {
   const problems: string[] = [];
-  if (!process.env.PIT_AUTH_USER?.trim()) problems.push("PIT_AUTH_USER is not set");
   const hash = process.env.PIT_AUTH_PASSWORD_HASH?.trim();
   if (!hash) problems.push("PIT_AUTH_PASSWORD_HASH is not set");
   else if (!/^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/.test(hash))

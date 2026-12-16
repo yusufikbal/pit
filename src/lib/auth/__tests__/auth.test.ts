@@ -54,7 +54,11 @@ describe("session tokens", () => {
     expect(await verifySession(t, "another-secret-0123456789-abcdefghijklmnop", now)).toBeNull();
     expect(await verifySession(t, SECRET, now + 61)).toBeNull();
     process.env.PIT_AUTH_USER = "someone-else";
-    expect(await verifySession(t, SECRET, now)).toBeNull();
+    // "ertem" stays accepted; a token for a user name that is not accepted is refused.
+    expect(await verifySession(t, SECRET, now)).toMatchObject({ u: "ertem" });
+    const other = await signSession({ u: "mallory", iat: now, exp: now + 60 }, SECRET);
+    expect(await verifySession(other, SECRET, now)).toBeNull();
+    process.env.PIT_AUTH_USER = "ertem";
     expect(await verifySession("garbage", SECRET, now)).toBeNull();
     expect(await verifySession(undefined, SECRET, now)).toBeNull();
   });
@@ -159,34 +163,22 @@ describe("middleware", () => {
   });
 });
 
-describe("temporary public access", () => {
+describe("closed site (16.12.2026)", () => {
   const req = (path: string, method = "GET") => new NextRequest(`http://pit.test${path}`, { method });
 
-  it("lets visitors read pages and the API, not indexed", async () => {
+  it("visitors without a session go to the sign-in page; the API answers 401", async () => {
     delete process.env.PIT_PUBLIC_ACCESS;
     const { middleware } = await import("../../../middleware");
-    for (const path of ["/", "/uploads", "/api/library"]) {
-      const res = await middleware(req(path));
-      expect(res.headers.get("x-middleware-next")).toBe("1");
-      expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
-    }
+    for (const path of ["/", "/uploads", "/sources", "/preview"]) expect((await middleware(req(path))).status).toBe(307);
+    expect((await middleware(req("/api/library"))).status).toBe(401);
+    expect((await middleware(req("/login"))).headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("/login leads visitors on to the site; ?signin=1 still shows the sign-in page", async () => {
-    delete process.env.PIT_PUBLIC_ACCESS;
-    const { middleware } = await import("../../../middleware");
-    const old = await middleware(req("/login?next=%2Fuploads"));
-    expect(old.status).toBe(307);
-    expect(old.headers.get("location")).toBe("http://pit.test/uploads");
-    expect((await middleware(req("/login"))).headers.get("location")).toBe("http://pit.test/");
-    expect((await middleware(req("/login?signin=1&next=%2Fuploads"))).headers.get("x-middleware-next")).toBe("1");
-  });
-
-  it("PIT_PUBLIC_ACCESS=0 closes it again", async () => {
-    process.env.PIT_PUBLIC_ACCESS = "0";
+  it("PIT_PUBLIC_ACCESS=1 alone does not open it", async () => {
+    process.env.PIT_PUBLIC_ACCESS = "1";
     const { middleware } = await import("../../../middleware");
     expect((await middleware(req("/"))).status).toBe(307);
-    expect((await middleware(req("/api/library"))).status).toBe(401);
+    delete process.env.PIT_PUBLIC_ACCESS;
   });
 });
 
@@ -199,7 +191,6 @@ describe("authConfigProblems", () => {
     delete process.env.PIT_AUTH_USER;
     const p = authConfigProblems();
     expect(p).toEqual([
-      "PIT_AUTH_USER is not set",
       "PIT_AUTH_PASSWORD_HASH has an unexpected format (paste it without quotes or spaces)",
       "PIT_SESSION_SECRET is shorter than 32 characters",
     ]);
