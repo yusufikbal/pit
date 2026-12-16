@@ -472,3 +472,21 @@ describe("EP applications not granted yet", () => {
     expect(rows.find((x) => x.key === "EU")!.blockers[0].status).toBe("pending");
   });
 });
+
+describe("Saudi Arabia", () => {
+  const m = (country: string, num: string, code: string, termEnd: string | null, relation: "direct" | "related" = "direct") =>
+    ({ country, countryName: country, applicationNumber: `${country} ${num}`, filingDate: null, publications: [], relation, status: { code, label: code, tone: "neutral", date: null, basis: "", verified: true }, flags: [], lastEvent: null, events: [], termEnd, termBasis: null, office: null, espacenetUrl: "" }) as never;
+  const r: LibraryRecord = { ...record, patents: [patent("EP2376080B1", "2029", "API"), patent("EP3982971B1", "2041", "Formülasyon")] };
+  const family = [
+    { ep: "EP2376080B1", us: [], canada: [], latin: [], saudi: [m("GC", "2009-14000", "granted", "2029-12-01")], pct: null, epFiling: null, spc: [], error: null },
+    { ep: "EP3982971B1", us: [], canada: [], latin: [], saudi: [m("SA", "522431", "granted", "2041-05-01")], pct: null, epFiling: null, spc: [], error: null },
+  ] as never;
+
+  it("molecule patent from the GCC member; national SA patent of a restrictive family blocks; data protection rule", () => {
+    const sa = genericEntry({ record: r, today: "2026-12-16", regions: ["SA"], family }).find((x) => x.key === "SA")!;
+    expect(sa.molecule).toMatchObject({ state: "date", date: "2029-12-01" });
+    expect(sa.worstCase.date).toBe("2041-05-01");
+    expect(sa.blockers[0]).toMatchObject({ id: "SA 522431", status: "in-force" });
+    expect(sa.dataProtection.source).toContain("5 years");
+  });
+});

@@ -40,11 +40,13 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
     const ca = buildLatinResult(fam, num.display, num.number, now, "canada");
     const la = buildLatinResult(fam, num.display, num.number, now, "latin");
     const us = buildLatinResult(fam, num.display, num.number, now, "us");
+    const sa = buildLatinResult(fam, num.display, num.number, now, "saudi");
     return {
       ep,
       us: [...us.direct, ...us.related],
       canada: [...ca.direct, ...ca.related],
       latin: [...la.direct, ...la.related],
+      saudi: [...sa.direct, ...sa.related],
       pct: pctOf(fam),
       epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
       epGrant,
@@ -56,7 +58,7 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
   } catch (e) {
     const msg = e instanceof EpoError && e.code === "PATENT_NOT_FOUND" ? EPO_NOT_FOUND : e instanceof EpoError ? e.message : "Not retrieved.";
     if (!(e instanceof EpoError)) console.error("[PIT] drug-regions", ep, e);
-    return { ep, us: [], canada: [], latin: [], pct: null, epFiling: null, spc: [], error: msg };
+    return { ep, us: [], canada: [], latin: [], saudi: [], pct: null, epFiling: null, spc: [], error: msg };
   }
 }
 

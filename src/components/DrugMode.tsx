@@ -40,7 +40,7 @@ import { useShared } from "./useShared";
 import { inPage, newTab, pageUrl } from "./links";
 import { useLibrary } from "./useLibrary";
 
-export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA";
+export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA" | "SA";
 export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "US", "CA", "LA"];
 type Area = Exclude<DrugRegion, "ALL">;
 const ROUTE_LABEL: Record<RouteGroup, string> = {
@@ -418,6 +418,10 @@ function RecordPage({
         if (fam) checked.push(fam);
         missing.push("CIPO register");
         label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
+      } else if (row.key === "SA") {
+        if (fam) checked.push(fam);
+        missing.push("SAIP patent register", "SFDA registered drugs list");
+        label = fam ? "Partial coverage" : "Limited coverage";
       } else {
         if (fam) checked.push(fam);
         if (row.key === "LA-BR" && brProducts.data) checked.push("ANVISA registered medicines");

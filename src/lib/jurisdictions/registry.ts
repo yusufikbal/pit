@@ -103,6 +103,12 @@ export const JURISDICTIONS: Record<string, Jurisdiction> = Object.fromEntries(
       }),
       { extensions: [{ name: "Certificate of supplementary protection (CSP)", modelled: true }] },
     ),
+    // Saudi Arabia (added 16.12.2026): PCT bound 3 August 2013, 30 months (WIPO tables); no PCT
+    // incompatibility notified; Paris Convention in force 11 March 2004 (WIPO Lex).
+    J("SA", "Saudi Arabia", "2004-03-11", pct("2013-08-03", 30), {
+      extensions: [NOT_MODELLED("Patent term extension for regulatory approval delay (Saudi Patent Law implementing regulations)")],
+      unverified: ["extensions"],
+    }),
     J("AR", "Argentina", "1967-02-10", nonPct),
     J("BO", "Bolivia", "1993-11-04", nonPct),
     J("BR", "Brazil", "1884-07-07", pct("1978-04-09", 30, { priorityRestoration: false })),

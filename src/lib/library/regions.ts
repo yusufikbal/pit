@@ -17,6 +17,8 @@ export interface DrugRegionPatents {
   us: LatinApplication[];
   canada: LatinApplication[];
   latin: LatinApplication[];
+  /** Saudi Arabia (SA) and GCC Patent Office (GC) members; absent in copies made before it was added. */
+  saudi?: LatinApplication[];
   pct: PctInfo | null;
   /** Filing date of the EP patent itself (its term ends 20 years later). */
   epFiling: string | null;

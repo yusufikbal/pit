@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LATIN_AMERICA } from "@/lib/epo/familyParser";
 
-type Shape = { iso: string | null; group: "TR" | "EU" | "US" | "CA" | "LA" | null; name: string; d: string };
+type Shape = { iso: string | null; group: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | null; name: string; d: string };
 
 /** A choice: TR, EU, US, CA, LA (all of Latin America) or LA-<country>. */
 export type CountryChoice = string;
@@ -14,6 +14,7 @@ export const CHOICE_LABEL: Record<string, string> = {
   US: "United States",
   CA: "Canada",
   LA: "Latin America",
+  SA: "Saudi Arabia",
   ...Object.fromEntries(Object.entries(LATIN_AMERICA).map(([k, v]) => [`LA-${k}`, v])),
 };
 
@@ -22,7 +23,7 @@ const groupOf = (c: CountryChoice | null) => (!c ? null : c.startsWith("LA") ? "
 
 /**
  * Asks which country to assess first. The map shows the target countries: Türkiye, the European
- * Union, the United States, Canada and Latin America (a Latin American country on its own, or the
+ * Union, the United States, Canada, Saudi Arabia and Latin America (a Latin American country on its own, or the
  * whole region with the button).
  */
 export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) => void; title?: string }) {
@@ -72,7 +73,7 @@ export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) =
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2.5">
-        {(["TR", "EU", "US", "CA", "LA"] as const).map((c) => (
+        {(["TR", "EU", "US", "CA", "SA", "LA"] as const).map((c) => (
           <button
             key={c}
             type="button"

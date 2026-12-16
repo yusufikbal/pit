@@ -443,7 +443,7 @@ export interface EntryInputs {
   record: LibraryRecord;
   today: string;
   /** Regions to estimate (default: all with data). */
-  regions?: ("TR" | "EU" | "US" | "CA" | "LA")[];
+  regions?: ("TR" | "EU" | "US" | "CA" | "LA" | "SA")[];
   ema?: EuProtection | null;
   /** Earliest decentralised / mutual-recognition authorisation (uploaded MRI data), not generic. */
   mriFirst?: { date: string; name: string } | null;
@@ -583,7 +583,7 @@ function familyOthers(
 }
 
 export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst }: EntryInputs): EntryRow[] {
-  const want = (k: "TR" | "EU" | "US" | "CA" | "LA") => !regions || regions.includes(k);
+  const want = (k: "TR" | "EU" | "US" | "CA" | "LA" | "SA") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
   const combo = info.kind !== "molecule";
@@ -858,6 +858,29 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
           ? unknown(`Not in PIT's copy of the Register of Innovative Drugs${fresh}`)
           : none("Not in the Register of Innovative Drugs");
     row("CA", "CA", "Canada", molFact, dp, others, molFact.source.startsWith("Patent Register") ? "Molecule patent" : molName);
+  }
+
+  // Saudi Arabia — EPO family: national patents (SA) and GCC Patent Office patents (GC, which covered
+  // Saudi Arabia until 2021). Data protection: at least 5 years from approval in the Kingdom
+  // (Regulations for the Protection of Confidential Commercial Information, 2005, art. 5).
+  if (want("SA") && family?.length) {
+    const molFam = mol?.ep ? family.find((f) => epKey(f.ep) === epKey(mol.ep!)) : undefined;
+    const pick = (f: DrugRegionPatents) => f.saudi ?? [];
+    const molApps = molFam ? pick(molFam) : [];
+    const molecule: Fact = !mol?.ep
+      ? unknown("Molecule patent not identified")
+      : (molFam && (counterpartFact(molApps.filter((a) => a.country === "SA"), molName) ?? counterpartFact(molApps.filter((a) => a.country === "GC"), molName))) ??
+        (family.some((f) => f.saudi === undefined)
+          ? unknown("Saudi family data not loaded yet")
+          : none("The molecule patent's family has no Saudi (SA) or GCC (GC) member (EPO data)"));
+    const others = [
+      ...familyOthers(family, restrictiveEps, "SA", pick, today, mol?.ep ?? null, labels),
+      ...familyOthers(family, restrictiveEps, "GC", pick, today, mol?.ep ?? null, labels),
+    ];
+    const dp = unknown(
+      "At least 5 years from approval in Saudi Arabia — approval date not in PIT's sources (Regulations for the Protection of Confidential Commercial Information, 2005, art. 5)",
+    );
+    row("SA", "SA", "Saudi Arabia", molecule, dp, others);
   }
 
   // Latin America — EPO family, per country with any member of the drug's patent families
