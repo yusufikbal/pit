@@ -19,6 +19,7 @@ import type { CaProduct } from "@/lib/canada/dpd";
 import type { CoProduct } from "@/lib/colombia/invima";
 import type { UsApplication } from "@/lib/us/drugsFda";
 import type { UsStatus } from "@/lib/us/uspto";
+import type { SaProduct } from "@/lib/saudi/sfda";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
 import { CHOICE_LABEL, CountryChooser, type CountryChoice } from "./v3/CountryChooser";
 import { type Coverage } from "./v2/CountryOverview";
@@ -317,6 +318,9 @@ function RecordPage({
     const ref = list.find((a) => a.reference) ?? list[0];
     return ref ? { date: ref.approved!, name: `${ref.brands[0] ?? ref.application} (${ref.application})` } : null;
   }, [usBla.data]);
+  const saProducts = useShared<{ edition: string | null; files: string[]; source: "live" | "copy"; products: SaProduct[] }>(
+    has("SA") ? `/api/sa-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
+  );
   const caProducts = useShared<{ products: CaProduct[]; notRead: number }>(
     has("CA") ? `/api/ca-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
@@ -401,7 +405,8 @@ function RecordPage({
         label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
       } else if (row.key === "SA" || row.key === "AE") {
         if (fam) checked.push(fam);
-        missing.push(...(row.key === "SA" ? ["SAIP patent register", "SFDA registered drugs list"] : ["UAE patent register", "EDE / MOHAP registered medicines list (paid request only)"]));
+        if (row.key === "SA" && saProducts.data) checked.push("SFDA open data (registered human medicines)");
+        missing.push(...(row.key === "SA" ? ["SAIP patent register"] : ["UAE patent register", "EDE / MOHAP registered medicines list (paid request only)"]));
         label = fam ? "Partial coverage" : "Limited coverage";
       } else {
         if (fam) checked.push(fam);
@@ -415,7 +420,7 @@ function RecordPage({
       out[row.key] = { label, checked, missing };
     }
     return out;
-  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data, caProducts.data, coProducts.data, usBla.data]);
+  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data, caProducts.data, coProducts.data, usBla.data, saProducts.data]);
   // Canadian patents the EPO data shows as lapsed (number → effective date).
   const caLapsed = useMemo(() => {
     const m = new Map<string, string | null>();
@@ -451,6 +456,7 @@ function RecordPage({
         br: { data: brProducts.data, failed: !!brProducts.error },
         caDpd: { data: caProducts.data, failed: !!caProducts.error },
         usBla: { data: usBla.data, failed: !!usBla.error },
+        sa: { data: saProducts.data, failed: !!saProducts.error },
         national:
           row.key === "LA-CO"
             ? {
@@ -480,7 +486,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, saProducts.data, saProducts.error]);
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||

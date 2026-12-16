@@ -9,6 +9,7 @@ import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import type { BrProduct } from "@/lib/brazil/anvisa";
 import { isMarketed, type CaProduct } from "@/lib/canada/dpd";
 import type { UsApplication } from "@/lib/us/drugsFda";
+import type { SaProduct } from "@/lib/saudi/sfda";
 
 /** A product in a national register, in the few fields PIT shows. */
 export interface NationalProduct {
@@ -54,6 +55,8 @@ export interface FocusInput {
   caDpd?: { data: { products: CaProduct[]; notRead: number } | null; failed: boolean };
   /** Another national medicines register (e.g. INVIMA for Colombia), already matched to the record. */
   national?: { key: string; source: string; data: NationalProduct[] | null; failed: boolean };
+  /** SFDA open data (Saudi Arabia): registered human medicines with SFDA drug type. */
+  sa?: { data: { edition: string | null; files: string[]; source: "live" | "copy"; products: SaProduct[] } | null; failed: boolean };
   /** ANVISA registrations of the record's ingredients (Brazil; no dosage form in the data). */
   br?: { data: { asOf: string | null; source: "live" | "copy"; products: BrProduct[] } | null; failed: boolean };
   /** TİTCK licensed products of the record (ingredients and dosage form matched). */
@@ -267,7 +270,26 @@ export function productCell(x: FocusInput): FocusCell {
       [...new Set(active.map((p) => p.name))].slice(0, 3).join(", ") + (active.length > 3 ? ` +${new Set(active.map((p) => p.name)).size - 3}` : ""),
     );
   }
-  if (x.key === "SA") return cell("No source", "mute", [["Not searched", "SFDA registered drugs list (the SFDA site does not allow automated download)."]]);
+  if (x.key === "SA" && x.sa) {
+    if (x.sa.failed && !x.sa.data) return unavailable("SFDA open data");
+    if (!x.sa.data) return loading;
+    const src: [string, string] = [
+      "Source",
+      `SFDA open data — registered human medicines, local and imported${x.sa.data.edition ? ` (edition ${x.sa.data.edition})` : ""}${x.sa.data.source === "copy" ? ", PIT copy" : ""}. No approval dates; the dosage form is known only when the trade name states it.`,
+    ];
+    const list = x.sa.data.products;
+    if (!list.length) return cell("Not in the SFDA list", "mute", [src, ["Result", "No registered product with these active ingredients in this edition."]]);
+    const byBrand = new Map<string, { type: string; makers: Set<string> }>();
+    for (const p of list) {
+      const b = byBrand.get(p.trade) ?? { type: p.type, makers: new Set<string>() };
+      if (p.manufacturer) b.makers.add(p.manufacturer);
+      byBrand.set(p.trade, b);
+    }
+    const lines = [...byBrand.entries()].map(([t, b]) => `${t} · SFDA type: ${b.type}${b.makers.size ? ` · ${[...b.makers].join("; ")}` : ""}`);
+    const reference = [...byBrand.entries()].filter(([, b]) => /NCE|Biological/i.test(b.type)).map(([t]) => t);
+    return cell("Registered", "ink", [src, ["Products", lines.join("\n")]], (reference.length ? reference : [...byBrand.keys()]).slice(0, 3).join(", "));
+  }
+  if (x.key === "SA") return cell("No source", "mute", [["Not searched", "SFDA open data not loaded."]]);
   if (x.key === "AE") return cell("No source", "mute", [["Not searched", "EDE / MOHAP registered medicines list (published only on paid request)."]]);
   return cell("No source", "mute", [["Not searched", "National medicines register of this country (no automated access yet)."]]);
 }
