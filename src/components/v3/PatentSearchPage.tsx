@@ -33,6 +33,10 @@ type State = { phase: "loading" } | { phase: "ready"; data: GlobalResult } | { p
 
 interface Row {
   key: string;
+  /** Target the row belongs to (for the country filter). */
+  target?: Target;
+  /** "direct": counterpart of the searched patent; "family": another application of its INPADOC family. */
+  kind?: "direct" | "family";
   country: string;
   patent: string;
   status: string;
@@ -46,34 +50,48 @@ interface Row {
 const best = (apps: LatinApplication[]) =>
   [...apps].sort((a, b) => (STATUS_RANK[a.status.code] ?? 9) - (STATUS_RANK[b.status.code] ?? 9))[0] ?? null;
 
-function rowsFor(part: { ok: true; data: LatinResult } | { ok: false; error: ApiErrorBody } | undefined, countries: Record<string, string>, source: string): { rows: Row[]; none: string[]; error: string | null } {
+function rowsFor(
+  part: { ok: true; data: LatinResult } | { ok: false; error: ApiErrorBody } | undefined,
+  countries: Record<string, string>,
+  source: string,
+  target: Target,
+): { rows: Row[]; none: string[]; error: string | null } {
   if (!part) return { rows: [], none: [], error: null };
   if (!part.ok) return { rows: [], none: [], error: part.error.message };
   const rows: Row[] = [];
   const none: string[] = [];
-  for (const [cc, name] of Object.entries(countries)) {
-    const direct = part.data.direct.filter((a) => a.country === cc);
-    const related = part.data.related.filter((a) => a.country === cc);
-    const a = best(direct);
-    if (!a) {
-      if (related.length) {
-        const r = best(related)!;
-        rows.push({ key: cc, country: name, patent: r.applicationNumber, status: `Related member only · ${r.status.label}`, tone: "text-mute", term: "—", extra: "Other application of the family: claims not compared", source, related: related.length });
-      } else none.push(name);
-      continue;
-    }
+  const line = (a: LatinApplication, kind: "direct" | "family", name: string, extraCount = 0): Row => {
     const ob = a.orangeBook?.filter((o) => o.expires);
-    rows.push({
-      key: cc,
+    return {
+      key: `${a.country}-${kind}-${a.applicationNumber}`,
+      target,
+      kind,
       country: name,
-      patent: `${a.applicationNumber}${direct.length > 1 ? ` (+${direct.length - 1})` : ""}`,
+      patent: `${a.applicationNumber}${extraCount ? ` (+${extraCount})` : ""}`,
       status: a.status.label,
       tone: TONE[a.status.tone] ?? "text-ink",
       term: a.termEnd ? formatDate(a.termEnd) : "—",
       extra: ob?.length ? `Orange Book: ${[...new Set(ob.map((o) => formatDate(o.expires)))].join(", ")}` : (a.termBasis ?? ""),
       source,
-      related: related.length,
-    });
+      related: 0,
+    };
+  };
+  for (const [cc, name] of Object.entries(countries)) {
+    const direct = part.data.direct.filter((a) => a.country === cc);
+    const family = part.data.related.filter((a) => a.country === cc);
+    if (!direct.length && !family.length) {
+      none.push(name);
+      continue;
+    }
+    const a = best(direct);
+    if (a) rows.push(line(a, "direct", name, direct.length - 1));
+    // INPADOC family members (other applications of the family): listed right after, one row each.
+    const seen = new Set<string>();
+    for (const f of [...family].sort((x, y) => (y.termEnd ?? "").localeCompare(x.termEnd ?? ""))) {
+      if (seen.has(f.applicationNumber)) continue;
+      seen.add(f.applicationNumber);
+      rows.push(line(f, "family", name));
+    }
   }
   return { rows, none, error: null };
 }
@@ -166,7 +184,7 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   const allRows: Row[] = [];
   const allNotes: [Target, string][] = [];
   if (targets.includes("TR")) {
-    const tr = rowsFor(d.turkey, { TR: "Türkiye" }, "EPO family (INPADOC)");
+    const tr = rowsFor(d.turkey, { TR: "Türkiye" }, "EPO family (INPADOC)", "TR");
     const nat = epExtra?.national?.TR;
     // A fee paid in an earlier year does not keep the patent alive past its 20-year term.
     const termOver = !!(nat?.state === "in-force" && europe?.patent.filingDate && addMonths(europe.patent.filingDate, 240) < new Date().toISOString().slice(0, 10));
@@ -225,15 +243,15 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
     ["LA", d.latin, LATIN_AMERICA, "EPO family (INPADOC)"],
   ] as const) {
     if (!targets.includes(t)) continue;
-    const r = rowsFor(part, countries, source);
+    const r = rowsFor(part, countries, source, t);
     allRows.push(...r.rows);
     if (r.none.length) allNotes.push([t, `No family member in the EPO data: ${r.none.join(", ")} (national registers not searched).`]);
     if (r.error) allNotes.push([t, `${TARGET_LABEL[t]}: ${r.error}`]);
   }
 
   // Only the countries chosen above the table (none: the table asks for a choice).
-  const targetOf = (key: string): Target => (key === "TR" || key === "EU" || key === "US" || key === "CA" ? key : "LA");
-  const table = allRows.filter((r) => shown.includes(targetOf(r.key)));
+  const targetOf = (r: Row): Target => r.target ?? (r.key === "TR" || r.key === "EU" || r.key === "US" || r.key === "CA" ? r.key : "LA");
+  const table = allRows.filter((r) => shown.includes(targetOf(r)));
   const notes = allNotes.filter(([t]) => shown.includes(t)).map(([, n]) => n);
   const pdfScope = shown.length ? shown : targets;
 
@@ -278,7 +296,7 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
                       { title: "Term ends", width: 14 },
                       { title: "Extension · listing · source", width: 34 },
                     ],
-                    rows: (shown.length ? table : allRows).map((r) => [r.country, r.patent, r.status + (r.related ? ` (+${r.related} related)` : ""), r.term, `${r.extra} · ${r.source}`]),
+                    rows: (shown.length ? table : allRows).map((r) => [r.kind === "family" ? `${r.country} · INPADOC family` : r.country, r.patent, r.status, r.term, `${r.extra} · ${r.source}`]),
                   },
                   ...((shown.length ? notes : allNotes.map(([, n]) => n)).length ? [{ kind: "list" as const, items: shown.length ? notes : allNotes.map(([, n]) => n) }] : []),
                   ...(inLibrary.length
@@ -341,11 +359,13 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
                         <tr key={r.key} className="border-t border-line align-top">
                           <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">
                             {r.country}
+                            <span className={`mt-0.5 block w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.kind === "family" ? "bg-[#E9EEF3] text-ink" : "bg-orange-50 text-orange-text"}`}>
+                              {r.kind === "family" ? "INPADOC family" : r.kind === "direct" ? "Direct application" : "Record"}
+                            </span>
                           </th>
                           <td className="px-3 py-2.5 whitespace-nowrap">{r.patent}</td>
                           <td className={`px-3 py-2.5 ${r.tone}`}>
                             {r.status}
-                            {r.related > 0 && <span className="block text-[12px] text-mute">+{r.related} related (other application)</span>}
                           </td>
                           <td className="px-3 py-2.5 tabular">{r.term}</td>
                           <td className="px-3 py-2.5 text-[12.5px] text-mute">

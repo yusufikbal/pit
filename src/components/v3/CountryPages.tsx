@@ -25,9 +25,38 @@ const STATUS: Record<Blocker["status"], { label: string; tone: string }> = {
   "in-force": { label: "In force", tone: "bg-[#FDEBEB] text-[#A12F2F]" },
   pending: { label: "Pending", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
   assumed: { label: "Not confirmed", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
-  related: { label: "Related", tone: "bg-[#FFF3DC] text-[#8a5a00]" },
+  related: { label: "INPADOC family", tone: "bg-[#E9EEF3] text-ink" },
   "may-enter": { label: "May be filed", tone: "bg-sand text-mute" },
 };
+
+/** Direct applications first, then the INPADOC family with the same weight, then filings still possible. */
+const BLOCKER_GROUPS: { key: string; title: string; statuses: Blocker["status"][] }[] = [
+  { key: "direct", title: "Direct applications", statuses: ["in-force", "pending", "assumed"] },
+  { key: "family", title: "INPADOC family", statuses: ["related"] },
+  { key: "future", title: "May still be filed", statuses: ["may-enter"] },
+];
+
+function BlockerRow({ b }: { b: Blocker }) {
+  return (
+    <li className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[150px_1fr_110px_120px] sm:items-baseline">
+      {b.link ? (
+        <a href={`/?q=${encodeURIComponent(b.link)}`} className="text-[14px] font-medium text-orange-text tabular underline-offset-4 hover:underline" title={`Open ${b.link} in PIT Patent Search`}>
+          {b.id}
+        </a>
+      ) : (
+        <span className="text-[14px] font-medium text-ink tabular">{b.id}</span>
+      )}
+      <span className="text-[13.5px] text-ink">
+        {b.what || "Patent"}
+        <span className="block text-[12.5px] text-mute">{b.note}</span>
+      </span>
+      <span className="text-[14px] text-ink tabular">{show(b.end)}</span>
+      <span>
+        <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${STATUS[b.status].tone}`}>{STATUS[b.status].label}</span>
+      </span>
+    </li>
+  );
+}
 
 function Line({ label, value, tone = "text-ink", sub }: { label: string; value: ReactNode; tone?: string; sub?: ReactNode }) {
   return (
@@ -165,33 +194,29 @@ export function CountryPages({
             Patents that could block a generic {row.blockers.length ? `(${row.blockers.length})` : ""}
           </h3>
           {row.blockers.length ? (
-            <ul className="mt-2 divide-y divide-line">
-              {(all ? row.blockers : row.blockers.slice(0, 8)).map((b, i) => (
-                <li key={`${b.id}-${i}`} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[150px_1fr_110px_120px] sm:items-baseline">
-                  {b.link ? (
-                    <a href={`/?q=${encodeURIComponent(b.link)}`} className="text-[14px] font-medium text-orange-text tabular underline-offset-4 hover:underline" title={`Open ${b.link} in PIT Patent Search`}>
-                      {b.id}
-                    </a>
-                  ) : (
-                    <span className="text-[14px] font-medium text-ink tabular">{b.id}</span>
-                  )}
-                  <span className="text-[13.5px] text-ink">
-                    {b.what || "Patent"}
-                    <span className="block text-[12.5px] text-mute">{b.note}</span>
-                  </span>
-                  <span className="text-[14px] text-ink tabular">{show(b.end)}</span>
-                  <span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${STATUS[b.status].tone}`}>{STATUS[b.status].label}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            BLOCKER_GROUPS.map((g) => {
+              const list = row.blockers.filter((b) => g.statuses.includes(b.status));
+              if (!list.length) return null;
+              const open = all || list.length <= 8;
+              return (
+                <div key={g.key} className="mt-3">
+                  <p className="text-[12px] font-semibold tracking-[0.06em] text-mute uppercase">
+                    {g.title} ({list.length})
+                  </p>
+                  <ul className="mt-1 divide-y divide-line">
+                    {(open ? list : list.slice(0, 8)).map((b, i) => (
+                      <BlockerRow key={`${b.id}-${i}`} b={b} />
+                    ))}
+                  </ul>
+                </div>
+              );
+            })
           ) : (
             <p className="mt-1 text-[13.5px] text-mute">{loading ? "Still loading." : "None found in the library, the patent families or the national listings PIT reads."}</p>
           )}
-          {row.blockers.length > 8 && (
+          {BLOCKER_GROUPS.some((g) => row.blockers.filter((b) => g.statuses.includes(b.status)).length > 8) && (
             <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[13px] font-medium text-orange-text hover:underline">
-              {all ? "Show the 8 longest-running" : `Show all ${row.blockers.length}`}
+              {all ? "Show the 8 longest-running of each group" : "Show all"}
             </button>
           )}
           {row.cleared.length > 0 && (
@@ -270,7 +295,11 @@ function drugReport(
       ],
     });
     blocks.push({ kind: "heading", text: `Patents that could block a generic (${row.blockers.length})` });
-    if (row.blockers.length)
+    if (!row.blockers.length) blocks.push({ kind: "text", text: "None found in the library, the patent families or the national listings PIT reads." });
+    for (const g of BLOCKER_GROUPS) {
+      const list = row.blockers.filter((b) => g.statuses.includes(b.status));
+      if (!list.length) continue;
+      blocks.push({ kind: "text", text: `${g.title} (${list.length})` });
       blocks.push({
         kind: "table",
         columns: [
@@ -279,9 +308,9 @@ function drugReport(
           { title: "Ends", width: 14 },
           { title: "PIT assessment", width: 40 },
         ],
-        rows: row.blockers.map((b) => [b.id, b.what || "Patent", show(b.end), b.note.toLowerCase().startsWith(STATUS[b.status].label.toLowerCase()) ? b.note : `${STATUS[b.status].label} — ${b.note}`]),
+        rows: list.map((b) => [b.id, b.what || "Patent", show(b.end), b.note.toLowerCase().startsWith(STATUS[b.status].label.toLowerCase()) ? b.note : `${STATUS[b.status].label} — ${b.note}`]),
       });
-    else blocks.push({ kind: "text", text: "None found in the library, the patent families or the national listings PIT reads." });
+    }
     if (row.cleared.length) {
       blocks.push({ kind: "text", text: "Checked and not blocking here:", muted: true });
       blocks.push({ kind: "list", items: row.cleared });

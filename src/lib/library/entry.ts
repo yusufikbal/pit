@@ -206,7 +206,7 @@ function decide(
                 ? "Not filed here yet — the filing route is still open"
                 : status === "assumed"
                   ? "Status here not confirmed — counted as in force"
-                  : "Related application of a restrictive family — counted until its claims are compared"),
+                  : "INPADOC family member (another application of the family) — counted as blocking until its claims are compared"),
       };
     })
     .sort((a, b) => sortKey(b.end).localeCompare(sortKey(a.end)))
@@ -524,7 +524,7 @@ function familyOthers(
             layer: "unresolved",
             id: a.applicationNumber,
             link: a.publications.at(-1)?.number ?? undefined,
-            what: "Related application of the molecule patent's family (other invention)",
+            what: "INPADOC family of the molecule patent (another application)",
           });
       continue;
     }
@@ -550,8 +550,8 @@ function familyOthers(
           layer: "unresolved",
           id: a.applicationNumber,
           link: a.publications.at(-1)?.number ?? undefined,
-          what: `Related application · ${f.ep.replace(/[A-Z]\d?$/, "")} family (claims not compared)`,
-          note: a.status.code === "granted" ? "Granted; another application of a restrictive family — counted until its claims are compared" : a.status.code === "undetermined" ? "Status not reported; another application of a restrictive family — counted as in force" : "Pending; another application of a restrictive family — counted as if granted",
+          what: `${kind(f.ep)} · INPADOC family of ${f.ep.replace(/[A-Z]\d?$/, "")}`,
+          note: a.status.code === "granted" ? "Granted · INPADOC family member — counted as blocking until its claims are compared" : a.status.code === "undetermined" ? "Status not reported · INPADOC family member — counted as in force" : "Pending · INPADOC family member — counted as if granted",
         });
     }
     const direct = apps.filter((a) => a.relation === "direct");
