@@ -144,3 +144,18 @@ registers, Latin American term extensions); Türkiye has no SPC system.
 No automated source found (shown as "No source"): Mexico (COFEPRIS offers a search viewer only),
 Argentina (ANMAT open data last updated 2018), Chile (ISP, no open data), Peru (DIGEMID publishes PDFs),
 the other Latin American countries. USPTO status / PTE needs an API key (not provided).
+
+## 16.12.2026
+
+- INPADOC family members (other applications of a restrictive family) are listed right after the
+  direct applications, with the same weight, on drug pages, in Patent Search and in the PDF.
+- Saudi Arabia added as a target country: SA and GCC Patent Office (GC) family members, molecule
+  patent counterpart, data protection rule (at least 5 years, Regulations for the Protection of
+  Confidential Commercial Information 2005, art. 5, read on WIPO Lex), registry entry (PCT
+  03.08.2013, 30 months; Paris 11.03.2004, WIPO). SFDA's drugs list blocks automated download.
+- Sources page rebuilt as one table per country (Automatic / PIT copy / Rule / Not available).
+- Official data-protection lists (PDF → `src/lib/jurisdictions/protectedLists.json`, built with
+  `scripts/update-protected-lists.py`): Colombia INVIMA (monthly, copy of 30.09.2026) and
+  El Salvador SRS (copy of 03.2026). Protected entities get their official end date; requested ones
+  read "under study".
+- Not automated (by design): IMPI PATMED (anti-forgery token), SFDA (bot challenge), DIGEMID (403).

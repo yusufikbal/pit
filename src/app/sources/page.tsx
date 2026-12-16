@@ -89,7 +89,10 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   },
   {
     country: "Mexico",
-    patents: [EPO_FAMILY, { name: "IMPI register / linkage gazette", kind: "none" }],
+    patents: [
+      EPO_FAMILY,
+      { name: "IMPI PATMED (drug patents, linkage)", href: "https://patmed.impi.gob.mx/", kind: "none", note: "search + Excel by hand; protected against automated access" },
+    ],
     products: [{ name: "COFEPRIS (search viewer only, no download)", kind: "none" }],
     protection: [{ name: "5 years from approval", kind: "rule", note: "USMCA art. 20.48" }],
     extension: [{ name: "Supplementary certificate for grant delays", kind: "none" }],
