@@ -7,7 +7,7 @@
 | 3 | National patent register status | TR, CA, BR, CO, MX, AR, CL, PE, SA, AE | no permitted automated access found | bulletins (PDF) where published; Import Center | PIT / owner uploads |
 | 4 | National SPC registers | EU states | not connected | per-office evaluation (DPMA, INPI FR, UIBM, OEPM …) | PIT |
 | 5 | Mexico linkage patents | MX | PATMED API token | PATMED Excel export → Import Center | owner + PIT |
-| 6 | Products / approval dates | MX, AR, CL, PE, SA, AE, other LA | no open data; SFDA CAPTCHA; DIGEMID 403; UAE paid | official files uploaded by the owner | owner |
+| 6 | Products / approval dates | MX, AR, CL, PE, AE, other LA (SA: products now from SFDA open data, no dates) | no open data; DIGEMID behind a Cloudflare block; UAE paid | official files uploaded by the owner (Import Center) | owner |
 | 7 | Originator / generic / biosimilar classification | TR, US (BLA) | TİTCK list has no flag; Drugs@FDA reference flag weak | TİTCK reference lists; FDA Purple Book | PIT |
 | 8 | Dosage form | BR | not in ANVISA CSV | CMED price list | PIT |
 | 9 | Data-protection product dates | MX, CL, PE, SA, AE, CAFTA states | approval date not available | approval dates from the national product sources | PIT / owner |

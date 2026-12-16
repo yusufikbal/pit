@@ -48,6 +48,6 @@ rule (law applied to an official date) · import (user uploads the official file
 | SV | SRS | srs.gob.sv | data-protection list (PDF) | PDF | none | same script | OK (Mar 2026 edition) | listed products | no index page; new editions found by address pattern | — | scheduled (weekly probe) | keep |
 | MX | IMPI | patmed.impi.gob.mx | linkage patents | SPA + API with anti-forgery token | token | — | page OK; API not used (token) | — | — | manual Excel export | import | Import Center |
 | MX | COFEPRIS | gob.mx/cofepris | registrations | viewer | — | — | no bulk data | — | — | — | none | — |
-| PE | DIGEMID | digemid.minsa.gob.pe | data-protection PDF | PDF | — | — | HTTP 403 | — | blocks automated requests | — | none | manual upload |
-| SA | SFDA | sfda.gov.sa/en/drugs-list | drugs list | HTML + POST filter with CAPTCHA fields | — | — | page OK (74 KB); filter not automated | — | CAPTCHA fields | — | none | manual upload |
+| PE | DIGEMID | digemid.minsa.gob.pe | data-protection PDF | PDF | — | — | HTTP 403 — Cloudflare block page ("Sorry, you have been blocked") | — | blocks automated requests | datosabiertos.gob.pe (no DIGEMID dataset found) | none | Import Center (file downloaded in a browser) |
+| SA | SFDA | sfda.gov.sa/ar/open-data | registered human medicines (local + imported Excel, edition 2023) | bulk file | none | `src/lib/saudi` | OK — 9 621 products (Ozempic, Rybelsus, Jardiance, Synjardy, Dovato found) | registered human medicines | no approval dates, form only in trade names | Drugs List page (CAPTCHA fields on its filter: not used) | scheduled (7 days) | keep |
 | AE | EDE / MOHAP | mohap.gov.ae | price list of registered medicines | paid request | — | — | not open | — | 500 AED | — | none | owner decision |

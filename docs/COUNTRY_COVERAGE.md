@@ -12,5 +12,5 @@
 | Argentina, Chile, Peru | EPO family | rules (AR none; CL, PE 5 y, secondary) | registers, products (DIGEMID 403) |
 | El Salvador | EPO family | SRS official list (weekly probe for new editions) | products |
 | Other Latin America | EPO family | CAFTA / TPA rules (no product date) | products, registers, rules for UY, PY, BO, EC, VE, CU |
-| Saudi Arabia | — | new target: SA / GC members, Gulf coverage gap handled, rule (≥5 y, official text), registry | SAIP; SFDA products (CAPTCHA) |
+| Saudi Arabia | — | new target: SA / GC members, Gulf coverage gap handled, rule (≥5 y, official text), registry; products from SFDA open data with SFDA drug type (NCE / Generic / Biological) | SAIP; approval dates |
 | UAE | — | new target: AE / GC members, rule (8 y, secondary), registry | patent register; EDE / MOHAP (paid) |

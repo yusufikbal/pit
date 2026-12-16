@@ -15,7 +15,8 @@
 | WIPO PCT contracting states | OK | 200 | 104 932 B | 910 ms |
 | Health Canada RICD (pr-rdb) | OK | 200 | 120 048 B | 546 ms |
 | SFDA drugs list page | page OK; filter not automated (CAPTCHA fields) | 200 | 73 906 B | 1 389 ms |
-| DIGEMID datos de prueba PDF | **FAIL** | 403 | 4 544 B | 124 ms |
+| DIGEMID datos de prueba PDF | **FAIL** — Cloudflare block page | 403 | 4 544 B | 124 ms |
+| SFDA open data (Arabic pages, human-medicine Excel files) | OK — local 169 958 B, imported 582 978 B; 9 621 products parsed | 200 | — | — |
 | IMPI PATMED page | page OK; API needs anti-forgery token (not used) | 200 | 3 483 B | 360 ms |
 | USPTO ODP `/applications/{n}`, `/continuity`, `/adjustment`, `/search` | routes exist (401 without key; unknown route 403); `X-API-KEY` read (wrong key → 403) | — | — | — |
 

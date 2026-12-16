@@ -15,7 +15,7 @@
 | 9 Mexico | Not started (beyond rules) | PATMED import not built |
 | 10 AR / CL / PE | Not started (beyond rules) | DIGEMID blocked (403) |
 | 11 Other Latin America | Partial | El Salvador list (weekly probe); rules |
-| 12 Saudi Arabia / UAE | Partial | targets, family members, coverage-gap handling, rules (SA verified, AE secondary) |
+| 12 Saudi Arabia / UAE | Partial | targets, family members, coverage-gap handling, rules (SA verified, AE secondary); SA products from SFDA open data (weekly) |
 | 13 Claims comparison engine | Not started | claim 1 type of library EPs is read (compound / formulation / use …) — no family-wide comparison |
 | 14 Substance identity | Partial | multilingual INN keys (EN / TR / PT / ES, salts); no CAS / UNII / InChIKey / synonyms service |
 | 15 Rules engine | Partial | registry + data-protection rules with basis; verification statuses — not yet versioned per field |
