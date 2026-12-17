@@ -1,0 +1,47 @@
+# Manual check of an official source from GitHub's network (normal TLS verification): HTTP status,
+# headers, robots.txt of the host, and for a PDF the text of the requested pages. Used to tell an
+# access problem of PIT's build environment apart from a missing source. Read-only: commits nothing.
+name: Source probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Official URL to check"
+        required: true
+      pages:
+        description: "PDF pages to print (e.g. 48 or 47-49)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Check
+        env:
+          URL: ${{ inputs.url }}
+          PAGES: ${{ inputs.pages }}
+        run: |
+          set -u
+          UA="PITdata-research/1.0 (+https://pitdata.vercel.app)"
+          host=$(python3 -c 'import os,urllib.parse;print(urllib.parse.urlparse(os.environ["URL"]).netloc)')
+          echo "== robots.txt of $host"; curl -sS -A "$UA" --max-time 30 "https://$host/robots.txt" | head -40 || true
+          echo "== GET"
+          curl -sS -L -A "$UA" --max-time 90 -D headers.txt -o body.bin -w 'status %{http_code} size %{size_download} type %{content_type}\n' "$URL" || echo "curl failed: $?"
+          head -30 headers.txt || true
+          if head -c 5 body.bin | grep -q '%PDF'; then
+            echo "== PDF info"; pdfinfo body.bin | head -20
+            if [ -n "$PAGES" ]; then
+              first=${PAGES%-*}; last=${PAGES#*-}
+              echo "== Text of pages $first-$last"; pdftotext -layout -f "$first" -l "$last" body.bin - | head -400
+            fi
+          else
+            echo "== Body (text, first 3000 chars)"; head -c 3000 body.bin | sed 's/<[^>]*>/ /g' | tr -s ' \n' || true
+          fi
