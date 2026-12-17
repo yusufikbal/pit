@@ -154,7 +154,9 @@ export function extensionCell(x: FocusInput): FocusCell {
     );
   }
   if (x.key === "AE")
-    return cell("Not in PIT's sources", "mute", [["Not searched", "UAE patent register (no automated access)"]]);
+    return cell("Not in PIT's sources", "mute", [
+      ["Basis", "UAE / GCC patents reach PIT only through the EPO family data (incomplete for these offices). The UAE patent register (Ministry of Economy) has no automated access."],
+    ]);
   if (x.key === "SA")
     return cell("Possible, not in PIT's sources", "mute", [
       ["Basis", "Saudi Patent Law and its implementing regulations allow a term extension for regulatory approval delay (SFDA approval required)."],
@@ -365,6 +367,12 @@ export function productCell(x: FocusInput): FocusCell {
     return cell("Registered", "ink", [src, ["Products", lines.join("\n")]], (reference.length ? reference : [...byBrand.keys()]).slice(0, 3).join(", "));
   }
   if (x.key === "SA") return cell("No source", "mute", [["Not searched", "SFDA open data not loaded."]]);
-  if (x.key === "AE") return cell("No source", "mute", [["Not searched", "EDE / MOHAP registered medicines list (published only on paid request)."]]);
+  if (x.key === "AE")
+    return cell("No open register", "mute", [
+      ["Checked 17.12.2026", "No official UAE medicines list could be read automatically:"],
+      ["MOHAP / EDE", "Registered products only through MOHAP's API marketplace (subscription); mohap.gov.ae did not answer automated requests."],
+      ["Abu Dhabi DoH", "Drug search and lists on doh.gov.ae: the site's TLS certificate chain cannot be verified, so no automated read."],
+      ["Dubai DHA", "Dubai Drug Code list: no open download found."],
+    ]);
   return cell("No source", "mute", [["Not searched", "National medicines register of this country (no automated access yet)."]]);
 }

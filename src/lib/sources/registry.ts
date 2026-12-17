@@ -420,7 +420,23 @@ export const SOURCES: SourceDef[] = [
     auth: "none",
     automation: "none",
     implementation: null,
-    limitations: "Paid request (500 AED); no open data found.",
+    limitations:
+      "Paid request (500 AED); registered products otherwise only through MOHAP's API marketplace (subscription). mohap.gov.ae did not answer automated requests (17.12.2026). Abu Dhabi DoH lists: TLS chain of doh.gov.ae cannot be verified; Dubai DHA drug code list: no open download.",
+  },
+  {
+    id: "ae-ip-law",
+    country: "AE",
+    authority: "UAE (federal law, via WIPO Lex)",
+    name: "Federal Law No. 11 of 2021 on industrial property — art. 62 undisclosed test data",
+    url: "https://www.wipo.int/wipolex/en/text/589520",
+    dataTypes: ["data-protection"],
+    access: "law-text",
+    auth: "none",
+    automation: "rule",
+    implementation: "src/lib/library/entry.ts (UAE row)",
+    limitations:
+      "Art. 62(2): test data protected up to 5 years from submission. Ministerial Decree 321 of 2020 (8 years from UAE approval) could not be read: uaelegislation.gov.ae blocks automated access (Cloudflare).",
+    check: { url: "https://www.wipo.int/wipolex/en/text/589520", expect: /Undisclosed Information/ },
   },
 ];
 

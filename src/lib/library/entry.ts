@@ -976,8 +976,9 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   // until the end of the family's term (filing + 20 years), and the molecule patent's latest
   // possible end is shown.
   const gulf = (key: "SA" | "AE", name: string, codes: string[], dp: Fact) => {
+    const fams = family ?? [];
     const pick = (f: DrugRegionPatents) => (f.saudi ?? []).filter((a) => codes.includes(a.country));
-    const molFam = mol?.ep ? family!.find((f) => epKey(f.ep) === epKey(mol.ep!)) : undefined;
+    const molFam = mol?.ep ? fams.find((f) => epKey(f.ep) === epKey(mol.ep!)) : undefined;
     const term = (f: DrugRegionPatents) => (f.epFiling ? addMonths(f.epFiling, 240) : null);
     let molecule: Fact;
     if (!mol?.ep) molecule = unknown("Molecule patent not identified");
@@ -989,10 +990,10 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
         date: term(molFam)!,
         source: `${mol.ep}: no ${name} or GCC member in the EPO data (its coverage of these offices is incomplete) — a patent of this family there would end at the latest ${formatDate(term(molFam)!)} (filing + 20 years; a term extension for approval delay is not covered)`,
       };
-    else molecule = unknown(`${name} / GCC data not loaded yet`);
-    const others: Cand[] = codes.flatMap((c) => familyOthers(family!, restrictiveEps, c, pick, today, mol?.ep ?? null, labels));
+    else molecule = unknown(family ? `${mol.ep}: no EPO family data` : `${name} / GCC data not loaded yet`);
+    const others: Cand[] = codes.flatMap((c) => familyOthers(fams, restrictiveEps, c, pick, today, mol?.ep ?? null, labels));
     // Restrictive families with no member visible here: possibly in force until the family's term.
-    for (const f of family!) {
+    for (const f of fams) {
       if (!restrictiveEps.has(f.ep) || pick(f).length) continue;
       const end = term(f);
       if (!end || end < today) continue;
@@ -1009,19 +1010,22 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     }
     row(key, key, name, molecule, dp, others);
   };
-  if (want("SA") && family?.length)
+  // The Gulf rows are always shown: without family data they still carry the rules and the bounds.
+  if (want("SA"))
     gulf(
       "SA",
       "Saudi Arabia",
       ["SA", "GC"],
       unknown("At least 5 years from approval in Saudi Arabia — approval date not in PIT's sources (Regulations for the Protection of Confidential Commercial Information, 2005, art. 5)"),
     );
-  if (want("AE") && family?.length)
+  if (want("AE"))
     gulf(
       "AE",
       "United Arab Emirates",
       ["AE", "GC"],
-      unknown("8 years from approval in the UAE — approval date not in PIT's sources (Ministerial Decree 321 of 2020; read in secondary sources, official text not checked)"),
+      unknown(
+        "UAE approval date not in PIT's sources (MOHAP / EDE registers not openly accessible). Two texts differ: Federal Law No. 11 of 2021 art. 62(2) protects submitted test data for up to 5 years from submission (official text, WIPO Lex); Ministerial Decree 321 of 2020 gives 8 years from UAE approval (secondary sources — the official text is behind an automated-access block)",
+      ),
     );
 
   // Latin America — EPO family, per country with any member of the drug's patent families

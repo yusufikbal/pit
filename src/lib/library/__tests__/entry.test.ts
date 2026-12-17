@@ -554,3 +554,13 @@ describe("molecule patent bounded by the first approval", () => {
     expect(recent.molecule.source).toMatch(/^Library/);
   });
 });
+
+describe("Gulf rows without EPO family data", () => {
+  it("the UAE row is still built, with its data-protection basis", () => {
+    const rows = genericEntry({ record, today: "2026-12-17", regions: ["AE", "SA"], family: [] as never });
+    const ae = rows.find((x) => x.key === "AE")!;
+    expect(ae).toBeTruthy();
+    expect(ae.dataProtection.source).toMatch(/Federal Law No\. 11 of 2021 art\. 62\(2\).*5 years/);
+    expect(rows.find((x) => x.key === "SA")).toBeTruthy();
+  });
+});
