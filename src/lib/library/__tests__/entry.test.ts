@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { genericEntry, moleculePatent } from "../entry";
+import { genericEntry, moleculePatent, verificationOf } from "../entry";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "../model";
 
 const date = (d: string, note: string | null = null): ProtectionValue => ({ kind: "date", date: d, note, marked: false, raw: d });
@@ -506,5 +506,25 @@ describe("Gulf countries when the EPO data has no member there", () => {
       expect(row.blockers[0]).toMatchObject({ id: "EP3982971 family", status: "assumed", end: "2041-02-17" });
       expect(row.worstCase.date).toBe("2041-02-17");
     }
+  });
+});
+
+describe("SPC on the molecule patent (granted or applied for)", () => {
+  it("extends the EU molecule patent to the SPC end; an application alone is counted as granted (estimate)", () => {
+    const r: LibraryRecord = {
+      ...record,
+      eu: { molecule: { kind: "date", date: "2029-07-22", note: null, marked: false, raw: "22.07.2029" }, dataProtection: none },
+      patents: [patent("EP2376080B1", "2029-07-22", "API")],
+    };
+    const spc = [{ country: "FR", state: "pending", grantedOn: null, filedOn: "2024-06-01", endedOn: null, product: null, expires: null }];
+    const family = [{ ep: "EP2376080B1", us: [], canada: [], latin: [], pct: null, epFiling: "2009-07-22", spc, error: null }] as never;
+    const ema = { reference: { name: "Velsipity", authorised: "2024-02-16", orphan: false }, orphan: [], medicines: [], generics: 0 } as never;
+    const eu = genericEntry({ record: r, today: "2026-12-17", regions: ["EU"], family, ema }).find((x) => x.key === "EU")!;
+    expect(eu.molecule).toMatchObject({ state: "date", date: "2034-07-22" });
+    expect(eu.molecule.source).toMatch(/applied for in FR \(counted as granted\) — assumed granted/);
+    expect(verificationOf(eu.molecule)).toBe("ESTIMATED");
+    // Without any SPC event the library date stays.
+    const plain = genericEntry({ record: r, today: "2026-12-17", regions: ["EU"], family: [{ ep: "EP2376080B1", us: [], canada: [], latin: [], pct: null, epFiling: "2009-07-22", spc: [], error: null }] as never, ema }).find((x) => x.key === "EU")!;
+    expect(plain.molecule.date).toBe("2029-07-22");
   });
 });

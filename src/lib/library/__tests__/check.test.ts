@@ -89,6 +89,19 @@ describe("library check", () => {
     expect(issues[0].message).toMatch(/SPC can run until 01\.03\.2032/);
   });
 
+  it("an SPC application on record counts as granted: the term alone is then an error", () => {
+    const pending = [{ country: "FR", state: "pending", grantedOn: null, filedOn: "2024-12-01", endedOn: null, product: null, expires: null }] as DrugRegionPatents["spc"];
+    const issues = checkRecord({
+      record: base({ eu: { molecule: date("2027-03-01"), dataProtection: date("2032-08-19") } }),
+      today,
+      family: [fam("EP1000001B1", "2007-03-01", { spc: pending }), fam("EP2000002B1", "2015-06-10")],
+      ema: ema("2024-08-19"),
+      mriFirst: null,
+    }).issues;
+    expect(issues[0]).toMatchObject({ severity: "error", region: "EU" });
+    expect(issues[0].message).toMatch(/01\.03\.2032.*applied for in FR \(counted as granted\)/);
+  });
+
   it("no SPC when the authorisation came less than 5 years after filing", () => {
     const issues = run(base({ eu: { molecule: date("2029-03-01", "SPC"), dataProtection: date("2018-01-01") } }), { ema: ema("2010-01-01") });
     expect(issues.find((i) => i.field === "Molecule patent")).toMatchObject({ severity: "error" });

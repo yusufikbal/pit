@@ -27,6 +27,7 @@ import { LA_DATA_PROTECTION, protectedEntity } from "../jurisdictions/dataProtec
 import type { NationalStatus } from "../epo/nationalStatus";
 import type { UsStatus } from "../us/uspto";
 import { PATENT_TYPE_LABEL } from "./patentType";
+import { countedSpcs, spcEnd } from "../spc/fromLegal";
 
 /** One protection as the sources give it. */
 export interface Fact {
@@ -723,7 +724,22 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       : ema
         ? none("No orphan authorisation (EMA)")
         : unknown("EMA data not loaded");
-    const molEu = libMolecule("EU");
+    let molEu = libMolecule("EU");
+    // SPC: granted or only applied for (counted as granted) on the molecule patent — the patent runs
+    // until the SPC end (first EU authorisation + 15 years, at most term + 5 years).
+    const molFiled = mol?.ep ? filings.get(epKey(mol.ep)) : undefined;
+    const molSpc = mol?.ep ? countedSpcs((family ?? []).filter((f) => epKey(f.ep) === epKey(mol.ep!)).flatMap((f) => f.spc)) : null;
+    if (molFiled && first && molSpc?.countries.length) {
+      const end = spcEnd(molFiled, first.date);
+      const term = addMonths(molFiled, 240);
+      const later = molEu.state === "date" ? sortKey(molEu.date!) < end : molEu.state === "ended" || molEu.state === "unknown";
+      if (end > term && later)
+        molEu = {
+          state: end < today ? "ended" : "date",
+          date: end,
+          source: `${mol!.ep} · ${molSpc.text}${molSpc.pendingOnly ? " — assumed granted" : ""} · SPC end: ${first.name} ${formatDate(first.date)} + 15 years, at most term (EP filing ${formatDate(molFiled)} + 20 years) + 5 years${molEu.state === "date" && molEu.date ? ` · library: ${formatDate(molEu.date)}` : ""}`,
+        };
+    }
     const facts = [
       { f: market, name: "Market protection" },
       ...(orphanFact.state === "date" ? [{ f: orphanFact, name: "Orphan market exclusivity (orphan indication)" }] : []),

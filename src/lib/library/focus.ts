@@ -89,15 +89,27 @@ export function extensionCell(x: FocusInput): FocusCell {
     if (!x.spcByEp) return loading;
     const spc = [...x.spcByEp.entries()].filter(([ep]) => base(ep) === base(x.moleculeEp!)).flatMap(([, s]) => s);
     const granted = spc.filter((s) => s.state === "granted");
+    const pending = spc.filter((s) => s.state === "pending");
     const ended = spc.filter((s) => s.state === "ended");
-    const list = (s: SpcCountry[]) => s.map((c) => `${c.country}${c.expires ? ` (until ${show(c.expires)})` : ""}`).join(", ");
+    const list = (s: SpcCountry[]) => s.map((c) => `${c.country}${c.expires ? ` (until ${show(c.expires)})` : c.filedOn ? ` (applied ${show(c.filedOn)})` : ""}`).join(", ");
     const detail: [string, string][] = [
       ["Patent", x.moleculeEp],
-      ["Source", "SPC grant events in the EPO legal-status data (INPADOC). National SPC registers are not searched."],
+      ["Source", "SPC events in the EPO legal-status data (INPADOC). National SPC registers are not searched. An SPC application counts as granted."],
     ];
-    if (granted.length) {
+    if (granted.length || pending.length) {
       const until = granted.map((g) => g.expires).filter((d): d is string => !!d).sort().at(-1) ?? null;
-      return cell(`SPC granted · ${granted.length} ${granted.length === 1 ? "country" : "countries"}`, "ink", [...detail, ["Granted", list(granted)], ...(ended.length ? [["Ended", list(ended)] as [string, string]] : [])], until ? `until ${show(until)}` : "expiry not in the event text");
+      const n = granted.length + pending.length;
+      return cell(
+        `${granted.length ? "SPC granted" : "SPC applied for"} · ${n} ${n === 1 ? "country" : "countries"}`,
+        "ink",
+        [
+          ...detail,
+          ...(granted.length ? [["Granted", list(granted)] as [string, string]] : []),
+          ...(pending.length ? [["Applied for (counted as granted)", list(pending)] as [string, string]] : []),
+          ...(ended.length ? [["Ended", list(ended)] as [string, string]] : []),
+        ],
+        until ? `until ${show(until)}` : "expiry not in the event text",
+      );
     }
     if (ended.length) return cell("SPC ended", "mute", [...detail, ["Ended", list(ended)]]);
     return cell("None on record", "mute", detail);

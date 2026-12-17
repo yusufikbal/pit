@@ -30,3 +30,14 @@ such on the page.
 Jurisdiction registry (`src/lib/jurisdictions/registry.ts`, version 2026-12-15, Gulf entries added
 16.12.2026): PCT membership dates and national phase limits from WIPO tables; Paris Convention dates
 from WIPO Lex.
+
+## SPC applications (decision 17.12.2026)
+
+An SPC application recorded in the EPO legal-status data (INPADOC) is counted as if granted, unless a
+later refusal, withdrawal or end is recorded for that country. When a granted or pending SPC is on
+record for the molecule patent, Europe's molecule-patent date is the SPC end: first EEA authorisation
++ 15 years, at most patent term + 5 years (Regulation (EC) 469/2009, art. 13; paediatric extension not
+added). A date resting only on an application is marked ESTIMATED; a granted one CALCULATED. The
+library check reports a library date equal to the patent term as an error when an SPC is on record.
+Coverage limit: offices that do not report SPC events to the EPO are not seen (national registers are
+not searched).

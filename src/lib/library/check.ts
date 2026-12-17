@@ -15,6 +15,7 @@
 import { addMonths, formatDate } from "../dates";
 import type { EuProtection } from "../ema/medicines";
 import { moleculeInfo, patentTypeMap } from "./entry";
+import { countedSpcs, spcEnd } from "../spc/fromLegal";
 import { PATENT_TYPE_LABEL, type PatentTypeInfo } from "./patentType";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "./model";
 import type { DrugRegionPatents } from "./regions";
@@ -84,27 +85,23 @@ export function firstEuAuthorisation(ema: EuProtection | null, mriFirst: { date:
   return list.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 }
 
-/** Latest end an SPC can give the patent: first authorisation + 15 years, at most term + 5 years; the term when no SPC is possible. */
-export function spcEnd(filing: string, firstAuth: string): string {
-  const term = addMonths(filing, 240);
-  const byAuth = addMonths(firstAuth, 180);
-  const cap = addMonths(term, 60);
-  const end = byAuth < cap ? byAuth : cap;
-  return end > term ? end : term;
-}
+export { spcEnd } from "../spc/fromLegal";
 
 interface Patent {
   ep: string;
   filing: string;
   term: string;
   spcCountries: string[];
+  /** "SPC granted in …; applied for in … (counted as granted)" — empty when none. */
+  spcText: string;
 }
 
 function patentData(ep: string | null, family: DrugRegionPatents[] | null): Patent | null {
   if (!ep) return null;
   const f = family?.find((x) => epKey(x.ep) === epKey(ep));
   if (!f?.epFiling) return null;
-  return { ep, filing: f.epFiling, term: addMonths(f.epFiling, 240), spcCountries: f.spc.filter((s) => s.state === "granted").map((s) => s.country) };
+  const spc = countedSpcs(f.spc);
+  return { ep, filing: f.epFiling, term: addMonths(f.epFiling, 240), spcCountries: spc.countries, spcText: spc.text };
 }
 
 /** Library patents whose number the EPO does not know, and those that could not be looked up. */
@@ -239,7 +236,7 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
 
     // Europe: the term, or an SPC end.
     if (euDate) {
-      const spcText = mol.spcCountries.length ? ` SPC granted in ${mol.spcCountries.slice(0, 8).join(", ")}${mol.spcCountries.length > 8 ? " …" : ""}.` : "";
+      const spcText = mol.spcText ? ` ${mol.spcText}.` : "";
       const expected = firstAuth && info.kind === "molecule" ? spcEnd(mol.filing, firstAuth.date) : null;
       const expectedText = expected
         ? expected === mol.term
@@ -260,7 +257,9 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
         else if (euDate > paediatric)
           issue = { severity: "error", message: `An SPC cannot run past ${formatDate(expected)} (${formatDate(paediatric)} with a paediatric extension).` };
         else if (near(euDate, mol.term))
-          issue = { severity: "warning", message: `The library gives the patent term; an SPC can run until ${formatDate(expected)}.${spcText}` };
+          issue = mol.spcCountries.length
+            ? { severity: "error", message: `The library gives the patent term, but an SPC is on record (an application counts as granted): the EU date should be ${formatDate(expected)}.${spcText}` }
+            : { severity: "warning", message: `The library gives the patent term; an SPC can run until ${formatDate(expected)} (none on record in the EPO data).` };
         else issue = { severity: year(euDate) === year(expected) ? "warning" : "error", message: `The EU date differs by ${gap(euDate, expected)} from the SPC end calculated by PIT.${spcText}` };
       }
       if (issue)
@@ -336,7 +335,7 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
         region,
         field: p.ep,
         library: `${/^\d{4}$/.test(written) ? written : formatDate(written)}${p.subject ? ` · ${p.subject.slice(0, 40)}` : ""}`,
-        official: `${formatDate(pat.term)} (filed ${formatDate(pat.filing)} + 20 years)${pat.spcCountries.length ? ` · SPC granted in ${pat.spcCountries.length === 1 ? "1 country" : `${pat.spcCountries.length} countries`}` : ""}`,
+        official: `${formatDate(pat.term)} (filed ${formatDate(pat.filing)} + 20 years)${pat.spcCountries.length ? ` · ${pat.spcText.startsWith("SPC applied") ? "SPC applied for" : "SPC"} in ${pat.spcCountries.length === 1 ? "1 country" : `${pat.spcCountries.length} countries`}` : ""}`,
         source: "EPO family",
       });
     }

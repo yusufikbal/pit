@@ -1,5 +1,6 @@
 "use client";
 
+import { countedSpcs } from "@/lib/spc/fromLegal";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { addMonths, formatDate } from "@/lib/dates";
@@ -223,7 +224,7 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   }
   if (targets.includes("EU")) {
     if (europe) {
-      const spc = epExtra?.spc.filter((s) => s.state === "granted").map((s) => s.country) ?? [];
+      const spc = epExtra ? countedSpcs(epExtra.spc) : null;
       allRows.push({
         key: "EU",
         country: "European Union (EP)",
@@ -231,7 +232,7 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
         status: europe.status.label,
         tone: "text-ink",
         term: europe.patent.filingDate ? formatDate(addMonths(europe.patent.filingDate, 240)) : "—",
-        extra: spc.length ? `SPC granted: ${spc.join(", ")}` : epExtra ? "No SPC grant in the EPO data" : "Checking SPCs…",
+        extra: spc?.text ? spc.text : epExtra ? "No SPC grant or application in the EPO data" : "Checking SPCs…",
         source: "European Patent Register (EPO)",
         related: 0,
       });

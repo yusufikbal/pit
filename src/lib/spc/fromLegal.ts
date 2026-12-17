@@ -73,9 +73,14 @@ export function spcStep(e: Pick<SpcEvent, "code" | "description">): SpcStepKind 
 
 export interface SpcCountry {
   country: string;
-  /** "granted": an SPC grant is recorded; "ended": granted, then lapsed / expired / revoked. */
-  state: "granted" | "ended";
+  /**
+   * "granted": an SPC grant is recorded; "pending": an SPC application is recorded with no grant,
+   * refusal or end after it (PIT counts it as granted); "ended": granted, then lapsed / expired / revoked.
+   */
+  state: "granted" | "pending" | "ended";
   grantedOn: string | null;
+  /** Date of the latest SPC application event (pending SPCs). */
+  filedOn?: string | null;
   endedOn: string | null;
   /** Product name and expiry, when the office wrote them in the event text. */
   product: string | null;
@@ -87,8 +92,9 @@ function freeText(e: SpcEvent): string {
 }
 
 /**
- * Countries with a granted SPC. Filings, pending and refused applications are left out:
- * a country counts only when a grant event is recorded.
+ * SPCs per country: granted (a grant event is recorded), pending (an application is recorded with
+ * no later grant, refusal or end — counted by PIT as if granted) and ended. Refused or withdrawn
+ * applications are left out.
  */
 export function grantedSpcs(events: SpcEvent[]): SpcCountry[] {
   const by = new Map<string, SpcEvent[]>();
@@ -97,7 +103,23 @@ export function grantedSpcs(events: SpcEvent[]): SpcCountry[] {
   for (const [country, list] of by) {
     const sorted = [...list].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
     const grants = sorted.filter((e) => spcStep(e) === "granted");
-    if (!grants.length) continue;
+    if (!grants.length) {
+      const filed = sorted.filter((e) => spcStep(e) === "filed").at(-1);
+      if (!filed) continue;
+      const after = sorted.some((e) => (e.date ?? "") >= (filed.date ?? "") && e !== filed && (spcStep(e) === "refused" || spcStep(e) === "ended"));
+      if (after) continue;
+      const text = sorted.map(freeText).join(" ");
+      out.push({
+        country,
+        state: "pending",
+        grantedOn: null,
+        filedOn: filed.date,
+        endedOn: null,
+        product: /PRODUCT NAME:?\s*([^;]+?)(?:;|\s+REGISTRATION|\s+SPC\b|$)/i.exec(text)?.[1]?.trim() ?? null,
+        expires: null,
+      });
+      continue;
+    }
     const first = grants[0];
     const end = sorted.find((e) => spcStep(e) === "ended" && (e.date ?? "") >= (first.date ?? ""));
     const text = sorted.map(freeText).join(" ");
@@ -113,4 +135,37 @@ export function grantedSpcs(events: SpcEvent[]): SpcCountry[] {
     });
   }
   return out.sort((a, b) => a.country.localeCompare(b.country));
+}
+
+/* ------------------------------------------------------------------ */
+/* SPC term                                                            */
+/* ------------------------------------------------------------------ */
+
+const addMonthsIso = (iso: string, months: number): string => {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+};
+
+/**
+ * Latest end an SPC can give the patent (Regulation (EC) 469/2009 art. 13): first EEA authorisation
+ * + 15 years, at most term + 5 years; the term itself when no SPC is possible. Paediatric extension
+ * not included.
+ */
+export function spcEnd(filing: string, firstAuth: string): string {
+  const term = addMonthsIso(filing, 240);
+  const byAuth = addMonthsIso(firstAuth, 180);
+  const cap = addMonthsIso(term, 60);
+  const end = byAuth < cap ? byAuth : cap;
+  return end > term ? end : term;
+}
+
+/** SPCs PIT counts (granted or applied for, not ended), and how to say so. */
+export function countedSpcs(list: SpcCountry[]): { countries: string[]; pendingOnly: boolean; text: string } {
+  const live = list.filter((s) => s.state !== "ended");
+  const granted = live.filter((s) => s.state === "granted").map((s) => s.country);
+  const pending = live.filter((s) => s.state === "pending").map((s) => s.country);
+  const parts = [granted.length ? `granted in ${granted.join(", ")}` : "", pending.length ? `applied for in ${pending.join(", ")} (counted as granted)` : ""].filter(Boolean);
+  return { countries: [...granted, ...pending], pendingOnly: !granted.length && pending.length > 0, text: parts.length ? `SPC ${parts.join("; ")}` : "" };
 }
