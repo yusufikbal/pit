@@ -228,4 +228,10 @@ describe("case 12: one-week tolerance", () => {
     expect(issue).toMatchObject({ severity: "warning" });
     expect(issue!.message).toMatch(/by 8 days\b/);
   });
+
+  it("a hybrid medicine starts no EU data protection: a future library date is an error", () => {
+    const hybrid = { reference: null, orphan: [], medicines: [], generics: 1, relying: [{ medicine: { name: "Camcevi", authorised: "2022-05-24" }, kind: "hybrid", reference: "Eligard" }] } as unknown as EuProtection;
+    const issues = run(base({ eu: { molecule: date("2032-03-01", "SPC"), dataProtection: date("2030-05-24") } }), { ema: hybrid });
+    expect(issues.find((i) => i.field === "Data protection")).toMatchObject({ severity: "error", region: "EU" });
+  });
 });

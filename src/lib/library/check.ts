@@ -303,7 +303,18 @@ export function checkRecord({ record: r, today, family, ema, mriFirst, foundMole
       message: `The library date differs by ${gap(libDp, dp.date)} from the calculated end.`,
       source: dp.source,
     });
-  else if (dp && !libDp && ["expired", "na", "invalid"].includes(r.eu.dataProtection.kind) && dp.date > today)
+  else if (!dp && libDp && libDp > today && ema?.relying?.length) {
+    const h = ema.relying[0];
+    add({
+      severity: "error",
+      region: "EU",
+      field: "Data protection",
+      library: shown(r.eu.dataProtection),
+      official: "Expired (no data protection from this medicine)",
+      message: `${h.medicine.name} is a ${h.kind} medicine (EPAR${h.reference ? `; reference medicine ${h.reference}` : ""}): it starts no data protection of its own, and the reference medicine's data exclusivity had ended before its application.`,
+      source: `EMA EPAR · ${h.medicine.name}`,
+    });
+  } else if (dp && !libDp && ["expired", "na", "invalid"].includes(r.eu.dataProtection.kind) && dp.date > today)
     add({
       severity: "warning",
       region: "EU",

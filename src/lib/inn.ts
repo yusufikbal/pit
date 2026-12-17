@@ -36,8 +36,39 @@ function skeleton(w: string): string {
     .replace(/[aeiou]$/, "");
 }
 
+/**
+ * Other names of the same active substance → the name the EU (EMA) uses: US adopted names (USAN),
+ * national spellings, and misspellings found in PIT's library. Matched on whole words of the
+ * lower-case, accent-free name.
+ */
+const SYNONYMS: [RegExp, string][] = [
+  [/\b(leuprolide|leuprolid|loprolid|leuprorelina|leuproreline)\b/g, "leuprorelin"],
+  [/\balbuterol\b/g, "salbutamol"],
+  [/\b(acetaminophen|asetaminofen)\b/g, "paracetamol"],
+  [/\bnorepinephrine\b/g, "noradrenaline"],
+  [/\bepinephrine\b/g, "adrenaline"],
+  [/\bglyburide\b/g, "glibenclamide"],
+  [/\b(cyclosporine|cyclosporin)\b/g, "ciclosporin"],
+  [/\brifampin\b/g, "rifampicin"],
+  [/\bmeperidine\b/g, "pethidine"],
+  [/\bmesalamine\b/g, "mesalazine"],
+  [/\blignocaine\b/g, "lidocaine"],
+  [/\b(?:n acetyl l leucine|l acetylleucine|acetyl l leucine)\b/g, "levacetylleucine"],
+  [/\bcitrate coordination complex\b/g, "citrate"],
+  // Misspellings in the library
+  [/\betrosimod\b/g, "etrasimod"],
+  [/\bcitarte\b/g, "citrate"],
+];
+
+/** The name with other names of the same substance replaced by the EU name (lower case, no accents). */
+export function canonicalInn(s: string): string {
+  let t = fold(s).replace(/[-–]/g, " ").replace(/\s+/g, " ").trim();
+  for (const [re, to] of SYNONYMS) t = t.replace(re, to);
+  return t;
+}
+
 export function innKey(s: string): string {
-  let t = fold(s).replace(/\([^)]*\)/g, " ").replace(/[,;]/g, " ").trim();
+  let t = canonicalInn(s).replace(/\([^)]*\)/g, " ").replace(/[,;]/g, " ").trim();
   // Portuguese / Spanish salt first: "cloridrato de fenilefrina", "maleato de clorfeniramina".
   t = t.replace(/^\S+(?:ato|ito|eto|uro)\s+(?:de|del)\s+/, "");
   const words = t

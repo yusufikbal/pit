@@ -167,6 +167,20 @@ export function productCell(x: FocusInput): FocusCell {
         ["EMA medicines", `${x.ema.data!.medicines.length} (${x.ema.data!.generics} generic / biosimilar)`],
       ], `${ref.name}${x.ema.data!.generics ? ` · ${x.ema.data!.generics} generic` : ""}`);
     if (x.mriFirst) return cell(`Authorised ${show(x.mriFirst.date)}`, "ink", [["Source", "National authorisation"], ["First product", x.mriFirst.name]], x.mriFirst.name);
+    const relying = x.ema.data?.relying ?? [];
+    if (relying.length) {
+      const first = [...relying].sort((a, b) => (a.medicine.authorised ?? "9").localeCompare(b.medicine.authorised ?? "9"))[0];
+      return cell(
+        `Authorised ${show(first.medicine.authorised)}`,
+        "ink",
+        [
+          ["Source", "EMA medicines data; legal type from the EPAR"],
+          ...relying.map((r) => [r.medicine.name, `${r.kind} medicine${r.reference ? ` · reference medicine ${r.reference} (authorised nationally, not in the EMA list)` : ""} · ${r.medicine.holder ?? ""} · ${show(r.medicine.authorised)} · ${r.medicine.status}`] as [string, string]),
+          ["Note", "A hybrid / generic medicine relies on the reference medicine's data and starts no data protection of its own."],
+        ],
+        `${first.medicine.name} (${first.kind})`,
+      );
+    }
     if (x.ema.data?.medicines.length) return cell("Generics only", "ink", [...detail, ["EMA medicines", x.ema.data.medicines.map((m) => m.name).join(", ")]]);
     return cell("Not found", "mute", [...detail, ["Result", "No EU authorisation with these substances found."]]);
   }

@@ -1,6 +1,7 @@
 import "server-only";
 import { getEmaMedicines } from "../ema/fetch";
-import { euProtection } from "../ema/medicines";
+import { euProtection, referenceCandidates, type EparTypes } from "../ema/medicines";
+import { getEparType } from "../ema/eparFetch";
 import { mriFirstAuthorisation, mriProductsFor } from "../mri/model";
 import { loadMri } from "../mri/store";
 import { todayIso } from "../dates";
@@ -57,11 +58,20 @@ export async function checkLibraryRecord(lib: Library, r: LibraryRecord): Promis
     getEmaMedicines().catch(() => null),
     loadMri().catch(() => null),
   ]);
+  // EPAR legal type of the reference candidates (hybrid / generic medicines are never the reference).
+  const epar: EparTypes = {};
+  if (ema)
+    await Promise.all(
+      referenceCandidates(r.ingredients, ema).map(async (m) => {
+        const t = await getEparType(m.url!);
+        if (t) epar[m.name] = { kind: t.kind, reference: t.reference };
+      }),
+    );
   const result = checkRecord({
     record: r,
     today: todayIso(),
     family,
-    ema: ema ? euProtection(r.ingredients, ema) : null,
+    ema: ema ? euProtection(r.ingredients, ema, epar) : null,
     mriFirst: mriFirstAuthorisation(mriProductsFor(r.ingredients, mri)),
     foundMolecule: found,
     types,

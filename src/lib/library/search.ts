@@ -11,6 +11,7 @@
  *  - Otherwise the text is looked up in titles and notes (product names etc.).
  */
 import { fold } from "./parse";
+import { canonicalInn } from "../inn";
 import type { LibraryPatent, LibraryRecord } from "./model";
 
 const SALTS = new Set(
@@ -25,7 +26,7 @@ const SALTS = new Set(
 );
 
 export function normalizeIngredient(s: string): string {
-  return fold(s)
+  return fold(canonicalInn(s))
     .replace(/[^a-z0-9 ]+/g, " ")
     .split(" ")
     .filter((w) => w && !SALTS.has(w))

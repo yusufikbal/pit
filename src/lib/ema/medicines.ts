@@ -112,13 +112,24 @@ export interface EuProtection {
   /** All centrally authorised medicines with these substances. */
   medicines: EmaMedicine[];
   generics: number;
+  /**
+   * Medicines left out as reference because their EPAR says they rely on another medicine's data
+   * (hybrid, generic, biosimilar or informed-consent application), with the medicine they rely on.
+   */
+  relying?: { medicine: EmaMedicine; kind: string; reference: string | null }[];
 }
 
-export function euProtection(ingredients: string[], data: EmaData): EuProtection | null {
+/** EPAR legal type per medicine name (from /api/ema-legal): kind and the reference medicine named. */
+export type EparTypes = Record<string, { kind: string; reference: string | null }>;
+
+export function euProtection(ingredients: string[], data: EmaData, epar?: EparTypes | null): EuProtection | null {
   const medicines = data.medicines.filter((m) => sameSubstances(ingredients, m.inn));
   if (!medicines.length) return null;
-  const refs = medicines
-    .filter((m) => !m.generic && !m.biosimilar && m.authorised)
+  const relies = (m: EmaMedicine) => !!epar?.[m.name] && epar[m.name].kind !== "full";
+  const candidates = medicines.filter((m) => !m.generic && !m.biosimilar && m.authorised);
+  const relying = candidates.filter(relies).map((m) => ({ medicine: m, kind: epar![m.name].kind, reference: epar![m.name].reference }));
+  const refs = candidates
+    .filter((m) => !relies(m))
     .sort((a, b) => (a.authorised! < b.authorised! ? -1 : 1));
   const reference = refs[0] ?? null;
   const ma = reference?.authorised ?? null;
@@ -129,6 +140,15 @@ export function euProtection(ingredients: string[], data: EmaData): EuProtection
     marketProtectionMaxEnd: ma ? addMonths(ma, 132) : null,
     orphan: refs.filter((m) => m.orphan).map((m) => ({ medicine: m, end: addMonths(m.authorised!, 120) })),
     medicines,
-    generics: medicines.filter((m) => m.generic || m.biosimilar).length,
+    generics: medicines.filter((m) => m.generic || m.biosimilar).length + relying.length,
+    relying,
   };
+}
+
+/** Reference-medicine candidates (not flagged generic / biosimilar), first authorised first: their EPARs are read. */
+export function referenceCandidates(ingredients: string[], data: EmaData, max = 4): EmaMedicine[] {
+  return data.medicines
+    .filter((m) => sameSubstances(ingredients, m.inn) && !m.generic && !m.biosimilar && m.authorised && m.url)
+    .sort((a, b) => (a.authorised! < b.authorised! ? -1 : 1))
+    .slice(0, max);
 }

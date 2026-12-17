@@ -7,7 +7,7 @@ import type { LibraryRecord, ProtectionValue } from "@/lib/library/model";
 import { searchLibrary, type MatchKind, type SearchHit } from "@/lib/library/search";
 import { protectionState, regionSummary } from "@/lib/library/status";
 import type { DrugRegionPatents } from "@/lib/library/regions";
-import { euProtection, type EmaData } from "@/lib/ema/medicines";
+import { euProtection, type EmaData, type EparTypes } from "@/lib/ema/medicines";
 import { canadaRegulatory, CIPO_PATENT_URL, type CanadaRegulatory, type HcRegisters } from "@/lib/canada/register";
 import type { HcPatentRegister, ListedPatent } from "@/lib/canada/patentRegister";
 import { isCombination, moleculeInfo, patentTypeMap } from "@/lib/library/entry";
@@ -354,7 +354,9 @@ function RecordPage({
   const hcReg = useShared<{ meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null>(has("CA") ? `/api/hc-patents?ingredients=${ingredientsParam}` : null);
   const us = useShared<UsResult>(has("US") ? `/api/us?ingredients=${ingredientsParam}` : null);
   const canada = useMemo(() => (hc.data ? canadaRegulatory(r.ingredients, hc.data) : null), [hc.data, r.ingredients]);
-  const eu = useMemo(() => (ema.data ? euProtection(r.ingredients, ema.data) : null), [ema.data, r.ingredients]);
+  // EPAR legal type of the reference candidates: a hybrid / generic application is never the reference.
+  const epar = useShared<EparTypes>(has("EU") || has("TR") ? `/api/ema-legal?ingredients=${ingredientsParam}` : null);
+  const eu = useMemo(() => (ema.data ? euProtection(r.ingredients, ema.data, epar.data) : null), [ema.data, r.ingredients, epar.data]);
   const mriProducts = useMemo(() => mriProductsFor(r.ingredients, mri.data ?? null), [mri.data, r.ingredients]);
   const mriFirst = useMemo(() => mriFirstAuthorisation(mriProducts), [mriProducts]);
   const entry = useMemo(
@@ -542,7 +544,7 @@ function RecordPage({
       <section className="space-y-3 border-t border-line p-4">
         {has("EU") && (
           <Fold title="Europe" source="EMA medicines data">
-            <EuRegulatory record={r} ema={ema} today={today} designations={orphanDesignations} />
+            <EuRegulatory record={r} ema={ema} epar={epar.data} today={today} designations={orphanDesignations} />
           </Fold>
         )}
         {has("US") && (
@@ -667,15 +669,17 @@ const td = "py-2.5 pr-4 align-top";
 function EuRegulatory({
   record,
   ema,
+  epar,
   today,
   designations,
 }: {
   record: LibraryRecord;
   ema: { data: EmaData | null; error: string | null };
+  epar: EparTypes | null;
   today: string;
   designations: { data: OrphanDesignation[] | null; error: string | null; loaded: boolean };
 }) {
-  const p = ema.data ? euProtection(record.ingredients, ema.data) : null;
+  const p = ema.data ? euProtection(record.ingredients, ema.data, epar) : null;
   const lib = record.eu.dataProtection;
   const aside = p?.reference?.url ? (
     <a href={p.reference.url} {...newTab} className="underline-offset-4 hover:text-ink hover:underline">

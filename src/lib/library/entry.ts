@@ -58,7 +58,7 @@ export function verificationOf(f: Fact): Verification {
   if (f.state === "unknown") return "UNVERIFIED";
   if (/at the latest|estimate|possibly|assumed/i.test(src)) return "ESTIMATED";
   if (/register of innovative drugs: data protection ends|orange book|protected (entities|chemical)|INVIMA ·|SRS El Salvador|INPADOC P(G25|GFP)|lapsed|MKLA|CSP register|Patent Register|Purple Book:/i.test(src)) return "OFFICIAL";
-  if (/\+ ?\d+ years|filing|EPO family|EMA:|MRI:|first customs union/i.test(src)) return "CALCULATED";
+  if (/\+ ?\d+ years|filing|EPO family|EMA:|MRI:|first customs union|\(EPAR/i.test(src)) return "CALCULATED";
   if (/^Library/i.test(src)) return "UNVERIFIED";
   return f.state === "none" || f.state === "ended" ? "OFFICIAL" : "UNVERIFIED";
 }
@@ -714,7 +714,16 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const first = firsts.sort((a, b) => a.date.localeCompare(b.date))[0];
     const orphan = latest((ema?.orphan ?? []).map((o) => ({ date: o.end, name: o.medicine.name, from: o.medicine.authorised })));
     let dp = lib;
+    const relying = (ema?.relying ?? []).filter((x) => x.medicine.authorised).sort((a, b) => a.medicine.authorised!.localeCompare(b.medicine.authorised!))[0];
     if (first) dp = fact(addMonths(first.date, 96), `${first.name} ${formatDate(first.date)} + 8 years`);
+    else if (relying)
+      // A hybrid / generic application can only be filed once the reference medicine's 8-year data
+      // exclusivity has ended, and it starts no protection of its own.
+      dp = {
+        state: "ended",
+        date: null,
+        source: `${relying.medicine.name} (${formatDate(relying.medicine.authorised!)}) is a ${relying.kind === "informed-consent" ? "informed-consent" : relying.kind} medicine (EPAR${relying.reference ? `; reference medicine ${relying.reference}` : ""}): no data protection of its own; the reference medicine's data exclusivity had ended before the application`,
+      };
     if (dp !== lib && lib.state === "date" && lib.date && lib.date !== dp.date) dp = { ...dp, source: `${dp.source} · library: ${formatDate(lib.date)}` };
     const market: Fact = first
       ? fact(addMonths(first.date, 120), `${first.name} ${formatDate(first.date)} + 10 years (+ 1 year possible for a new indication: not verified)`)

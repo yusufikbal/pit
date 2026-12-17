@@ -528,3 +528,14 @@ describe("SPC on the molecule patent (granted or applied for)", () => {
     expect(plain.molecule.date).toBe("2029-07-22");
   });
 });
+
+describe("hybrid medicines (EPAR)", () => {
+  it("EU data protection has ended: the hybrid relied on a reference whose exclusivity had expired", () => {
+    const r: LibraryRecord = { ...record, title: "Leuprolid", ingredients: ["Leuprolid"], eu: { molecule: none, dataProtection: { kind: "date", date: "2030-05-24", note: null, marked: false, raw: "24.05.2030" } } };
+    const ema = { reference: null, orphan: [], medicines: [], generics: 1, relying: [{ medicine: { name: "Camcevi", authorised: "2022-05-24" }, kind: "hybrid", reference: "Eligard" }] } as never;
+    const eu = genericEntry({ record: r, today: "2026-12-17", regions: ["EU"], ema }).find((x) => x.key === "EU")!;
+    expect(eu.dataProtection.state).toBe("ended");
+    expect(eu.dataProtection.source).toMatch(/hybrid medicine \(EPAR; reference medicine Eligard\)/);
+    expect(verificationOf(eu.dataProtection)).toBe("CALCULATED");
+  });
+});
