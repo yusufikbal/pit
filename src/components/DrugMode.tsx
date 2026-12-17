@@ -331,6 +331,11 @@ function RecordPage({
     const ref = list.find((a) => a.reference) ?? list[0];
     return ref ? { date: ref.approved!, name: `${ref.brands[0] ?? ref.application} (${ref.application})` } : null;
   }, [usBla.data, usPurple.data]);
+  // Earliest known approval of a single substance: FDA (Drugs@FDA), EMA, MRI, TİTCK — the earliest
+  // of them bounds any compound patent (filed before the first approval).
+  const fdaFirst = useShared<{ date: string; application: string; brand: string | null } | null>(
+    r.ingredients.length === 1 ? `/api/first-approval?ingredient=${encodeURIComponent(r.ingredients[0])}` : null,
+  );
   const saProducts = useShared<{ edition: string | null; files: string[]; source: "live" | "copy"; products: SaProduct[] }>(
     has("SA") ? `/api/sa-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
@@ -359,6 +364,17 @@ function RecordPage({
   const eu = useMemo(() => (ema.data ? euProtection(r.ingredients, ema.data, epar.data) : null), [ema.data, r.ingredients, epar.data]);
   const mriProducts = useMemo(() => mriProductsFor(r.ingredients, mri.data ?? null), [mri.data, r.ingredients]);
   const mriFirst = useMemo(() => mriFirstAuthorisation(mriProducts), [mriProducts]);
+  const firstApproval = useMemo(() => {
+    if (r.ingredients.length !== 1) return null;
+    const list = [
+      fdaFirst.data ? { date: fdaFirst.data.date, name: `FDA ${fdaFirst.data.application.replace(/^(NDA|ANDA|BLA)/, "$1 ")}${fdaFirst.data.brand ? ` ${fdaFirst.data.brand}` : ""}` } : null,
+      eu?.reference?.authorised ? { date: eu.reference.authorised, name: `EMA ${eu.reference.name}` } : null,
+      ...(eu?.relying ?? []).map((x) => (x.medicine.authorised ? { date: x.medicine.authorised, name: `EMA ${x.medicine.name}` } : null)),
+      mriFirst ? { date: mriFirst.date, name: `MRI ${mriFirst.product.name ?? ""}`.trim() } : null,
+      trFirst ? { date: trFirst.date, name: `TİTCK ${trFirst.name}` } : null,
+    ].filter((x): x is { date: string; name: string } => !!x);
+    return list.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+  }, [r.ingredients, fdaFirst.data, eu, mriFirst, trFirst]);
   const entry = useMemo(
     () =>
       genericEntry({
@@ -377,9 +393,10 @@ function RecordPage({
         types,
         trFirst,
         usBlaFirst,
+        firstApproval,
         usStatus: usStatus.data,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst, usStatus.data],
+    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst, usStatus.data, firstApproval],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   // Research coverage per country: which sources were checked, which are not available to PIT.
@@ -462,6 +479,7 @@ function RecordPage({
         key: row.key,
         today,
         moleculeEp: info.patent?.ep ?? foundEp,
+        firstApproval,
         spcByEp: family.data ? spcByEp : null,
         familyFailed: !!family.error,
         ema: { data: eu, loaded: !!ema.data || !!ema.error, failed: !!ema.error },
@@ -503,7 +521,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, usPurple.data, usPurple.error, saProducts.data, saProducts.error]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, usPurple.data, usPurple.error, saProducts.data, saProducts.error, firstApproval]);
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||

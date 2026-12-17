@@ -41,3 +41,19 @@ added). A date resting only on an application is marked ESTIMATED; a granted one
 library check reports a library date equal to the patent term as an error when an SPC is on record.
 Coverage limit: offices that do not report SPC events to the EPO are not seen (national registers are
 not searched).
+
+## Molecule patent without a known number (decision 17.12.2026)
+
+When no molecule patent is identified for a single substance, PIT bounds it by the substance's earliest
+known approval (Drugs@FDA original approval, EMA, MRI, TİTCK — the earliest found). A compound patent
+must be filed before the first approval and runs at most 20 years, + 5 years extension (SPC / PTE) +
+6 months paediatric. When the first approval + 25 years 6 months has passed, the molecule patent is
+shown as ended (CALCULATED). Example: leuprolide, FDA NDA 019732 approved 26.01.1989 → ended by
+26.07.2014. A later first approval proves nothing; the library value is then kept.
+
+## Other names of the same substance
+
+US adopted names, national spellings and known misspellings in the library are mapped to the EU name
+before matching (e.g. leuprolide / leuprolid → leuprorelin, albuterol → salbutamol); FDA look-ups use
+the US name. Hybrid, generic, biosimilar and informed-consent medicines (EPAR overview) are never the
+reference for EU data protection.

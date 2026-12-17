@@ -491,6 +491,8 @@ export interface EntryInputs {
   /** First FDA licence of the reference biologic (BLA), when the Orange Book lists no product. */
   /** First-licensed reference biologic; `exclusivity` is the date FDA published in the Purple Book. */
   usBlaFirst?: { date: string; name: string; exclusivity?: string | null; firstLicensure?: boolean } | null;
+  /** Earliest known approval of the (single) substance anywhere, e.g. FDA or EMA. */
+  firstApproval?: { date: string; name: string } | null;
   /** First licence in Türkiye (TİTCK list): product and date. */
   trFirst?: { date: string; name: string } | null;
 }
@@ -611,7 +613,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst, usStatus }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst, usStatus, firstApproval }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -647,8 +649,24 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const cv = region === "TR" ? comp.record.tr.molecule : comp.record.eu.molecule;
     return libraryFact(cv, `Latest component · ${comp.record.title}${comp.patent?.ep ? ` · ${comp.patent.ep}` : ""}`);
   };
+  /**
+   * Without an identified molecule patent: a compound patent is filed before the substance's first
+   * approval and lasts at most 20 years, + 5 years extension (SPC / PTE) + 6 months paediatric.
+   * When even that bound has passed, no molecule patent can still be in force.
+   */
+  const firstAuthBound = (f: Fact): Fact => {
+    if (mol || combo || !firstApproval) return f;
+    if (f.state === "date" || f.state === "none") return f;
+    const bound = addMonths(firstApproval.date, 306);
+    if (bound >= today) return f;
+    return {
+      state: "ended",
+      date: null,
+      source: `No compound patent can still be in force: the substance was first approved ${formatDate(firstApproval.date)} (${firstApproval.name}); a compound patent is filed before the first approval and runs 20 years + 5 years extension (SPC / PTE) + 6 months paediatric, so it ended by ${formatDate(bound)}${f.state === "ended" ? " · library: expired" : ""}`,
+    };
+  };
   const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName, cleared: string[] = []) =>
-    rows.push({ key, country, label, molecule, dataProtection: dp, ...decide(molecule, dp, others, today, name), cleared });
+    rows.push({ key, country, label, molecule: firstAuthBound(molecule), dataProtection: dp, ...decide(firstAuthBound(molecule), dp, others, today, name), cleared });
   // What each library patent protects: claim 1 type when read, else the library's subject note.
   const labels = new Map(
     r.patents
@@ -733,7 +751,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       : ema
         ? none("No orphan authorisation (EMA)")
         : unknown("EMA data not loaded");
-    let molEu = libMolecule("EU");
+    let molEu = firstAuthBound(libMolecule("EU"));
     // SPC: granted or only applied for (counted as granted) on the molecule patent — the patent runs
     // until the SPC end (first EU authorisation + 15 years, at most term + 5 years).
     const molFiled = mol?.ep ? filings.get(epKey(mol.ep)) : undefined;

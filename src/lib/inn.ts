@@ -85,3 +85,23 @@ export function sameInn(a: string, b: string): boolean {
   const y = innKey(b);
   return !!x && !!y && x === y;
 }
+
+/** US adopted names (USAN) where they differ from the EU name: FDA registers use these. */
+const US_NAMES: Record<string, string> = {
+  leuprorelin: "leuprolide",
+  salbutamol: "albuterol",
+  paracetamol: "acetaminophen",
+  noradrenaline: "norepinephrine",
+  adrenaline: "epinephrine",
+  glibenclamide: "glyburide",
+  ciclosporin: "cyclosporine",
+  rifampicin: "rifampin",
+  pethidine: "meperidine",
+  mesalazine: "mesalamine",
+};
+
+/** The name FDA uses for the substance (USAN when it differs from the EU name). */
+export function usAdoptedName(s: string): string {
+  const c = canonicalInn(s);
+  return Object.entries(US_NAMES).reduce((t, [eu, us]) => t.replace(new RegExp(`\\b${eu}\\b`, "g"), us), c);
+}

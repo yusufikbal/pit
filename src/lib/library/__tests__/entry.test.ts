@@ -539,3 +539,18 @@ describe("hybrid medicines (EPAR)", () => {
     expect(verificationOf(eu.dataProtection)).toBe("CALCULATED");
   });
 });
+
+describe("molecule patent bounded by the first approval", () => {
+  it("no molecule patent identified, first approved 1989: no compound patent can still run", () => {
+    const r: LibraryRecord = { ...record, title: "Leuprolid", ingredients: ["Leuprolid"], tr: { molecule: none, dataProtection: none }, eu: { molecule: none, dataProtection: none }, patents: [patent("EP2938332B1", "2033", "Formülasyon")] };
+    const rows = genericEntry({ record: r, today: "2026-12-17", regions: ["TR", "EU"], firstApproval: { date: "1989-01-26", name: "FDA NDA 019732 LUPRON DEPOT" } });
+    for (const row of rows) {
+      expect(row.molecule.state).toBe("ended");
+      expect(row.molecule.source).toMatch(/first approved 26\.01\.1989.*ended by 26\.07\.2014/);
+      expect(verificationOf(row.molecule)).toBe("CALCULATED");
+    }
+    // A recent first approval proves nothing: the library value stays.
+    const recent = genericEntry({ record: r, today: "2026-12-17", regions: ["EU"], firstApproval: { date: "2015-01-01", name: "EMA X" } })[0];
+    expect(recent.molecule.source).toMatch(/^Library/);
+  });
+});

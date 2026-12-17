@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/dates";
+import { addMonths, formatDate } from "@/lib/dates";
 import type { CanadaRegulatory } from "@/lib/canada/register";
 import type { ListedPatent } from "@/lib/canada/patentRegister";
 import type { EuProtection } from "@/lib/ema/medicines";
@@ -53,6 +53,8 @@ export interface FocusInput {
   today: string;
   /** EP number of the molecule patent (library or identified by PIT), or null. */
   moleculeEp: string | null;
+  /** Earliest known approval of the single substance (bounds any compound patent). */
+  firstApproval?: { date: string; name: string } | null;
   /** Granted / ended SPCs per EP of the family data (null: not loaded; undefined entry: none recorded). */
   spcByEp: Map<string, SpcCountry[]> | null;
   familyFailed: boolean;
@@ -84,7 +86,15 @@ export function extensionCell(x: FocusInput): FocusCell {
       ["Basis", "Türkiye has no supplementary protection certificate; a patent runs at most 20 years from filing."],
     ]);
   if (x.key === "EU") {
-    if (!x.moleculeEp) return cell("Molecule patent not identified", "warn", [["Basis", "Without the molecule patent PIT cannot look up its SPCs."]]);
+    if (!x.moleculeEp) {
+      const bound = x.firstApproval ? addMonths(x.firstApproval.date, 306) : null;
+      if (bound && x.today && bound < x.today)
+        return cell("None can still run", "mute", [
+          ["Basis", `First approval of the substance ${show(x.firstApproval!.date)} (${x.firstApproval!.name}). A compound patent is filed before the first approval; with an SPC it ends at most 25 years 6 months later, by ${show(bound)}.`],
+          ["Molecule patent", "Number not identified (older than the sources PIT searches)"],
+        ]);
+      return cell("Molecule patent not identified", "warn", [["Basis", "Without the molecule patent PIT cannot look up its SPCs."]]);
+    }
     if (x.familyFailed) return unavailable("EPO family data (INPADOC)");
     if (!x.spcByEp) return loading;
     const spc = [...x.spcByEp.entries()].filter(([ep]) => base(ep) === base(x.moleculeEp!)).flatMap(([, s]) => s);
