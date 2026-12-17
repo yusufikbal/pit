@@ -43,5 +43,6 @@ jobs:
               echo "== Text of pages $first-$last"; pdftotext -layout -f "$first" -l "$last" body.bin - | head -400
             fi
           else
+            echo "== Document links"; grep -oiE 'href="[^"]*\.(pdf|docx?|xlsx|csv)[^"]*"' body.bin | sort -u | head -40 || true
             echo "== Body (text, first 3000 chars)"; head -c 3000 body.bin | sed 's/<[^>]*>/ /g' | tr -s ' \n' || true
           fi
