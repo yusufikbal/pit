@@ -216,7 +216,7 @@ export function CountryPages({
         <div className="border-t-2 border-orange/50 bg-[#FFF8F2] px-5 py-4">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-orange-text uppercase">Worst case</p>
           <p className="mt-1 text-[26px] leading-tight font-semibold text-ink tabular">
-            {w.date ? `Generic entry not before ${show(w.date)}` : "Nothing found that would still block a generic"}
+            {w.date ? show(w.date) : "Nothing found that would still block a generic"}
             <Badge v={worstVerification(row)} />
           </p>
           {w.date && <p className="mt-1 text-[13.5px] text-mute">Longest-running right: {w.by}</p>}
@@ -324,7 +324,7 @@ function drugReport(
     blocks.push({
       kind: "box",
       label: "Worst case",
-      value: `${w.date ? `Generic entry not before ${show(w.date)}` : "Nothing found that would still block a generic"} · ${worstVerification(row)}`,
+      value: `${w.date ? show(w.date) : "Nothing found that would still block a generic"} · ${worstVerification(row)}`,
       sub: [
         ...(w.date ? [`Longest-running right: ${w.by}`] : []),
         ...(row.worst.date && w.date && row.worst.date !== w.date && !row.worst.unknown ? [`Counting confirmed rights only: ${show(row.worst.date)}.`] : []),
