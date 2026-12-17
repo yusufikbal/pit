@@ -6,6 +6,7 @@ import type { MriProduct } from "@/lib/mri/model";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
 import type { UsResult } from "@/lib/us/orangeBook";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
+import { referenceProduct, type PurpleProduct } from "@/lib/us/purpleBook";
 import type { BrProduct } from "@/lib/brazil/anvisa";
 import { isMarketed, type CaProduct } from "@/lib/canada/dpd";
 import type { UsApplication } from "@/lib/us/drugsFda";
@@ -36,6 +37,16 @@ const unavailable = (source: string) => cell("Source unavailable", "warn", [["So
 const show = (d: string | null) => (d ? (/^\d{4}$/.test(d) ? d : formatDate(d)) : "date not stated");
 const base = (ep: string) => ep.toUpperCase().replace(/\s/g, "").replace(/[A-Z]\d?$/, "");
 
+/** /api/br-products: ANVISA registrations, with CMED dosage forms where priced. */
+export interface BrData {
+  asOf: string | null;
+  source: "live" | "copy";
+  products: BrProduct[];
+  cmed?: { asOf: string | null; source: "live" | "copy" } | null;
+  form?: string | null;
+  excluded?: string[];
+}
+
 export interface FocusInput {
   /** Row key: TR, EU, US, CA or LA-<country>. */
   key: string;
@@ -51,6 +62,8 @@ export interface FocusInput {
   us: { data: UsResult | null; failed: boolean };
   /** Biologics licensed by the FDA (Drugs@FDA BLAs), for products the Orange Book does not list. */
   usBla?: { data: UsApplication[] | null; failed: boolean };
+  /** FDA Purple Book (monthly file): licence type and published exclusivity dates per BLA. */
+  usPurple?: { data: { edition: string | null; source: "live" | "copy"; products: PurpleProduct[] } | null; failed: boolean };
   /** Health Canada Drug Product Database products (ingredients and route matched). */
   caDpd?: { data: { products: CaProduct[]; notRead: number } | null; failed: boolean };
   /** Another national medicines register (e.g. INVIMA for Colombia), already matched to the record. */
@@ -58,7 +71,7 @@ export interface FocusInput {
   /** SFDA open data (Saudi Arabia): registered human medicines with SFDA drug type. */
   sa?: { data: { edition: string | null; files: string[]; source: "live" | "copy"; products: SaProduct[] } | null; failed: boolean };
   /** ANVISA registrations of the record's ingredients (Brazil; no dosage form in the data). */
-  br?: { data: { asOf: string | null; source: "live" | "copy"; products: BrProduct[] } | null; failed: boolean };
+  br?: { data: BrData | null; failed: boolean };
   /** TİTCK licensed products of the record (ingredients and dosage form matched). */
   tr?: { data: { asOf: string | null; source: "live" | "copy"; products: TrProduct[] } | null; failed: boolean };
   canada: { data: CanadaRegulatory | null; listed: ListedPatent[] | null; failed: boolean; asOf: string | null; live: boolean; lapsed?: Map<string, string | null> };
@@ -153,6 +166,27 @@ export function productCell(x: FocusInput): FocusCell {
     const detail: [string, string][] = [["Source", "FDA Orange Book (openFDA), products of this dosage form"]];
     // Biologics are licensed under a BLA and listed in Drugs@FDA / the Purple Book, not the Orange Book.
     const bla = x.usBla?.data ?? [];
+    const purple = x.usPurple?.data?.products ?? [];
+    const pref = referenceProduct(purple);
+    if (!refs.length && pref) {
+      const pb = x.usPurple!.data!;
+      const copies = purple.filter((p) => p.licence !== "351(a)").sort((a, b) => (a.approved ?? "9").localeCompare(b.approved ?? "9"));
+      const licensed = pref.firstLicensure ?? pref.approved;
+      const line = (p: PurpleProduct) =>
+        `${p.brands.join(", ") || p.proper} · ${p.proper} · ${p.applicant} · ${p.bla} · ${p.licence}${p.approved ? ` · ${show(p.approved)}` : ""}${p.interchangeableExclusivity ? ` · first-interchangeable exclusivity until ${show(p.interchangeableExclusivity)}` : ""}${p.marketing.length && p.marketing.every((m) => /^disc/i.test(m)) ? " · discontinued" : ""}`;
+      return cell(
+        licensed ? `Licensed ${show(licensed)}` : "Licensed",
+        "ink",
+        [
+          ["Source", `FDA Purple Book, monthly data file${pb.edition ? ` (${pb.edition})` : ""}${pb.source === "copy" ? ", PIT copy" : ""}`],
+          ["Reference product", `${pref.brands.join(", ") || pref.proper} · ${pref.applicant} · ${pref.bla} · 351(a)${licensed ? ` · ${pref.firstLicensure ? "date of first licensure" : "approved"} ${show(licensed)}` : ""}`],
+          ["Reference product exclusivity", pref.refExclusivity ? `until ${show(pref.refExclusivity)} (published by FDA)` : "no date published by FDA in the Purple Book"],
+          ...(pref.orphanExclusivity.length ? [["Orphan exclusivity", `${pref.orphanExclusivity.map(show).join(", ")} (indication-specific)`] as [string, string]] : []),
+          ["Biosimilars / interchangeables", copies.length ? copies.map(line).join("\n") : "none licensed"],
+        ],
+        `${pref.brands[0] ?? pref.proper}${copies.length ? ` · ${copies.length} biosimilar${copies.length === 1 ? "" : "s"}` : ""}`,
+      );
+    }
     if (!refs.length && bla.length) {
       const list = [...bla].sort((a, b) => (a.approved ?? "9").localeCompare(b.approved ?? "9"));
       const ref = list.find((a) => a.reference) ?? list[0];
@@ -250,22 +284,27 @@ export function productCell(x: FocusInput): FocusCell {
   if (x.key === "LA-BR" && x.br) {
     if (x.br.failed && !x.br.data) return unavailable("ANVISA medicines data");
     if (!x.br.data) return loading;
+    const d = x.br.data;
     const src: [string, string] = [
       "Source",
-      `ANVISA open data (registered medicines)${x.br.data.asOf ? ` of ${show(x.br.data.asOf)}` : ""}${x.br.data.source === "copy" ? " (PIT copy; live file unavailable)" : ""} · the data gives no dosage form: all forms are listed`,
+      `ANVISA open data (registered medicines)${d.asOf ? ` of ${show(d.asOf)}` : ""}${d.source === "copy" ? " (PIT copy; live file unavailable)" : ""}; dosage form from the CMED price list${d.cmed?.asOf ? ` of ${show(d.cmed.asOf)}` : ""}${d.cmed ? (d.form ? `, matched to the ${d.form} form (registrations not priced in CMED are kept: form unknown)` : "") : " (not available: all forms listed)"}`,
     ];
-    const list = [...x.br.data.products].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
+    const form = (p: BrProduct) => (p.presentations?.length ? ` · ${p.presentations[0]}${p.presentations.length > 1 ? ` (+${p.presentations.length - 1})` : ""}` : d.cmed ? " · form not in CMED" : "");
+    const kind = (p: BrProduct) => p.category || p.cmedType || "category not stated";
+    const excluded: [string, string][] = d.excluded?.length ? [["Other forms left out", d.excluded.join("\n")]] : [];
+    const list = [...d.products].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
     const active = list.filter((p) => p.active);
-    if (!list.length) return cell("Not registered", "mute", [src, ["Result", "No registration with these active ingredients."]]);
-    if (!active.length) return cell("No active registration", "mute", [src, ["Earlier registrations", list.map((p) => `${p.name} (${p.holder ?? "holder not stated"}, ${p.category}) · ${p.date ? show(p.date) : ""} · inactive`).join("\n")]]);
+    if (!list.length) return cell("Not registered", "mute", [src, ["Result", `No registration with these active ingredients${d.form && d.excluded?.length ? " in this dosage form" : ""}.`], ...excluded]);
+    if (!active.length) return cell("No active registration", "mute", [src, ["Earlier registrations", list.map((p) => `${p.name} (${p.holder ?? "holder not stated"}, ${kind(p)}) · ${p.date ? show(p.date) : ""} · inactive${form(p)}`).join("\n")], ...excluded]);
     const first = active[0];
     return cell(
       `Registered ${first.date ? show(first.date) : ""}`.trim(),
       "ink",
       [
         src,
-        ["First registered", `${first.name} · ${first.holder ?? "holder not stated"} · ANVISA category: ${first.category || "not stated"}${first.date ? ` · ${show(first.date)}` : ""}`],
-        ["Registered products", active.map((p) => `${p.name} (${p.holder ?? "holder not stated"}) · ${p.category || "category not stated"}${p.date ? ` · ${show(p.date)}` : ""}`).join("\n")],
+        ["First registered", `${first.name} · ${first.holder ?? "holder not stated"} · ANVISA category: ${kind(first)}${first.date ? ` · ${show(first.date)}` : ""}${form(first)}`],
+        ["Registered products", active.map((p) => `${p.name} (${p.holder ?? "holder not stated"}) · ${kind(p)}${p.date ? ` · ${show(p.date)}` : ""}${form(p)}`).join("\n")],
+        ...excluded,
       ],
       [...new Set(active.map((p) => p.name))].slice(0, 3).join(", ") + (active.length > 3 ? ` +${new Set(active.map((p) => p.name)).size - 3}` : ""),
     );

@@ -14,10 +14,11 @@ import { isCombination, moleculeInfo, patentTypeMap } from "@/lib/library/entry"
 import { type PatentTypeInfo } from "@/lib/library/patentType";
 import { forRouteGroup, recordRouteGroup, type RouteGroup } from "@/lib/library/productForm";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
-import type { BrProduct } from "@/lib/brazil/anvisa";
 import type { CaProduct } from "@/lib/canada/dpd";
 import type { CoProduct } from "@/lib/colombia/invima";
 import type { UsApplication } from "@/lib/us/drugsFda";
+import type { BrData } from "@/lib/library/focus";
+import { referenceProduct, type PurpleProduct } from "@/lib/us/purpleBook";
 import type { UsStatus } from "@/lib/us/uspto";
 import type { SaProduct } from "@/lib/saudi/sfda";
 import { extensionCell, productCell, type FocusCell, type FocusInput } from "@/lib/library/focus";
@@ -313,11 +314,23 @@ function RecordPage({
     [family.data],
   );
   const usStatus = useShared<Record<string, UsStatus> | null>(has("US") && usApps.length ? `/api/us-status?apps=${encodeURIComponent(usApps.join(","))}` : null);
+  // Purple Book (FDA monthly file): licence types and the exclusivity dates FDA has published.
+  const usPurple = useShared<{ edition: string | null; file: string | null; source: "live" | "copy"; products: PurpleProduct[] }>(
+    has("US") ? `/api/us-purple?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null,
+  );
   const usBlaFirst = useMemo(() => {
+    const pref = referenceProduct(usPurple.data?.products ?? []);
+    if (pref && (pref.firstLicensure || pref.approved))
+      return {
+        date: (pref.firstLicensure ?? pref.approved)!,
+        name: `${pref.brands[0] ?? pref.bla} (${pref.bla})`,
+        exclusivity: pref.refExclusivity,
+        firstLicensure: !!pref.firstLicensure,
+      };
     const list = [...(usBla.data ?? [])].filter((a) => a.approved).sort((a, b) => a.approved!.localeCompare(b.approved!));
     const ref = list.find((a) => a.reference) ?? list[0];
     return ref ? { date: ref.approved!, name: `${ref.brands[0] ?? ref.application} (${ref.application})` } : null;
-  }, [usBla.data]);
+  }, [usBla.data, usPurple.data]);
   const saProducts = useShared<{ edition: string | null; files: string[]; source: "live" | "copy"; products: SaProduct[] }>(
     has("SA") ? `/api/sa-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
@@ -327,8 +340,8 @@ function RecordPage({
   const coProducts = useShared<{ products: CoProduct[] }>(
     has("LA") ? `/api/co-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
-  const brProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: BrProduct[] }>(
-    has("LA") ? `/api/br-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null,
+  const brProducts = useShared<BrData>(
+    has("LA") ? `/api/br-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
   const trFirst = useMemo(() => {
     const p = [...(trProducts.data?.products ?? [])].filter((x) => x.licensed).sort((a, b) => a.licensed!.localeCompare(b.licensed!))[0];
@@ -393,6 +406,7 @@ function RecordPage({
       } else if (row.key === "US") {
         if (us.data) checked.push("FDA Orange Book");
         if (usBla.data?.length) checked.push("Drugs@FDA (biologics)");
+        if (usPurple.data?.products.length) checked.push(`FDA Purple Book${usPurple.data.edition ? ` (${usPurple.data.edition})` : ""}`);
         if (fam) checked.push(fam);
         missing.push("USPTO PTA / PTE", "Patents not listed in the Orange Book");
         label = us.error ? "Source unavailable" : us.data && fam ? "Partial coverage" : "Limited coverage";
@@ -420,7 +434,7 @@ function RecordPage({
       out[row.key] = { label, checked, missing };
     }
     return out;
-  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data, caProducts.data, coProducts.data, usBla.data, saProducts.data]);
+  }, [entry, family.data, family.error, eu, us.data, us.error, hc.data, hcReg.data, trProducts.data, brProducts.data, caProducts.data, coProducts.data, usBla.data, usPurple.data, saProducts.data]);
   // Canadian patents the EPO data shows as lapsed (number → effective date).
   const caLapsed = useMemo(() => {
     const m = new Map<string, string | null>();
@@ -456,6 +470,7 @@ function RecordPage({
         br: { data: brProducts.data, failed: !!brProducts.error },
         caDpd: { data: caProducts.data, failed: !!caProducts.error },
         usBla: { data: usBla.data, failed: !!usBla.error },
+        usPurple: { data: usPurple.data, failed: !!usPurple.error },
         sa: { data: saProducts.data, failed: !!saProducts.error },
         national:
           row.key === "LA-CO"
@@ -486,7 +501,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, saProducts.data, saProducts.error]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, usPurple.data, usPurple.error, saProducts.data, saProducts.error]);
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||

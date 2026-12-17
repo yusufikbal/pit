@@ -17,7 +17,11 @@
 | SFDA drugs list page | page OK; filter not automated (CAPTCHA fields) | 200 | 73 906 B | 1 389 ms |
 | DIGEMID datos de prueba PDF | **FAIL** — Cloudflare block page | 403 | 4 544 B | 124 ms |
 | SFDA open data (Arabic pages, human-medicine Excel files) | OK — local 169 958 B, imported 582 978 B; 9 621 products parsed | 200 | — | — |
-| IMPI PATMED page | page OK; API needs anti-forgery token (not used) | 200 | 3 483 B | 360 ms |
+| IMPI PATMED page | page OK; not automated — the application checks for webdriver / headless / bot user agents and throttles requests | 200 | 3 483 B | 360 ms |
+| IMPI SIGA (Gaceta) | page OK; reCAPTCHA v3 — not automated | 200 | 9 233 B | — |
+| DIGEMID repository API (api-repositorio-digemid.minsa.gob.pe) | **FAIL** — same Cloudflare block ("You are unable to access minsa.gob.pe") | 403 | 4 548 B | — |
+| FDA Purple Book downloads page + November 2026 CSV | OK — 868 BLAs; reference product exclusivity for 36 products (e.g. Eylea 18.05.2024, Perjeta 08.06.2024) | 200 | 49 038 B / 487 888 B | — |
+| ANVISA CMED price list (TA_PRECO_MEDICAMENTO.csv, 09.10.2026) | OK — 26 635 presentations, 9 080 registrations; route group read for 98.6 % (semaglutide: Ozempic SOL INJ, Rybelsus COM) | 200 | 17 148 070 B | — |
 | USPTO ODP `/applications/{n}`, `/continuity`, `/adjustment`, `/search` | routes exist (401 without key; unknown route 403); `X-API-KEY` read (wrong key → 403) | — | — | — |
 
 Live data checks made during development (production APIs, 15–16.12.2026): TİTCK semaglutide

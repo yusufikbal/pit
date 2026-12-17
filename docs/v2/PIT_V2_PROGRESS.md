@@ -171,3 +171,16 @@ the other Latin American countries. USPTO status / PTE needs an API key (not pro
   counts as possibly in force until its term; the molecule patent shows its latest possible end.
 - United Arab Emirates added (AE + GC members; PCT 10.03.1999, 30 months; Paris 19.09.1996, WIPO;
   data protection 8 years from UAE approval, Ministerial Decree 321/2020 — secondary sources).
+
+## 17.12.2026 — closing gaps without manual uploads
+
+* FDA Purple Book connected (monthly file from purplebooksearch.fda.gov; PIT copy refreshed weekly):
+  351(a) / 351(k) licence types, biosimilars and interchangeables, FDA reference product exclusivity
+  dates (OFFICIAL; BPCIA 12-year calculation only when FDA publishes no date), first-interchangeable
+  and orphan exclusivity shown in the US product cell.
+* CMED price list (dados.anvisa.gov.br) joined to ANVISA registrations by the 9-digit registration:
+  dosage form and product type per registration; Brazil products are now matched to the record's
+  form (unpriced registrations kept, form unknown).
+* Re-checked the remaining blocked sources: DIGEMID (Cloudflare blocks all of minsa.gob.pe, including
+  the document repository API), PATMED (client-side bot detection and throttling), IMPI Gaceta on SIGA
+  (reCAPTCHA v3). Not automated — the operators exclude automated access.

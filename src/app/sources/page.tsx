@@ -52,10 +52,12 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
     products: [
       { name: "FDA Orange Book", href: "https://open.fda.gov/apis/drug/orangebook/", kind: "auto" },
       { name: "Drugs@FDA (biologics, BLA)", href: "https://open.fda.gov/apis/drug/drugsfda/", kind: "auto", note: "every 12 hours" },
+      { name: "FDA Purple Book (biologics, biosimilars, interchangeables)", href: "https://purplebooksearch.fda.gov/downloads", kind: "auto", note: "monthly file, checked weekly" },
     ],
     protection: [
       { name: "Orange Book exclusivities (NCE …)", kind: "auto" },
-      { name: "Biologics: 12 years from first licensure", kind: "rule", note: "BPCIA" },
+      { name: "Purple Book: reference product exclusivity (FDA dates)", href: "https://purplebooksearch.fda.gov/downloads", kind: "auto", note: "where FDA publishes a date" },
+      { name: "Biologics: 12 years from first licensure", kind: "rule", note: "BPCIA, when FDA publishes no date" },
     ],
     extension: [{ name: "PTE included in Orange Book dates", kind: "rule" }],
   },
@@ -73,7 +75,10 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   {
     country: "Brazil",
     patents: [EPO_FAMILY, { name: "INPI Brazil register", href: "https://busca.inpi.gov.br/", kind: "none" }],
-    products: [{ name: "ANVISA open data (registered medicines)", href: ANVISA_MEDICINES_CSV, kind: "auto", note: "weekly" }],
+    products: [
+      { name: "ANVISA open data (registered medicines)", href: ANVISA_MEDICINES_CSV, kind: "auto", note: "weekly" },
+      { name: "CMED price list (dosage form, product type)", href: "https://dados.anvisa.gov.br/dados/TA_PRECO_MEDICAMENTO.csv", kind: "auto", note: "weekly" },
+    ],
     protection: [{ name: "None for human medicines", kind: "rule", note: "Law 10.603/2002" }],
     extension: [{ name: "No term extension", kind: "rule" }],
   },
@@ -91,7 +96,7 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
     country: "Mexico",
     patents: [
       EPO_FAMILY,
-      { name: "IMPI PATMED (drug patents, linkage)", href: "https://patmed.impi.gob.mx/", kind: "none", note: "search + Excel by hand; protected against automated access" },
+      { name: "IMPI PATMED (drug patents, linkage)", href: "https://patmed.impi.gob.mx/", kind: "none", note: "blocks automated clients; Gaceta (SIGA) behind reCAPTCHA" },
     ],
     products: [{ name: "COFEPRIS (search viewer only, no download)", kind: "none" }],
     protection: [{ name: "5 years from approval", kind: "rule", note: "USMCA art. 20.48" }],
@@ -100,7 +105,7 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   {
     country: "Argentina · Chile · Peru",
     patents: [EPO_FAMILY, { name: "National registers (INPI AR, INAPI, INDECOPI)", kind: "none" }],
-    products: [{ name: "ANMAT, ISP, DIGEMID (no open download)", kind: "none" }],
+    products: [{ name: "ANMAT, ISP, DIGEMID (no open download; DIGEMID blocks automated access)", kind: "none" }],
     protection: [
       { name: "Argentina: none", kind: "rule", note: "Law 24.766" },
       { name: "Chile, Peru: 5 years from approval", kind: "rule", note: "Law 19.039 · D.Leg. 1072" },

@@ -4,6 +4,8 @@
  * Biológico, Específico …). The file has no dosage form, so products are matched by ingredient.
  */
 import { innKey } from "../inn";
+import type { RouteGroup } from "../library/productForm";
+import type { CmedIndex } from "./cmed";
 
 export interface BrProduct {
   name: string;
@@ -15,6 +17,10 @@ export interface BrProduct {
   holder: string | null;
   active: boolean;
   inn: string[];
+  /** From the CMED price list, when the registration is priced there. */
+  presentations?: string[];
+  groups?: RouteGroup[];
+  cmedType?: string;
 }
 
 export interface BrProducts {
@@ -120,3 +126,18 @@ export function brProductsFor(ingredients: string[], list: BrProduct[]): BrProdu
 
 /** ANVISA's category for a new medicine (reference) vs. a copy. */
 export const BR_REFERENCE = /^(novo|biol[oó]gico|espec[ií]fico)$/i;
+
+/**
+ * Adds the CMED presentations (dosage form) to each registration and, for a record with a stated
+ * form, leaves out registrations whose priced presentations are all of another route group.
+ * Registrations not in the price list are kept: their form is unknown.
+ */
+export function withCmed(products: BrProduct[], index: CmedIndex | null, group: RouteGroup | null): { products: BrProduct[]; excluded: BrProduct[] } {
+  const enriched = products.map((p) => {
+    const e = index?.[p.registration.replace(/\D/g, "").padStart(9, "0").slice(0, 9)];
+    return e ? { ...p, presentations: e.presentations, groups: e.groups, cmedType: e.type } : p;
+  });
+  if (!group || !index) return { products: enriched, excluded: [] };
+  const keep = enriched.filter((p) => !p.groups?.length || p.groups.includes(group));
+  return { products: keep, excluded: enriched.filter((p) => !keep.includes(p)) };
+}

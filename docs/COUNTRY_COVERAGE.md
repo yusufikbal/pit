@@ -4,12 +4,12 @@
 | --- | --- | --- | --- |
 | Türkiye | library; EPO family | TİTCK products (weekly list); TÜRKPATENT fees / lapses from INPADOC; data exclusivity (Customs Union + 6 y); "no SPC" | TÜRKPATENT register; originator / generic flag; reference-product lists |
 | EU | EMA; EPO register; INPADOC SPC events | verification status on values | national SPC registers; MRP / DCP only by upload |
-| US | Orange Book; family terms | Drugs@FDA BLAs + 12-year exclusivity; continuation term fix; USPTO connector (key-gated) | USPTO key; Purple Book; terminal disclaimers |
+| US | Orange Book; family terms | Drugs@FDA BLAs; Purple Book (351(a) / 351(k), FDA reference product exclusivity dates, interchangeable and orphan exclusivity); BPCIA 12 years when FDA publishes no date; continuation term fix; USPTO connector (key-gated) | USPTO key; terminal disclaimers |
 | Canada | HC registers; EPO family | DPD products; molecule patent incl. lapsed (CA 2601784); official data-protection end date; CSP / lapse conflict flagged | CIPO register (status of applications not reported to the EPO) |
-| Brazil | EPO family | ANVISA registrations with category; data-protection rule (none) | INPI / RPI; dosage form |
+| Brazil | EPO family | ANVISA registrations with category; dosage form and product type from the CMED price list (registrations matched to the record's form); data-protection rule (none) | INPI / RPI; form of unpriced registrations |
 | Colombia | EPO family | INVIMA CUM products; INVIMA protected-entities list (official end dates, weekly refresh) | SIC register |
 | Mexico | EPO family | data-protection rule (secondary) | PATMED (import), COFEPRIS, approval dates |
-| Argentina, Chile, Peru | EPO family | rules (AR none; CL, PE 5 y, secondary) | registers, products (DIGEMID 403) |
+| Argentina, Chile, Peru | EPO family | rules (AR none; CL, PE 5 y, secondary) | registers, products (DIGEMID: Cloudflare block on minsa.gob.pe) |
 | El Salvador | EPO family | SRS official list (weekly probe for new editions) | products |
 | Other Latin America | EPO family | CAFTA / TPA rules (no product date) | products, registers, rules for UY, PY, BO, EC, VE, CU |
 | Saudi Arabia | — | new target: SA / GC members, Gulf coverage gap handled, rule (≥5 y, official text), registry; products from SFDA open data with SFDA drug type (NCE / Generic / Biological) | SAIP; approval dates |

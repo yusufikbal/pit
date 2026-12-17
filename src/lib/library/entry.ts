@@ -56,7 +56,7 @@ export function verificationOf(f: Fact): Verification {
   if (f.state === "none" && /no regulatory data protection|no data exclusivity|none for human|no spc system|not applicable/i.test(src)) return "NOT_APPLICABLE";
   if (f.state === "unknown") return "UNVERIFIED";
   if (/at the latest|estimate|possibly|assumed/i.test(src)) return "ESTIMATED";
-  if (/register of innovative drugs: data protection ends|orange book|protected (entities|chemical)|INVIMA ·|SRS El Salvador|INPADOC P(G25|GFP)|lapsed|MKLA|CSP register|Patent Register/i.test(src)) return "OFFICIAL";
+  if (/register of innovative drugs: data protection ends|orange book|protected (entities|chemical)|INVIMA ·|SRS El Salvador|INPADOC P(G25|GFP)|lapsed|MKLA|CSP register|Patent Register|Purple Book:/i.test(src)) return "OFFICIAL";
   if (/\+ ?\d+ years|filing|EPO family|EMA:|MRI:|first customs union/i.test(src)) return "CALCULATED";
   if (/^Library/i.test(src)) return "UNVERIFIED";
   return f.state === "none" || f.state === "ended" ? "OFFICIAL" : "UNVERIFIED";
@@ -488,7 +488,8 @@ export interface EntryInputs {
   /** USPTO file wrapper status per US application number (null: no USPTO_API_KEY). */
   usStatus?: Record<string, UsStatus> | null;
   /** First FDA licence of the reference biologic (BLA), when the Orange Book lists no product. */
-  usBlaFirst?: { date: string; name: string } | null;
+  /** First-licensed reference biologic; `exclusivity` is the date FDA published in the Purple Book. */
+  usBlaFirst?: { date: string; name: string; exclusivity?: string | null; firstLicensure?: boolean } | null;
   /** First licence in Türkiye (TİTCK list): product and date. */
   trFirst?: { date: string; name: string } | null;
 }
@@ -783,7 +784,9 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const nce = latest(us.exclusivities.filter((x) => x.code.split("-")[0] === "NCE").map((x) => ({ date: x.expires })));
     const dp =
       !us.products.length && usBlaFirst
-        ? fact(addMonths(usBlaFirst.date, 144), `Reference product exclusivity (BPCIA): first licensure of ${usBlaFirst.name} ${formatDate(usBlaFirst.date)} + 12 years`)
+        ? usBlaFirst.exclusivity
+          ? fact(usBlaFirst.exclusivity, `Purple Book: reference product exclusivity of ${usBlaFirst.name} expires ${formatDate(usBlaFirst.exclusivity)}`)
+          : fact(addMonths(usBlaFirst.date, 144), `Reference product exclusivity (BPCIA): ${usBlaFirst.firstLicensure ? "date of first licensure" : "first licensure"} of ${usBlaFirst.name} ${formatDate(usBlaFirst.date)} + 12 years`)
         : !us.products.length
           ? unknown("No Orange Book product of this dosage form")
           : nce
