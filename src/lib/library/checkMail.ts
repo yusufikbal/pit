@@ -102,28 +102,41 @@ export async function sendTestMail(by: string): Promise<{ to: number }> {
 }
 
 /** Sends the last library check (Excel attached) to the saved recipients. */
-export async function sendCheckReport(by: string, why: string): Promise<{ to: number; checked: number }> {
+/**
+ * E-mails a check report to the saved recipients: PIT's library check, or — with `file` — the check
+ * of a file that was not published (its results come from the browser; they are not stored).
+ */
+export async function sendCheckReport(
+  by: string,
+  why: string,
+  file?: { name: string; records: number; results: RecordCheck[] },
+): Promise<{ to: number; checked: number }> {
   const problem = mailProblem();
   if (problem) throw new Error(problem);
   const settings = await loadMailSettings();
   if (!settings.recipients.length) throw new Error("No recipients saved.");
-  const lib = await loadLibrary();
-  const report = await loadCheckReport(lib);
-  if (!lib || !report?.results.length) throw new Error("No library check to send yet: run the check first.");
+  let results: RecordCheck[];
+  let meta: { libraryFile: string; libraryUpdatedAt: string | null; libraryRecords: number };
+  if (file) {
+    if (!file.results.length) throw new Error("No results to send yet: run the check first.");
+    results = file.results;
+    meta = { libraryFile: `${file.name} (checked file, not published)`, libraryUpdatedAt: null, libraryRecords: file.records };
+  } else {
+    const lib = await loadLibrary();
+    const report = await loadCheckReport(lib);
+    if (!lib || !report?.results.length) throw new Error("No library check to send yet: run the check first.");
+    results = report.results;
+    meta = { libraryFile: lib.meta.fileName, libraryUpdatedAt: lib.meta.updatedAt, libraryRecords: lib.records.length };
+  }
   const generatedAt = new Date().toISOString();
-  const xlsx = buildCheckWorkbook(report.results, {
-    libraryFile: lib.meta.fileName,
-    libraryUpdatedAt: lib.meta.updatedAt,
-    libraryRecords: lib.records.length,
-    generatedAt,
-  });
-  const t = checkTotals(report.results);
-  const { html, text } = body(report.results, lib.meta.fileName, why);
+  const xlsx = buildCheckWorkbook(results, { ...meta, generatedAt });
+  const t = checkTotals(results);
+  const { html, text } = body(results, meta.libraryFile, why);
   let error: string | null = null;
   try {
     await sendMail({
       to: settings.recipients,
-      subject: `PIT library check · ${t.errors} ${t.errors === 1 ? "error" : "errors"}, ${t.warnings} to check · ${formatDate(generatedAt.slice(0, 10))}`,
+      subject: `PIT ${file ? `file check (${file.name})` : "library check"} · ${t.errors} ${t.errors === 1 ? "error" : "errors"}, ${t.warnings} to check · ${formatDate(generatedAt.slice(0, 10))}`,
       html,
       text,
       attachments: [{ filename: checkReportFileName(generatedAt), content: xlsx }],
@@ -133,5 +146,5 @@ export async function sendCheckReport(by: string, why: string): Promise<{ to: nu
   }
   await saveMailSettings({ ...settings, lastSent: { at: generatedAt, to: settings.recipients.length, by, error } }).catch(() => undefined);
   if (error) throw new Error(error);
-  return { to: settings.recipients.length, checked: report.results.length };
+  return { to: settings.recipients.length, checked: results.length };
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatDateTime } from "@/lib/dates";
 import { parseRecipients } from "@/lib/mail/recipients";
+import type { RecordCheck } from "@/lib/library/check";
 
 interface Settings {
   recipients: string[];
@@ -22,7 +23,17 @@ interface MailView {
 export const FULL_CHECK_EVENT = "pit:library-check-complete";
 
 /** E-mail the library check report (Excel attached) to saved recipients: now or after each full check. */
-export function ReportMailBox({ report, running }: { report: { checked: number; lastRun: string | null } | null; running: boolean }) {
+export function ReportMailBox({
+  report,
+  running,
+  file,
+}: {
+  report: { checked: number; lastRun: string | null } | null;
+  running: boolean;
+  /** A file checked without publishing it: its results are sent with the request (not stored). */
+  file?: { name: string; records: number; results: RecordCheck[] };
+}) {
+  const fieldId = file ? "pit-file-report-recipients" : "pit-report-recipients";
   const canSend = !!report?.checked && !running;
   const [view, setView] = useState<MailView | null>(null);
   const [text, setText] = useState("");
@@ -53,6 +64,7 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
 
   // After a full check run, send if that option is on (the server checks again).
   useEffect(() => {
+    if (file) return;
     const onDone = () => {
       call("POST", { reason: "after-check" })
         .then((d) => {
@@ -64,7 +76,8 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
     };
     window.addEventListener(FULL_CHECK_EVENT, onDone);
     return () => window.removeEventListener(FULL_CHECK_EVENT, onDone);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- registered once per mode
+  }, [!!file]);
 
   const parsed = parseRecipients(text);
   const dirty =
@@ -89,7 +102,7 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
     setNote(null);
     try {
       if (dirty) apply((await call("PUT", { recipients: text, afterCheck })) as MailView);
-      const r = (await call("POST", { reason })) as { to: number; view: MailView };
+      const r = (await call("POST", reason === "manual" && file ? { reason: "file", file } : { reason })) as { to: number; view: MailView };
       setView(r.view);
       setNote({
         ok: true,
@@ -119,7 +132,7 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
         : null;
   return (
     <div className="mt-5 rounded-[8px] border border-line p-4">
-      <p className="text-[14px] font-medium text-ink">Send the report by e-mail</p>
+      <p className="text-[14px] font-medium text-ink">{file ? "Send this file check by e-mail" : "Send the report by e-mail"}</p>
       <p className="mt-0.5 text-[12.5px] text-mute">
         The Excel report goes to these addresses, with the errors listed in the message.
       </p>
@@ -129,11 +142,11 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
         </p>
       )}
       {view.problem && <p className="mt-2 rounded-[6px] bg-[#FFF8E8] px-3 py-2 text-[13px] text-[#8a5a00]">{view.problem}</p>}
-      <label className="mt-3 block text-[12.5px] text-mute" htmlFor="pit-report-recipients">
+      <label className="mt-3 block text-[12.5px] text-mute" htmlFor={fieldId}>
         Recipients (one per line or separated by commas)
       </label>
       <textarea
-        id="pit-report-recipients"
+        id={fieldId}
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={3}
@@ -141,12 +154,14 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
         className="mt-1 w-full rounded-[8px] border border-line px-3 py-2 text-[13.5px] outline-none focus:border-ink/40"
       />
       {parsed.invalid.length > 0 && <p className="mt-1 text-[12.5px] text-[#A12F2F]">Not an e-mail address: {parsed.invalid.slice(0, 3).join(", ")}</p>}
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink">
-        <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={afterCheck} onChange={(e) => setAfterCheck(e.target.checked)} />
-          Send after each full check
-        </label>
-      </div>
+      {!file && (
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink">
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={afterCheck} onChange={(e) => setAfterCheck(e.target.checked)} />
+            Send after each full check
+          </label>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -170,13 +185,15 @@ export function ReportMailBox({ report, running }: { report: { checked: number; 
           disabled={!!busy || !!blocked || !!view.problem || !canSend}
           className="h-9 rounded-[8px] bg-ink px-4 text-[13.5px] font-medium text-white hover:bg-black disabled:opacity-50"
         >
-          {busy === "send" ? "Sending…" : "Send current report"}
+          {busy === "send" ? "Sending…" : file ? "Send this check" : "Send current report"}
         </button>
         {note && <span className={`text-[13px] ${note.ok ? "text-[#256B42]" : "text-[#A12F2F]"}`}>{note.text}</span>}
       </div>
       {report?.checked ? (
         <p className="mt-2 text-[12.5px] text-mute">
-          Current report: {report.checked} medicines checked{report.lastRun ? `, last run ${formatDateTime(report.lastRun)}` : ""}. It is sent as it is, without a new check.
+          {file ? `This check of ${file.name}: ` : "Current report: "}
+          {report.checked} medicines checked{report.lastRun ? `, last run ${formatDateTime(report.lastRun)}` : ""}. It is sent as it is, without a new check.
+          {file ? " The recipients are the same as for the library check." : ""}
         </p>
       ) : null}
       {(blocked || (!canSend && !view.problem)) && (

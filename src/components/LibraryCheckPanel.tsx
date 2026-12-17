@@ -239,7 +239,11 @@ export function LibraryCheckPanel({ library, file }: { library: Library | null; 
           )}
         </div>
       )}
-      {!file && <ReportMailBox report={results.length ? { checked: results.length, lastRun: last } : null} running={running} />}
+      <ReportMailBox
+        report={results.length ? { checked: results.length, lastRun: last } : null}
+        running={running}
+        file={file ? { name: file.name, records: file.records.length, results } : undefined}
+      />
     </section>
   );
 }

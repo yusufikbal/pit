@@ -5,6 +5,7 @@ import { loadMailSettings, MAX_RECIPIENTS, saveMailSettings, sendCheckReport, se
 import { loadCheckReport } from "@/lib/library/checkService";
 import { loadLibrary, storageMode, storageProblem } from "@/lib/library/store";
 import { parseRecipients } from "@/lib/mail/recipients";
+import { checksFromInput } from "@/lib/library/recordInput";
 import { mailFrom, mailMode, mailProblem } from "@/lib/mail/send";
 
 export const runtime = "nodejs";
@@ -57,15 +58,27 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ ok: true, data: await view() }, { headers: NO_STORE });
 }
 
-/** POST /api/library-check/mail { reason: "manual" | "after-check" | "test" } — sends the last report (or a test e-mail) now. */
+/**
+ * POST /api/library-check/mail { reason: "manual" | "after-check" | "test" } — sends the last report (or a test e-mail) now.
+ * { reason: "file", file: { name, records, results } } — sends the check of a file that was not published.
+ */
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return fail(403, "Request not allowed.");
   const session = await signedIn(req);
   if (!session) return fail(401, "Sign in first.");
   if (!storageMode()) return fail(503, storageProblem() ?? "Storage is not set up on this server.");
-  const asked = ((await req.json().catch(() => ({}))) as { reason?: unknown }).reason;
-  const reason = asked === "after-check" || asked === "test" ? asked : "manual";
+  const payload = (await req.json().catch(() => ({}))) as { reason?: unknown; file?: { name?: unknown; records?: unknown; results?: unknown } };
+  const asked = payload.reason;
+  const reason = asked === "after-check" || asked === "test" || asked === "file" ? asked : "manual";
   try {
+    if (reason === "file") {
+      const results = checksFromInput(payload.file?.results);
+      const name = typeof payload.file?.name === "string" ? payload.file.name.slice(0, 120) : "";
+      const records = typeof payload.file?.records === "number" ? Math.max(0, Math.min(100000, Math.floor(payload.file.records))) : 0;
+      if (!results || !name) return fail(400, "The file check could not be read.");
+      const r = await sendCheckReport(session.u, `File check of ${name}, sent from PIT by ${session.u}. The file was not published.`, { name, records, results });
+      return NextResponse.json({ ok: true, data: { sent: true, to: r.to, view: await view() } }, { headers: NO_STORE });
+    }
     if (reason === "test") {
       const r = await sendTestMail(session.u);
       return NextResponse.json({ ok: true, data: { sent: true, to: r.to, view: await view() } }, { headers: NO_STORE });

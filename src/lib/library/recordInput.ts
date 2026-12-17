@@ -3,6 +3,7 @@
  * was built by PIT's own parser on the server; here its shape is checked and its size bounded
  * before it is used for look-ups.
  */
+import type { LibraryIssue, RecordCheck } from "./check";
 import type { LibraryPatent, LibraryRecord, ProtectionValue } from "./model";
 
 const str = (v: unknown, max: number): string | null => (typeof v === "string" ? v.slice(0, max) : v === null || v === undefined ? null : null);
@@ -66,4 +67,36 @@ export function recordFromInput(v: unknown): LibraryRecord | null {
     reportDate: typeof o.reportDate === "string" && ISO.test(o.reportDate) ? o.reportDate : null,
     row: typeof o.row === "number" && o.row > 0 && o.row < 100000 ? Math.floor(o.row) : 0,
   };
+}
+
+/** Check results of a file sent back by the browser to be e-mailed: shape checked, sizes bounded. */
+export function checksFromInput(v: unknown): RecordCheck[] | null {
+  if (!Array.isArray(v) || v.length > 3000) return null;
+  const out: RecordCheck[] = [];
+  for (const x of v) {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const title = str(o.title, 200);
+    if (!title) return null;
+    const issues = (Array.isArray(o.issues) ? o.issues.slice(0, 60) : []).map((i) => {
+      const q = (i ?? {}) as Record<string, unknown>;
+      return {
+        severity: q.severity === "error" ? "error" : "warning",
+        region: q.region === "TR" || q.region === "EU" ? q.region : null,
+        field: str(q.field, 200) ?? "",
+        library: str(q.library, 400) ?? "",
+        official: str(q.official, 600) ?? "",
+        message: str(q.message, 800) ?? "",
+        source: str(q.source, 300) ?? "",
+      } as LibraryIssue;
+    });
+    out.push({
+      id: str(o.id, 40) ?? "file",
+      title,
+      row: typeof o.row === "number" && o.row > 0 && o.row < 100000 ? Math.floor(o.row) : 0,
+      issues,
+      unchecked: strs(o.unchecked, 30, 300),
+      at: typeof o.at === "string" && /^\d{4}-\d{2}-\d{2}T/.test(o.at) ? o.at.slice(0, 30) : new Date().toISOString(),
+    });
+  }
+  return out;
 }
