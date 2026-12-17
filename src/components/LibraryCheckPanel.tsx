@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { IssueSeverity, LibraryIssue, RecordCheck } from "@/lib/library/check";
 import { buildCheckWorkbook, checkReportFileName } from "@/lib/library/checkReport";
-import type { Library } from "@/lib/library/model";
+import type { Library, LibraryRecord } from "@/lib/library/model";
 import { FULL_CHECK_EVENT, ReportMailBox } from "./ReportMailBox";
 import { OPS_ACTIVITY_EVENT } from "./UsageMeter";
 
@@ -22,8 +22,8 @@ const PAGE = 20;
  * Library check: every record's dates against official data (EPO patent families, SPCs, EMA and
  * MRI authorisations). Lists what does not match, so errors in the library Excel can be fixed.
  */
-export function LibraryCheckPanel({ library }: { library: Library | null }) {
-  const records = library?.records ?? [];
+export function LibraryCheckPanel({ library, file }: { library: Library | null; file?: { name: string; records: LibraryRecord[] } }) {
+  const records = file ? file.records : (library?.records ?? []);
   const [results, setResults] = useState<RecordCheck[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [running, setRunning] = useState(false);
@@ -39,13 +39,19 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
   useEffect(() => setShown(PAGE), [filter, listQuery]);
 
   useEffect(() => {
+    // A file checked on its own: no stored results; a new file starts empty.
+    if (file) {
+      setResults([]);
+      setLoaded(true);
+      return;
+    }
     if (!library) return;
     fetch("/api/library-check", { cache: "no-store" })
       .then((r) => r.json())
       .then((b: { ok: boolean; data?: { results: RecordCheck[] } | null }) => setResults(b.ok ? (b.data?.results ?? []) : []))
       .catch(() => setResults([]))
       .finally(() => setLoaded(true));
-  }, [library]);
+  }, [library, file]);
 
   const run = async (only?: string[]) => {
     const todo = only ? records.filter((r) => only.includes(r.title)) : records;
@@ -60,7 +66,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
         const res = await fetch("/api/library-check", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: r.title }),
+          body: JSON.stringify(file ? { record: r } : { title: r.title }),
         });
         const body = (await res.json()) as { ok: true; data: RecordCheck } | { ok: false; error: { message: string } };
         if (body.ok) setResults((prev) => [...prev.filter((x) => x.title !== r.title), body.data]);
@@ -74,7 +80,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
     }
     setRunning(false);
     // A full run that was not stopped: the e-mail box sends the report if that option is on.
-    if (!only && !stop.current) window.dispatchEvent(new Event(FULL_CHECK_EVENT));
+    if (!only && !stop.current && !file) window.dispatchEvent(new Event(FULL_CHECK_EVENT));
   };
 
   const withIssues = useMemo(() => {
@@ -98,8 +104,8 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
   const excel = () => {
     const generatedAt = new Date().toISOString();
     const bytes = buildCheckWorkbook(results, {
-      libraryFile: library?.meta.fileName ?? null,
-      libraryUpdatedAt: library?.meta.updatedAt ?? null,
+      libraryFile: file ? `${file.name} (checked file, not published)` : (library?.meta.fileName ?? null),
+      libraryUpdatedAt: file ? null : (library?.meta.updatedAt ?? null),
       libraryRecords: records.length,
       generatedAt,
     });
@@ -114,7 +120,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
     <section aria-label="Library check" className="rounded-[10px] border border-line bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-[240px] flex-1">
-          <p className="text-[15px] font-medium text-ink">Library check</p>
+          <p className="text-[15px] font-medium text-ink">{file ? `Check of ${file.name}` : "Library check"}</p>
           <p className="mt-0.5 max-w-[60ch] text-[13px] text-mute">
             Compares the library&apos;s dates with official data: EPO patent families (filing date + 20 years, SPCs), EMA and MRI authorisations (SPC limit, EU
             data protection 8 years, orphan 10 years). Lists what does not match.
@@ -203,9 +209,13 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
             {withIssues.slice(0, shown).map((x) => (
               <li key={x.title} className="rounded-[8px] border border-line">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line bg-sand/60 px-3 py-2">
-                  <a href={`/?drug=${encodeURIComponent(x.title)}&rec=${encodeURIComponent(x.id)}`} className="text-[14px] font-medium text-ink underline-offset-2 hover:underline">
-                    {x.title}
-                  </a>
+                  {file ? (
+                    <span className="text-[14px] font-medium text-ink">{x.title}</span>
+                  ) : (
+                    <a href={`/?drug=${encodeURIComponent(x.title)}&rec=${encodeURIComponent(x.id)}`} className="text-[14px] font-medium text-ink underline-offset-2 hover:underline">
+                      {x.title}
+                    </a>
+                  )}
                   <span className="text-[12px] text-mute">
                     Excel row {x.row} · checked {formatDate(x.at.slice(0, 10))}
                   </span>
@@ -229,7 +239,7 @@ export function LibraryCheckPanel({ library }: { library: Library | null }) {
           )}
         </div>
       )}
-      <ReportMailBox report={results.length ? { checked: results.length, lastRun: last } : null} running={running} />
+      {!file && <ReportMailBox report={results.length ? { checked: results.length, lastRun: last } : null} running={running} />}
     </section>
   );
 }

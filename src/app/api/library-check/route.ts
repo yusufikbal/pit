@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sameOrigin, sessionCookieName } from "@/lib/auth/config";
 import { sessionSecret, verifySession } from "@/lib/auth/session";
-import { checkLibraryRecord, loadCheckReport } from "@/lib/library/checkService";
+import { checkLibraryRecord, checkRecordOfficial, loadCheckReport } from "@/lib/library/checkService";
+import { recordFromInput } from "@/lib/library/recordInput";
 import { loadLibrary } from "@/lib/library/store";
 
 export const runtime = "nodejs";
@@ -22,17 +23,34 @@ export async function GET() {
   }
 }
 
-/** POST /api/library-check { title } — checks one record against official data and keeps the result. */
+/**
+ * POST /api/library-check { title } — checks one record of PIT's library and keeps the result.
+ * POST /api/library-check { record } — checks a record of a file that is not published (from
+ * /api/library-check/file); nothing is stored and PIT's library is not touched.
+ */
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return fail(403, "Request not allowed.");
   const secret = sessionSecret();
   const session = secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
   if (!session) return fail(401, "Sign in to run the library check.");
   let title = "";
+  let input: unknown = null;
   try {
-    title = String(((await req.json()) as { title?: unknown }).title ?? "");
+    const body = (await req.json()) as { title?: unknown; record?: unknown };
+    title = String(body.title ?? "");
+    input = body.record ?? null;
   } catch {
     return fail(400, "No record given.");
+  }
+  if (input) {
+    const r = recordFromInput(input);
+    if (!r) return fail(400, "The record could not be read.");
+    try {
+      return NextResponse.json({ ok: true, data: await checkRecordOfficial(r) }, { headers: NO_STORE });
+    } catch (e) {
+      console.error("[PIT] file check", e);
+      return fail(502, (e as Error).message);
+    }
   }
   try {
     const lib = await loadLibrary();

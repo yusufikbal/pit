@@ -1,6 +1,7 @@
 "use client";
 
 import { SiteFooter } from "./DataNotices";
+import { FileCheckPanel } from "./FileCheckPanel";
 import { LibraryCheckPanel } from "./LibraryCheckPanel";
 import { Logo } from "./Logo";
 import { SessionWatcher } from "./SessionWatcher";
@@ -37,6 +38,9 @@ export function PatentLibraryPage() {
         </p>
         <div className="mt-10">
           {lib.loading ? <p className="text-[14px] text-mute">Loading the library…</p> : <LibraryCheckPanel library={lib.library} />}
+        </div>
+        <div className="mt-6">
+          <FileCheckPanel />
         </div>
 
         <section className="mt-12">
