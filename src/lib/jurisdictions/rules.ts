@@ -1,0 +1,114 @@
+/**
+ * Versioned regulatory rules: one entry per legal instrument and protection type. A calculation
+ * uses a rule only when its legal basis, the product's eligibility and the starting date are all
+ * verified; otherwise the result stays open and the rules are shown for review. Two rules for the
+ * same protection are never reduced to the longer or the shorter one automatically.
+ *
+ * Only jurisdictions reviewed into this table are listed; the others still use the rule modules
+ * they had (dataProtection.ts, registry.ts) until they are reviewed.
+ */
+
+export type ProtectionType =
+  | "undisclosed-test-data"
+  | "regulatory-data-exclusivity"
+  | "market-exclusivity"
+  | "generic-application"
+  | "generic-authorisation"
+  | "commercial-launch";
+
+export type RuleVerification = "official-text-read" | "official-secondary" | "secondary-only" | "not-verified";
+
+export interface RegulatoryRule {
+  id: string;
+  jurisdiction: string;
+  legal_basis: string;
+  protection_type: ProtectionType;
+  /** ISO date or null when not verified. */
+  effective_from: string | null;
+  effective_until: string | null;
+  eligible_product_type: string;
+  triggering_event: string;
+  /** In months; null when the instrument gives no fixed period. */
+  duration_months: number | null;
+  duration_text: string;
+  application_window: string | null;
+  exceptions: string | null;
+  transitional_provisions: string | null;
+  official_source_url: string | null;
+  /** What PIT read, and where (quote or page). */
+  evidence: string;
+  verification_status: RuleVerification;
+  last_reviewed_at: string;
+}
+
+export const RULES: RegulatoryRule[] = [
+  {
+    id: "AE-FL11-2021-art62",
+    jurisdiction: "AE",
+    legal_basis: "Federal Law No. 11 of 2021 on the Regulation and Protection of Industrial Property Rights, art. 62(1)–(2)",
+    protection_type: "undisclosed-test-data",
+    effective_from: null,
+    effective_until: null,
+    eligible_product_type:
+      "Undisclosed information that results from considerable efforts, submitted to government authorities on their request for marketing pharmaceutical, agricultural or chemical products where new chemical compounds are used",
+    triggering_event: "Date the information is provided to the authority",
+    duration_months: null,
+    duration_text: "Until confidentiality ends or up to 5 years, whichever is shorter",
+    application_window: null,
+    exceptions: "Disclosure by the competent authorities where necessary to protect the public (art. 62(3))",
+    transitional_provisions: null,
+    official_source_url: "https://www.wipo.int/wipolex/en/text/589520",
+    evidence:
+      "Art. 62(2): authorities must protect the information “from unlawful disclosure and commercial use, starting from the date when the information are provided to them until the cessation of confidentiality or for up to (5) five years, whichever is shorter”. Entry into force date not read.",
+    verification_status: "official-text-read",
+    last_reviewed_at: "2026-12-17",
+  },
+  {
+    id: "AE-MD321-2020",
+    jurisdiction: "AE",
+    legal_basis: "Ministerial Decree No. 321 of 2020 (MOHAP) on the use of data and information of innovative pharmaceutical products",
+    protection_type: "regulatory-data-exclusivity",
+    effective_from: null,
+    effective_until: null,
+    eligible_product_type: "Innovative pharmaceutical products (scope of 'innovative' — new active substance, biologics, combinations, new forms — not read in the decree text)",
+    triggering_event: "Marketing approval in the UAE (as reported; not read in the decree text)",
+    duration_months: 96,
+    duration_text: "8 years (as reported)",
+    application_window: "Generic applications within the last 2 years of the period, with evidence that no valid patent protects the originator in the UAE (as reported)",
+    exceptions: null,
+    transitional_provisions: "Kept in force by Decree-Law 38/2024 art. 180(2) until that law's executive regulations are issued",
+    official_source_url: null,
+    evidence:
+      "Decree text not read: uaelegislation.gov.ae blocks automated access (Cloudflare). Reported by Al Tamimi & Co.; the Abu Dhabi DoH report 'Healthcare & Life Science in Abu Dhabi 2023' (p. 48, cited by the owner) could not be read: www.doh.gov.ae serves an incomplete TLS certificate chain (verification fails from PIT and from GitHub Actions, 17.12.2026). Still applied after 2 January 2025 under Decree-Law 38/2024 art. 180(2) as long as it does not contradict that law, until its executive regulations are issued (none found, 21.12.2026).",
+    verification_status: "official-secondary",
+    last_reviewed_at: "2026-12-21",
+  },
+  {
+    id: "AE-DL38-2024-art18",
+    jurisdiction: "AE",
+    legal_basis: "Federal Decree-Law No. 38 of 2024 on medical products, the pharmacy profession and pharmaceutical establishments, art. 18 (protection of intellectual property), art. 180 (repeals), art. 181 (entry into force)",
+    protection_type: "regulatory-data-exclusivity",
+    effective_from: "2025-01-02",
+    effective_until: null,
+    eligible_product_type: "Documents and data of innovative medical products, developed in the UAE or imported (art. 18)",
+    triggering_event: "Set by the executive regulations (not issued as far as PIT found)",
+    duration_months: null,
+    duration_text: "Periods and system of regulatory protection to be set by the executive regulations",
+    application_window: null,
+    exceptions: null,
+    transitional_provisions:
+      "Art. 180: Federal Law No. 8 of 2019 is repealed; regulations and decisions issued under it remain in force, where they do not contradict this Decree-Law, until its implementing regulations and decisions are issued. Art. 181: in force from 2 January 2025.",
+    official_source_url: "https://faolex.fao.org/docs/pdf/uae240011.pdf",
+    evidence:
+      "Official Arabic text (FAOLEX copy, 78 pages) read 21.12.2026: art. 18 protects the documents and data of innovative medical products and leaves the periods and the system of regulatory protection to the executive regulations; art. 180(2) keeps decisions under Law 8/2019 in force until then.",
+    verification_status: "official-text-read",
+    last_reviewed_at: "2026-12-21",
+  },
+];
+
+export const rulesFor = (jurisdiction: string, type?: ProtectionType) => RULES.filter((r) => r.jurisdiction === jurisdiction && (!type || r.protection_type === type));
+
+/** A rule can drive an exact date only with an official text read, a fixed period and a verified trigger date. */
+export function exactlyApplicable(rule: RegulatoryRule, triggerVerified: boolean): boolean {
+  return rule.verification_status === "official-text-read" && rule.duration_months !== null && triggerVerified;
+}

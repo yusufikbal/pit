@@ -24,7 +24,7 @@ such on the page.
 | AR | Data protection | none (confidentiality only) | — | Law 24.766 | secondary |
 | PA, CR, DO, GT, HN, NI | Data protection | 5 years from approval — rule only | — | US-Panama TPA / CAFTA-DR art. 15.10 | secondary; membership alone never yields a date |
 | SA | Data protection | at least 5 years from approval | approval in the Kingdom | Regulations for the Protection of Confidential Commercial Information (2005), art. 5 — WIPO Lex text read 16.12.2026 | verified (text) |
-| AE | Data protection | up to 5 years from submission (law) / 8 years from UAE approval (decree) — texts differ | UAE approval / submission (not in PIT's sources) | Federal Law No. 11 of 2021 art. 62(2) (official text, WIPO Lex); Ministerial Decree 321/2020 (MOHAP) | law verified 17.12.2026; decree secondary only (uaelegislation.gov.ae blocks automated access) |
+| AE | Data protection | three instruments, see docs/UAE_DATA.md and src/lib/jurisdictions/rules.ts — no exact date (requires manual review) | UAE approval / submission | Federal Law 11/2021 art. 62(2); Ministerial Decree 321/2020; Decree-Law 38/2024 art. 18, 180 | law texts read 17–21.12.2026; decree 321/2020 secondary |
 | SA | Patent term extension | exists for approval delay | — | Patent Law implementing regulations | secondary, not modelled |
 
 Jurisdiction registry (`src/lib/jurisdictions/registry.ts`, version 2026-12-15, Gulf entries added

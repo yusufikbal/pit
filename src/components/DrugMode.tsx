@@ -18,6 +18,7 @@ import type { CaProduct } from "@/lib/canada/dpd";
 import type { CoProduct } from "@/lib/colombia/invima";
 import type { UsApplication } from "@/lib/us/drugsFda";
 import type { BrData } from "@/lib/library/focus";
+import { earliestFound, type MatchResult } from "@/lib/official/match";
 import { referenceProduct, type PurpleProduct } from "@/lib/us/purpleBook";
 import type { UsStatus } from "@/lib/us/uspto";
 import type { SaProduct } from "@/lib/saudi/sfda";
@@ -336,6 +337,17 @@ function RecordPage({
   const fdaFirst = useShared<{ date: string; application: string; brand: string | null } | null>(
     r.ingredients.length === 1 ? `/api/first-approval?ingredient=${encodeURIComponent(r.ingredients[0])}` : null,
   );
+  // UAE: PIT's copy of the EDE directory (imported official export), matched to the record.
+  const aeEde = useShared<{ meta: { updatedAt: string | null; file: string | null; records: number } | null; result: MatchResult | null }>(
+    has("AE") ? `/api/official/products?country=AE&source=ede&ingredients=${ingredientsParam}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
+  );
+  const aeProducts = useMemo(() => {
+    if (!aeEde.data) return undefined;
+    if (!aeEde.data.meta) return null;
+    const list = aeEde.data.result?.products ?? [];
+    const e = earliestFound(list);
+    return { count: list.length, earliest: e ? { name: e.product_name, date: e.registration_date! } : null, datasetDate: aeEde.data.meta.updatedAt };
+  }, [aeEde.data]);
   const saProducts = useShared<{ edition: string | null; files: string[]; source: "live" | "copy"; products: SaProduct[] }>(
     has("SA") ? `/api/sa-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
@@ -394,9 +406,10 @@ function RecordPage({
         trFirst,
         usBlaFirst,
         firstApproval,
+        aeProducts,
         usStatus: usStatus.data,
       }),
-    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst, usStatus.data, firstApproval],
+    [r, today, areas, eu, mriFirst, family.data, canada, hc.data, hcReg.data, us.data, foundEp, found.data, components, types, trFirst, usBlaFirst, usStatus.data, firstApproval, aeProducts],
   );
   const spcByEp = useMemo(() => new Map((family.data ?? []).map((f) => [f.ep, f.spc])), [family.data]);
   // Research coverage per country: which sources were checked, which are not available to PIT.
@@ -480,6 +493,7 @@ function RecordPage({
         today,
         moleculeEp: info.patent?.ep ?? foundEp,
         firstApproval,
+        ae: { data: aeEde.data ?? null, failed: !!aeEde.error },
         spcByEp: family.data ? spcByEp : null,
         familyFailed: !!family.error,
         ema: { data: eu, loaded: !!ema.data || !!ema.error, failed: !!ema.error },
@@ -521,7 +535,7 @@ function RecordPage({
       out[row.key] = { extension: extensionCell(x), product: productCell(x) };
     }
     return out;
-  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, usPurple.data, usPurple.error, saProducts.data, saProducts.error, firstApproval]);
+  }, [entry, today, info.patent, foundEp, family.data, family.error, spcByEp, eu, ema.data, ema.error, mriProducts, mriFirst, us.data, us.error, r, canada, hcReg.data, hcReg.loaded, hc.error, hc.data, caLapsed, trProducts.data, trProducts.error, brProducts.data, brProducts.error, caProducts.data, caProducts.error, coProducts.data, coProducts.error, usBla.data, usBla.error, usPurple.data, usPurple.error, saProducts.data, saProducts.error, firstApproval, aeEde.data, aeEde.error]);
   const loading =
     !molReady ||
     (needsFamily && !family.data && !family.error) ||

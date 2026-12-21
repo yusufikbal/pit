@@ -4,6 +4,8 @@ import type { ListedPatent } from "@/lib/canada/patentRegister";
 import type { EuProtection } from "@/lib/ema/medicines";
 import type { MriProduct } from "@/lib/mri/model";
 import type { SpcCountry } from "@/lib/spc/fromLegal";
+import type { MatchResult } from "@/lib/official/match";
+import type { OfficialProduct } from "@/lib/official/model";
 import type { UsResult } from "@/lib/us/orangeBook";
 import { trBrand, type TrProduct } from "@/lib/turkey/titck";
 import { referenceProduct, type PurpleProduct } from "@/lib/us/purpleBook";
@@ -55,6 +57,8 @@ export interface FocusInput {
   moleculeEp: string | null;
   /** Earliest known approval of the single substance (bounds any compound patent). */
   firstApproval?: { date: string; name: string } | null;
+  /** UAE: PIT's copy of the EDE directory, matched to the record. */
+  ae?: { data: { meta: { updatedAt: string | null; file: string | null; records: number } | null; result: MatchResult | null } | null; failed: boolean };
   /** Granted / ended SPCs per EP of the family data (null: not loaded; undefined entry: none recorded). */
   spcByEp: Map<string, SpcCountry[]> | null;
   familyFailed: boolean;
@@ -367,12 +371,33 @@ export function productCell(x: FocusInput): FocusCell {
     return cell("Registered", "ink", [src, ["Products", lines.join("\n")]], (reference.length ? reference : [...byBrand.keys()]).slice(0, 3).join(", "));
   }
   if (x.key === "SA") return cell("No source", "mute", [["Not searched", "SFDA open data not loaded."]]);
-  if (x.key === "AE")
-    return cell("No open register", "mute", [
-      ["Checked 17.12.2026", "No official UAE medicines list could be read automatically:"],
-      ["MOHAP / EDE", "Registered products only through MOHAP's API marketplace (subscription); mohap.gov.ae did not answer automated requests."],
-      ["Abu Dhabi DoH", "Drug search and lists on doh.gov.ae: the site's TLS certificate chain cannot be verified, so no automated read."],
-      ["Dubai DHA", "Dubai Drug Code list: no open download found."],
-    ]);
+  if (x.key === "AE") {
+    const src: [string, string] = ["Source", "EDE Registered Medical Product Directory — PIT's copy of the official export"];
+    if (!x.ae || (!x.ae.data && !x.ae.failed)) return loading;
+    if (!x.ae.data?.meta)
+      return cell("No official dataset imported yet", "mute", [
+        src,
+        ["To add", "Data sources › United Arab Emirates › Import official data (EDE Excel / CSV export)."],
+      ]);
+    const m = x.ae.data.meta;
+    const res = x.ae.data.result;
+    const asOf: [string, string] = ["Copy", `${m.records.toLocaleString("en")} records${m.updatedAt ? `, imported ${show(m.updatedAt.slice(0, 10))}` : ""}${m.file ? ` from ${m.file}` : ""}`];
+    const line = (p: OfficialProduct) =>
+      `${p.product_name} · ${p.strength ?? "strength not stated"} · ${p.dosage_form ?? "form not stated"} · ${p.marketing_authorisation_holder ?? p.manufacturer ?? "holder not stated"} · registered ${p.registration_date ? show(p.registration_date) : "date not stated"} · ${p.registration_status ?? "status not stated"}`;
+    const list = [...(res?.products ?? [])].sort((a, b) => (a.registration_date ?? "9").localeCompare(b.registration_date ?? "9"));
+    const extra: [string, string][] = [
+      ...(res?.otherForms.length ? [["Other routes (not this product)", res.otherForms.map(line).join("\n")] as [string, string]] : []),
+      ...(res?.combinations.length ? [["Combinations containing it", res.combinations.map(line).join("\n")] as [string, string]] : []),
+      ...(res?.candidates.length ? [["Near spellings — to review", res.candidates.map(line).join("\n")] as [string, string]] : []),
+    ];
+    if (!list.length) return cell("Not found in EDE", "mute", [src, asOf, ["Result", "No product with exactly these active ingredients and this route."], ...extra]);
+    const active = list.filter((p) => /active|valid|registered/i.test(p.registration_status ?? "active"));
+    return cell(
+      `Registered · ${list.length} product${list.length === 1 ? "" : "s"}`,
+      "ink",
+      [src, asOf, ["Registered products", list.map(line).join("\n")], ["Earliest 'Registered On' found", `${list[0].registration_date ? show(list[0].registration_date) : "—"} (${list[0].product_name}) — not assumed to be the first UAE authorisation`], ...extra],
+      `${[...new Set(active.map((p) => p.product_name))].slice(0, 2).join(", ")}${active.length > 2 ? ` +${active.length - 2}` : ""}`,
+    );
+  }
   return cell("No source", "mute", [["Not searched", "National medicines register of this country (no automated access yet)."]]);
 }

@@ -20,6 +20,9 @@ describe("verification status of a value", () => {
     expect(verificationOf(f("date", "CSP until 20.03.2028 — effect not confirmed"))).toBe("CONFLICTING");
     expect(verificationOf(f("none", "No regulatory data protection for human medicines (Law 10.603/2002)"))).toBe("NOT_APPLICABLE");
     expect(verificationOf(f("unknown", "At least 5 years from approval"))).toBe("UNVERIFIED");
-    expect(verificationOf(f("ended", "Library: expired"))).toBe("UNVERIFIED");
+    expect(verificationOf(f("ended", "Library: expired"))).toBe("LIBRARY_ONLY");
+    expect(verificationOf(f("none", "The molecule patent's family has no member in Peru (EPO data)"))).toBe("NO_RECORD");
+    expect(verificationOf(f("unknown", "UAE approval date: texts differ — requires manual review"))).toBe("REVIEW");
+    expect(verificationOf(f("date", "Türkiye: X — earliest TİTCK licence found, may not be the originator's first + 6 years"))).toBe("ESTIMATED");
   });
 });

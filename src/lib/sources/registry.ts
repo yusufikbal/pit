@@ -410,6 +410,20 @@ export const SOURCES: SourceDef[] = [
     check: { url: "https://www.sfda.gov.sa/ar/open-data?page=2", expect: /الأدوية-البشرية|%D8%A7%D9%84%D8%A8%D8%B4%D8%B1%D9%8A%D8%A9/ },
   },
   {
+    id: "ae-ede-directory",
+    country: "AE",
+    authority: "Emirates Drug Establishment (EDE)",
+    name: "Registered Medical Product Directory (17,200 records on 17.12.2026) — official Excel / CSV export",
+    url: "https://services.ede.gov.ae/drugdirectory?lang=en-US",
+    dataTypes: ["products"],
+    access: "upload",
+    auth: "none",
+    automation: "import",
+    implementation: "src/lib/official/* (adapter EDE_AE), /admin/sources",
+    limitations:
+      "robots.txt disallows automated access to /drugdirectory/: no crawling or automated export. The user downloads the site's Excel / CSV export and imports it in Data sources (preview, history, drop guard). 'Registered On' is the record's registration date — never assumed to be the originator's first UAE authorisation.",
+  },
+  {
     id: "ae-ede",
     country: "AE",
     authority: "Emirates Drug Establishment / MOHAP",

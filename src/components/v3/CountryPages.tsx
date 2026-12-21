@@ -34,7 +34,7 @@ function worstVerification(row: EntryRow): Verification {
   const top = row.blockers[0];
   if (top && top.end === row.worstCase.date && top.status !== "in-force") return "ESTIMATED";
   const facts = [row.molecule, row.dataProtection, row.marketProtection].filter((f): f is Fact => !!f && f.state === "date" && f.date === row.worstCase.date);
-  if (facts.some((f) => verificationOf(f) === "UNVERIFIED" || verificationOf(f) === "ESTIMATED")) return "ESTIMATED";
+  if (facts.some((f) => ["UNVERIFIED", "ESTIMATED", "LIBRARY_ONLY"].includes(verificationOf(f)))) return "ESTIMATED";
   return row.worstCase.date ? "CALCULATED" : row.blockers.length ? "ESTIMATED" : "CALCULATED";
 }
 
@@ -57,6 +57,7 @@ function BlockerRow({ b }: { b: Blocker }) {
       )}
       <span className="text-[13.5px] text-ink">
         {b.what || "Patent"}
+        {b.category && b.category !== "Not classified" && <span className="ml-1.5 text-[11.5px] text-mute">· {b.category}</span>}
         <span className="block text-[12.5px] text-mute">{b.note}</span>
       </span>
       <span className="text-[14px] text-ink tabular">{show(b.end)}</span>
@@ -74,20 +75,97 @@ const VERIFY_TONE: Record<Verification, string> = {
   UNVERIFIED: "bg-sand text-mute",
   CONFLICTING: "bg-[#FDEBEB] text-[#A12F2F]",
   NOT_APPLICABLE: "bg-sand text-mute",
+  LIBRARY_ONLY: "bg-[#F1ECF7] text-[#5B3D86]",
+  NO_RECORD: "bg-sand text-mute",
+  SOURCE_UNAVAILABLE: "bg-sand text-mute",
+  REVIEW: "bg-[#FFF3DC] text-[#8a5a00]",
+};
+const VERIFY_LABEL: Record<Verification, string> = {
+  OFFICIAL: "Officially verified",
+  CALCULATED: "Calculated from verified data",
+  ESTIMATED: "Estimated",
+  UNVERIFIED: "Not determined",
+  CONFLICTING: "Conflicting evidence",
+  NOT_APPLICABLE: "Not applicable",
+  LIBRARY_ONLY: "Library only",
+  NO_RECORD: "No record found",
+  SOURCE_UNAVAILABLE: "Source unavailable",
+  REVIEW: "Requires manual review",
 };
 const VERIFY_HELP: Record<Verification, string> = {
   OFFICIAL: "Stated by an official source",
   CALCULATED: "Computed from official inputs with the applicable rule",
   ESTIMATED: "Rests on an assumption or a missing input",
-  UNVERIFIED: "Not checked against an official source",
+  UNVERIFIED: "Not in the sources PIT reads",
   CONFLICTING: "Sources disagree; not resolved",
   NOT_APPLICABLE: "The protection does not exist here",
+  LIBRARY_ONLY: "From the PIT library; not confirmed by an official source",
+  NO_RECORD: "The sources searched have no record — not the same as no patent or expired",
+  SOURCE_UNAVAILABLE: "The official source could not be read",
+  REVIEW: "The legal basis or the facts need a person's review",
 };
 function Badge({ v }: { v: Verification }) {
   return (
-    <span title={VERIFY_HELP[v]} className={`ml-2 inline-block rounded-full px-1.5 py-px align-[2px] text-[10px] font-semibold tracking-[0.04em] ${VERIFY_TONE[v]}`}>
-      {v.replace("_", " ")}
+    <span title={VERIFY_HELP[v]} className={`ml-2 inline-block rounded-full px-1.5 py-px align-[2px] text-[10px] font-semibold tracking-[0.04em] uppercase ${VERIFY_TONE[v]}`}>
+      {VERIFY_LABEL[v]}
     </span>
+  );
+}
+
+/** The four answers first: molecule patent, data protection, other constraining patents, earliest potential launch. */
+function Summary({ row, today }: { row: EntryRow; today: string }) {
+  const mol = plain(row.molecule, today);
+  const dp = plain(row.dataProtection, today);
+  const others = row.blockers.filter((b) => b.status === "in-force" || b.status === "pending");
+  const launch = row.launch;
+  const cell = (label: string, value: string, v?: Verification, sub?: string) => (
+    <div className="min-w-0 px-4 py-3">
+      <p className="text-[11.5px] font-semibold tracking-[0.06em] text-mute uppercase">{label}</p>
+      <p className="mt-0.5 text-[16px] font-semibold text-ink tabular">
+        {value}
+        {v && <Badge v={v} />}
+      </p>
+      {sub && <p className="mt-0.5 text-[12px] leading-snug text-mute">{sub}</p>}
+    </div>
+  );
+  return (
+    <div className="grid divide-y divide-line border-b border-line sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      {cell("Molecule patent expiry", mol.text, verificationOf(row.molecule))}
+      {cell("Data protection expiry", dp.text, verificationOf(row.dataProtection))}
+      {cell(
+        "Other constraining patents",
+        others.length ? `${others.length} · until ${show(others[0].end)}` : "None found",
+        undefined,
+        others.length ? `${others.filter((b) => b.category && !["Compound", "Salt / polymorph", "Combination"].includes(b.category)).length} product-specific (formulation, use, process, device…)` : undefined,
+      )}
+      {launch &&
+        cell(
+          "Earliest potential launch",
+          launch.status === "open" ? "Not determined" : launch.date ? show(launch.date) : "Open now",
+          launch.status === "verified" ? "CALCULATED" : launch.status === "provisional" ? "ESTIMATED" : "REVIEW",
+          launch.reason,
+        )}
+    </div>
+  );
+}
+
+/** Research estimates: kept apart from verified values; never used for the dates above. */
+function Estimates({ row }: { row: EntryRow }) {
+  if (!row.estimates?.length) return null;
+  return (
+    <details className="border-t border-line px-5 py-3">
+      <summary className="cursor-pointer text-[13.5px] font-medium text-ink">Research estimates ({row.estimates.length}) — not verified, not used for the dates above</summary>
+      <ul className="mt-2 space-y-1.5 text-[12.5px] text-mute">
+        {row.estimates.map((e, i) => (
+          <li key={i}>
+            <span className="text-ink">
+              {e.what}: {show(e.date)}
+            </span>{" "}
+            — {e.basis}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -186,6 +264,7 @@ export function CountryPages({
           {report && <PdfButton disabled={loading} build={() => drugReport(rows, focus, coverage, today, moleculeLabel, report)} />}
         </header>
 
+        <Summary row={row} today={today} />
         <dl className="px-5">
           <Line label={moleculeLabel} value={mol.text} tone={mol.tone} sub={row.molecule.source} verify={verificationOf(row.molecule)} />
           {f && <Line label="SPC / extension" value={f.extension.main + (f.extension.sub ? ` · ${f.extension.sub}` : "")} sub={f.extension.detail.map(([k, v]) => `${k}: ${v}`).join(" · ")} />}
@@ -213,6 +292,7 @@ export function CountryPages({
           />
         </dl>
 
+        <Estimates row={row} />
         <div className="border-t-2 border-orange/50 bg-[#FFF8F2] px-5 py-4">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-orange-text uppercase">Worst case</p>
           <p className="mt-1 text-[26px] leading-tight font-semibold text-ink tabular">
@@ -320,6 +400,15 @@ function drugReport(
         },
       ],
     });
+    if (row.launch)
+      blocks.push({
+        kind: "box",
+        label: "Earliest potential launch",
+        value: `${row.launch.status === "open" ? "Not determined" : row.launch.date ? show(row.launch.date) : "Open now"} · ${row.launch.status}`,
+        sub: [row.launch.reason, "From the molecule patent, regulatory protection and in-force compound / salt / combination patents only."],
+      });
+    if (row.estimates?.length)
+      blocks.push({ kind: "text", text: `Research estimates (not verified, not used for the dates): ${row.estimates.map((e) => `${e.what} ${show(e.date)} — ${e.basis}`).join("; ")}` });
     const w = row.worstCase;
     blocks.push({
       kind: "box",

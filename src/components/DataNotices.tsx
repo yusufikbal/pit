@@ -81,6 +81,10 @@ export function SiteFooter() {
           ·{" "}
           <a href="/admin/coverage" className={footLink}>
             Data coverage
+          </a>{" "}
+          ·{" "}
+          <a href="/admin/sources" className={footLink}>
+            Data sources
           </a>
         </p>
       </div>

@@ -55,7 +55,13 @@ export default async function CoveragePage() {
               Last health check: {health?.updatedAt ? formatDateTime(health.updatedAt) : "never"} · checked daily by the scheduled job
             </p>
           </div>
-          <RunHealthButton />
+          <span className="flex items-center gap-3">
+            { }
+            <a href="/admin/sources" className="text-[13.5px] font-medium text-orange-text hover:underline">
+              Data sources · import official data →
+            </a>
+            <RunHealthButton />
+          </span>
         </div>
 
         <h2 className="mt-8 text-[16px] font-semibold text-ink">By country and data type</h2>

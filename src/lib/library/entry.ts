@@ -37,6 +37,11 @@ export interface Fact {
   date: string | null;
   /** Where it comes from, in a few words. */
   source: string;
+  /**
+   * A research estimate kept apart from verified values: never used for the worst case or the
+   * earliest potential launch, shown only under "Research estimates".
+   */
+  estimate?: { date: string; basis: string };
 }
 
 /**
@@ -48,18 +53,33 @@ export interface Fact {
  * CONFLICTING  sources disagree and the conflict is not resolved
  * NOT_APPLICABLE  the protection does not exist here (official rule)
  */
-export type Verification = "OFFICIAL" | "CALCULATED" | "ESTIMATED" | "UNVERIFIED" | "CONFLICTING" | "NOT_APPLICABLE";
+export type Verification =
+  | "OFFICIAL"
+  | "CALCULATED"
+  | "ESTIMATED"
+  | "UNVERIFIED"
+  | "CONFLICTING"
+  | "NOT_APPLICABLE"
+  | "LIBRARY_ONLY"
+  | "NO_RECORD"
+  | "SOURCE_UNAVAILABLE"
+  | "REVIEW";
 
 /** The verification status of a fact, from where it comes from. */
 export function verificationOf(f: Fact): Verification {
   const src = f.source;
   if (/conflict|effect not confirmed/i.test(src)) return "CONFLICTING";
+  if (/requires manual review|texts differ/i.test(src)) return "REVIEW";
   if (f.state === "none" && /no regulatory data protection|no data exclusivity|none for human|no spc system|not applicable/i.test(src)) return "NOT_APPLICABLE";
+  // Absence in a source is "no record found" — never "no patent" or "expired".
+  if ((f.state === "none" || f.state === "unknown") && /no member in|no .{0,40}member in the EPO data|not in the EPO data|no record|no product in|has no .{0,30} member/i.test(src)) return "NO_RECORD";
+  if (f.state === "unknown" && /not loaded|could not be read|not reachable|unavailable|no official dataset/i.test(src)) return "SOURCE_UNAVAILABLE";
   if (f.state === "unknown") return "UNVERIFIED";
+  if (/may not be the originator|earliest .{0,30} found/i.test(src)) return "ESTIMATED";
   if (/at the latest|estimate|possibly|assumed/i.test(src)) return "ESTIMATED";
   if (/register of innovative drugs: data protection ends|orange book|protected (entities|chemical)|INVIMA ·|SRS El Salvador|INPADOC P(G25|GFP)|lapsed|MKLA|CSP register|Patent Register|Purple Book:/i.test(src)) return "OFFICIAL";
   if (/\+ ?\d+ years|filing|EPO family|EMA:|MRI:|first customs union|\(EPAR/i.test(src)) return "CALCULATED";
-  if (/^Library/i.test(src)) return "UNVERIFIED";
+  if (/^Library|^Latest component/i.test(src)) return "LIBRARY_ONLY";
   return f.state === "none" || f.state === "ended" ? "OFFICIAL" : "UNVERIFIED";
 }
 
@@ -90,7 +110,41 @@ export interface Blocker {
   note: string;
   /** Publication number that opens in PIT Patent Search. */
   link: string | null;
+  /** What kind of invention it claims (from claim 1 or the library note). */
+  category?: PatentCategory;
 }
+
+export type PatentCategory =
+  | "Compound"
+  | "Salt / polymorph"
+  | "Formulation"
+  | "Combination"
+  | "Medical use"
+  | "Dosage regimen"
+  | "Process"
+  | "Intermediate"
+  | "Device"
+  | "Other"
+  | "Not classified";
+
+/** The category of a patent from its claim-1 type label or the library's note (EN / TR words). */
+export function patentCategory(what: string): PatentCategory {
+  const t = what.toLocaleLowerCase("tr");
+  if (/compound|molek|molecul|\bapi\b|etken madde|bile[sş]ik/.test(t)) return "Compound";
+  if (/salt|crystal|kristal|polimorf|polymorph|tuz|amorf|amorph|solvat|hydrate|hidrat|sesquihydrate/.test(t)) return "Salt / polymorph";
+  if (/kombinasyon|combination/.test(t)) return "Combination";
+  if (/pozoloji|posology|dosage|dose|doz\b|doz |regimen|dozaj/.test(t)) return "Dosage regimen";
+  if (/form[üu]lasyon|formulation|composition|tablet|partik|particle|suspension|solution|injectable|enjekte/.test(t)) return "Formulation";
+  if (/medical use|for use|kullan[ıi]m|treat|tedavi|endikasyon|indication|use\b|method of treating|disease|syndrome|sendrom/.test(t)) return "Medical use";
+  if (/process|proses|y[öo]ntem|preparation|synthesis|sentez|manufactur|[üu]retim/.test(t)) return "Process";
+  if (/intermediate|ara [üu]r[üu]n/.test(t)) return "Intermediate";
+  if (/device|cihaz|pen\b|inhaler|applicator|enjekt[öo]r|syringe/.test(t)) return "Device";
+  if (/not read|restrictive patent|^$/.test(t)) return "Not classified";
+  return "Other";
+}
+
+/** Categories that bind every generic of the molecule; the others depend on the generic product. */
+const MOLECULE_WIDE: PatentCategory[] = ["Compound", "Salt / polymorph", "Combination"];
 
 export interface EntryRow {
   key: string;
@@ -122,6 +176,15 @@ export interface EntryRow {
   worstCase: { date: string | null; by: string };
   /** Rights PIT checked and found not to block here (lapsed, not validated …), with the reason. */
   cleared: string[];
+  /**
+   * Earliest potential launch from applicable, verified constraints only: the molecule patent,
+   * regulatory protection and in-force patents that bind every generic (compound, salt / polymorph,
+   * combination). verified: all of them verified; provisional: a date rests on library-only or
+   * estimated values; open: a critical value is unresolved — no date is given.
+   */
+  launch?: { date: string | null; status: "verified" | "provisional" | "open"; reason: string };
+  /** Research estimates: kept apart, never in the worst case or the launch date. */
+  estimates?: { what: string; date: string; basis: string }[];
 }
 
 /**
@@ -169,7 +232,7 @@ function decide(
   molName = "Molecule patent",
   /** Protections that decide when a generic may be marketed, instead of data protection (EU: market protection, orphan exclusivity). */
   market?: { f: Fact; name: string }[],
-): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved" | "counts" | "blockers" | "worstCase"> {
+): Pick<EntryRow, "best" | "worst" | "pending" | "future" | "unresolved" | "counts" | "blockers" | "worstCase" | "launch"> {
   const layer = (l: Layer) => all.filter((c) => (c.layer ?? "confirmed") === l);
   const others = layer("confirmed");
   const facts = [{ f: molecule, name: molName }, ...(market?.length ? market : [{ f: dp, name: "Data protection" }])];
@@ -238,6 +301,26 @@ function decide(
     .sort((a, b) => sortKey(b.end).localeCompare(sortKey(a.end)))
     // One application can belong to two restrictive families: listed once (latest end, first assessment).
     .filter((b, i, list) => list.findIndex((x) => x.id === b.id) === i);
+  for (const b of blockers) b.category = patentCategory(b.what);
+  // Earliest potential launch: only applicable, verified constraints.
+  const VERIFIED: Verification[] = ["OFFICIAL", "CALCULATED", "NOT_APPLICABLE"];
+  const critical = facts.map((x) => ({ ...x, v: verificationOf(x.f) }));
+  const unresolved = critical.filter((x) => x.f.state === "unknown" || ["REVIEW", "CONFLICTING", "SOURCE_UNAVAILABLE", "NO_RECORD"].includes(x.v));
+  const bindAll = blockers.filter((b) => b.status === "in-force" && b.category && MOLECULE_WIDE.includes(b.category));
+  const unclassified = blockers.filter((b) => b.status === "in-force" && b.category === "Not classified");
+  const launchDates = [
+    ...critical.filter((x) => x.f.state === "date" && x.f.date && sortKey(x.f.date) >= today).map((x) => ({ date: x.f.date!, by: x.name })),
+    ...bindAll.map((b) => ({ date: b.end, by: `${b.id} (${b.category})` })),
+  ].sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)));
+  const launch: EntryRow["launch"] = unresolved.length
+    ? { date: null, status: "open", reason: `Not determined: ${unresolved.map((x) => `${x.name.toLowerCase()} ${x.f.state === "unknown" ? "not verified" : x.v === "CONFLICTING" ? "conflicting" : x.v === "REVIEW" ? "needs review" : x.v === "NO_RECORD" ? "has no record here" : "source unavailable"}`).join("; ")}` }
+    : {
+        date: launchDates[0]?.date ?? null,
+        status: critical.every((x) => VERIFIED.includes(x.v) || x.f.state === "ended" && x.v !== "LIBRARY_ONLY") && !unclassified.length ? "verified" : "provisional",
+        reason: launchDates[0]
+          ? `${launchDates[0].by}${unclassified.length ? ` · ${unclassified.length} in-force patent(s) not classified` : ""}`
+          : `No running molecule patent, regulatory protection or molecule-wide patent${unclassified.length ? ` · ${unclassified.length} in-force patent(s) not classified` : ""}`,
+      };
   const own = facts.filter((x) => x.f.state === "date" && x.f.date && sortKey(x.f.date) >= today).map((x) => ({ date: x.f.date!, by: x.name }));
   const top = [...own, ...blockers.map((b) => ({ date: b.end, by: `${b.id} · ${b.what || "patent"}` }))].sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)))[0];
   return {
@@ -245,6 +328,7 @@ function decide(
     worst,
     blockers,
     worstCase: top ? { date: top.date, by: top.by } : { date: null, by: "Nothing found that would still block a generic" },
+    launch,
     pending: scenario("pending"),
     future: scenario("future"),
     unresolved: layer("unresolved").map((c) => `${c.reason}${c.date ? ` (would end ${/^\d{4}$/.test(c.date) ? c.date : formatDate(c.date)})` : ""}`),
@@ -493,6 +577,8 @@ export interface EntryInputs {
   usBlaFirst?: { date: string; name: string; exclusivity?: string | null; firstLicensure?: boolean } | null;
   /** Earliest known approval of the (single) substance anywhere, e.g. FDA or EMA. */
   firstApproval?: { date: string; name: string } | null;
+  /** UAE products matched in PIT's copy of the EDE directory (null: no dataset imported). */
+  aeProducts?: { count: number; earliest: { name: string; date: string } | null; datasetDate: string | null } | null;
   /** First licence in Türkiye (TİTCK list): product and date. */
   trFirst?: { date: string; name: string } | null;
 }
@@ -613,7 +699,7 @@ function familyOthers(
   return out;
 }
 
-export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst, usStatus, firstApproval }: EntryInputs): EntryRow[] {
+export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst, usStatus, firstApproval, aeProducts }: EntryInputs): EntryRow[] {
   const want = (k: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
@@ -659,14 +745,20 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     if (f.state === "date" || f.state === "none") return f;
     const bound = addMonths(firstApproval.date, 306);
     if (bound >= today) return f;
+    // A research estimate only: the value itself stays as the sources give it.
     return {
-      state: "ended",
-      date: null,
-      source: `No compound patent can still be in force: the substance was first approved ${formatDate(firstApproval.date)} (${firstApproval.name}); a compound patent is filed before the first approval and runs 20 years + 5 years extension (SPC / PTE) + 6 months paediatric, so it ended by ${formatDate(bound)}${f.state === "ended" ? " · library: expired" : ""}`,
+      ...f,
+      estimate: {
+        date: bound,
+        basis: `Substance first approved ${formatDate(firstApproval.date)} (${firstApproval.name}, earliest approval found); a compound patent filed before it would run at most 20 years + 5 years extension + 6 months paediatric`,
+      },
     };
   };
-  const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName, cleared: string[] = []) =>
-    rows.push({ key, country, label, molecule: firstAuthBound(molecule), dataProtection: dp, ...decide(firstAuthBound(molecule), dp, others, today, name), cleared });
+  const row = (key: string, country: string, label: string, molecule: Fact, dp: Fact, others: Cand[], name = molName, cleared: string[] = [], estimates: NonNullable<EntryRow["estimates"]> = []) => {
+    const m = firstAuthBound(molecule);
+    const est = [...(m.estimate ? [{ what: name, date: m.estimate.date, basis: m.estimate.basis }] : []), ...(dp.estimate ? [{ what: "Data protection", date: dp.estimate.date, basis: dp.estimate.basis }] : []), ...estimates];
+    rows.push({ key, country, label, molecule: m, dataProtection: dp, ...decide(m, dp, others, today, name), cleared, estimates: est });
+  };
   // What each library patent protects: claim 1 type when read, else the library's subject note.
   const labels = new Map(
     r.patents
@@ -704,7 +796,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const cu = [
       ema?.reference?.authorised ? { date: ema.reference.authorised, name: `EU: ${ema.reference.name}` } : null,
       mriFirst ? { date: mriFirst.date, name: `EU: ${mriFirst.name}` } : null,
-      trFirst ? { date: trFirst.date, name: `Türkiye: ${trFirst.name}` } : null,
+      trFirst ? { date: trFirst.date, name: `Türkiye: ${trFirst.name} — earliest TİTCK licence found, may not be the originator's first` } : null,
     ]
       .filter((x): x is { date: string; name: string } => !!x)
       .sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -783,6 +875,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       orphan: orphanFact,
       ...decide(molEu, dp, libraryOthers(r, "EU", mol, filings, { types, notGranted }), today, molName, marketFacts),
       cleared: [],
+      estimates: molEu.estimate ? [{ what: molName, date: molEu.estimate.date, basis: molEu.estimate.basis }] : [],
     });
   }
 
@@ -985,30 +1078,29 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     else if (molFam && pick(molFam).length)
       molecule = codes.map((c) => counterpartFact(pick(molFam).filter((a) => a.country === c), molName)).find(Boolean) ?? unknown("Not determined");
     else if (molFam && term(molFam))
+      // No national record found: not a date. The family's term is a research estimate only.
       molecule = {
-        state: "date",
-        date: term(molFam)!,
-        source: `${mol.ep}: no ${name} or GCC member in the EPO data (its coverage of these offices is incomplete) — a patent of this family there would end at the latest ${formatDate(term(molFam)!)} (filing + 20 years; a term extension for approval delay is not covered)`,
+        state: "unknown",
+        date: null,
+        source: `${mol.ep}: no ${name} or GCC member in the EPO data (its coverage of these offices is incomplete) — no ${name} record found`,
+        estimate: { date: term(molFam)!, basis: `If ${mol.ep}'s family had a ${name} / GCC patent, it would end at the latest ${formatDate(term(molFam)!)} (family filing + 20 years; no extension counted)` },
       };
     else molecule = unknown(family ? `${mol.ep}: no EPO family data` : `${name} / GCC data not loaded yet`);
     const others: Cand[] = codes.flatMap((c) => familyOthers(fams, restrictiveEps, c, pick, today, mol?.ep ?? null, labels));
-    // Restrictive families with no member visible here: possibly in force until the family's term.
+    // Restrictive families with no member found here: an EP family is not a patent in this country.
+    // Their terms are research estimates, not blockers.
+    const estimates: NonNullable<EntryRow["estimates"]> = [];
     for (const f of fams) {
       if (!restrictiveEps.has(f.ep) || pick(f).length) continue;
       const end = term(f);
       if (!end || end < today) continue;
-      others.push({
+      estimates.push({
+        what: `${f.ep} family (${labels.get(epKey(f.ep)) ?? "restrictive patent"})`,
         date: end,
-        reason: `${f.ep} family · ${name} filing not visible`,
-        layer: "unresolved",
-        statusUnknown: true,
-        id: `${f.ep.replace(/[A-Z]\d?$/, "")} family`,
-        link: f.ep,
-        what: labels.get(epKey(f.ep)) ?? "Restrictive patent",
-        note: `No ${name} or GCC member in the EPO data (coverage incomplete) — counted as possibly in force until the family's term; check the national register`,
+        basis: `No ${name} or GCC member found in the EPO data; if one exists it would end at the latest ${formatDate(end)} (family filing + 20 years)`,
       });
     }
-    row(key, key, name, molecule, dp, others);
+    row(key, key, name, molecule, dp, others, molName, [], estimates);
   };
   // The Gulf rows are always shown: without family data they still carry the rules and the bounds.
   if (want("SA"))
@@ -1018,15 +1110,23 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       ["SA", "GC"],
       unknown("At least 5 years from approval in Saudi Arabia — approval date not in PIT's sources (Regulations for the Protection of Confidential Commercial Information, 2005, art. 5)"),
     );
-  if (want("AE"))
-    gulf(
-      "AE",
-      "United Arab Emirates",
-      ["AE", "GC"],
-      unknown(
-        "UAE approval date not in PIT's sources (MOHAP / EDE registers not openly accessible). Two texts differ: Federal Law No. 11 of 2021 art. 62(2) protects submitted test data for up to 5 years from submission (official text, WIPO Lex); Ministerial Decree 321 of 2020 gives 8 years from UAE approval (secondary sources — the official text is behind an automated-access block)",
-      ),
-    );
+  if (want("AE")) {
+    const ede = aeProducts?.earliest ?? null;
+    gulf("AE", "United Arab Emirates", ["AE", "GC"], {
+      state: "unknown",
+      date: null,
+      source:
+        `Requires manual review: Ministerial Decree 321/2020 (8 years from UAE marketing approval; kept in force by Decree-Law 38/2024 art. 180(2) until its executive regulations) and Federal Law 11/2021 art. 62(2) (undisclosed test data, up to 5 years from submission) are different protections; Decree-Law 38/2024 art. 18 leaves the periods to regulations not yet issued. ` +
+        (aeProducts === null || aeProducts === undefined
+          ? "No official dataset imported yet: the first UAE authorisation is not known."
+          : aeProducts.count
+            ? `EDE directory: ${aeProducts.count} matching product(s); the earliest 'Registered On' found${ede ? ` (${ede.name}, ${formatDate(ede.date)})` : ""} is not assumed to be the originator's first UAE authorisation.`
+            : "EDE directory: no matching product found."),
+      ...(ede
+        ? { estimate: { date: addMonths(ede.date, 96), basis: `8 years (Decree 321/2020) from the earliest EDE 'Registered On' found — ${ede.name}, ${formatDate(ede.date)}; not verified as the originator's first UAE authorisation` } }
+        : {}),
+    });
+  }
 
   // Latin America — EPO family, per country with any member of the drug's patent families
   if (want("LA") && family?.length) {

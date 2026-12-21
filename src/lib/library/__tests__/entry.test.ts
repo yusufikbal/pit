@@ -498,13 +498,22 @@ describe("Gulf countries when the EPO data has no member there", () => {
     { ep: "EP3982971B1", us: [], canada: [], latin: [], saudi: [], pct: null, epFiling: "2021-02-17", spc: [], error: null },
   ] as never;
 
-  it("never reads 'no patent': the families' patents count as possibly in force until their term", () => {
+  it("no record found is not 'no patent' and not a date: family terms are research estimates only", () => {
     for (const key of ["SA", "AE"] as const) {
       const row = genericEntry({ record: r, today: "2026-12-16", regions: [key], family }).find((x) => x.key === key)!;
-      expect(row.molecule).toMatchObject({ state: "date", date: "2026-03-20" });
-      expect(row.molecule.source).toContain("at the latest");
-      expect(row.blockers[0]).toMatchObject({ id: "EP3982971 family", status: "assumed", end: "2041-02-17" });
-      expect(row.worstCase.date).toBe("2041-02-17");
+      expect(row.molecule).toMatchObject({ state: "unknown", date: null });
+      expect(verificationOf(row.molecule)).toBe("NO_RECORD");
+      expect(row.molecule.estimate?.date).toBe("2026-03-20");
+      // The EP family is not a patent here: no blocker, no worst-case date from it.
+      expect(row.blockers).toEqual([]);
+      expect(row.estimates?.map((e) => [e.what.split(" ")[0], e.date])).toEqual(
+        expect.arrayContaining([
+          ["Molecule", "2026-03-20"],
+          ["EP3982971B1", "2041-02-17"],
+        ]),
+      );
+      expect(row.launch?.status).toBe("open");
+      expect(row.launch?.date).toBeNull();
     }
   });
 });
@@ -541,17 +550,17 @@ describe("hybrid medicines (EPAR)", () => {
 });
 
 describe("molecule patent bounded by the first approval", () => {
-  it("no molecule patent identified, first approved 1989: no compound patent can still run", () => {
+  it("is a research estimate only: the library value stays, the launch is not decided by it", () => {
     const r: LibraryRecord = { ...record, title: "Leuprolid", ingredients: ["Leuprolid"], tr: { molecule: none, dataProtection: none }, eu: { molecule: none, dataProtection: none }, patents: [patent("EP2938332B1", "2033", "Formülasyon")] };
     const rows = genericEntry({ record: r, today: "2026-12-17", regions: ["TR", "EU"], firstApproval: { date: "1989-01-26", name: "FDA NDA 019732 LUPRON DEPOT" } });
     for (const row of rows) {
-      expect(row.molecule.state).toBe("ended");
-      expect(row.molecule.source).toMatch(/first approved 26\.01\.1989.*ended by 26\.07\.2014/);
-      expect(verificationOf(row.molecule)).toBe("CALCULATED");
+      expect(row.molecule.source).toMatch(/^Library/);
+      expect(verificationOf(row.molecule)).toBe("LIBRARY_ONLY");
+      expect(row.molecule.estimate).toMatchObject({ date: "2014-07-26" });
+      expect(row.estimates?.[0]).toMatchObject({ date: "2014-07-26" });
     }
-    // A recent first approval proves nothing: the library value stays.
     const recent = genericEntry({ record: r, today: "2026-12-17", regions: ["EU"], firstApproval: { date: "2015-01-01", name: "EMA X" } })[0];
-    expect(recent.molecule.source).toMatch(/^Library/);
+    expect(recent.molecule.estimate).toBeUndefined();
   });
 });
 
@@ -560,7 +569,14 @@ describe("Gulf rows without EPO family data", () => {
     const rows = genericEntry({ record, today: "2026-12-17", regions: ["AE", "SA"], family: [] as never });
     const ae = rows.find((x) => x.key === "AE")!;
     expect(ae).toBeTruthy();
-    expect(ae.dataProtection.source).toMatch(/Federal Law No\. 11 of 2021 art\. 62\(2\).*5 years/);
+    expect(ae.dataProtection.source).toMatch(/Requires manual review.*Decree 321\/2020.*Federal Law 11\/2021 art\. 62\(2\).*No official dataset imported/);
+    expect(verificationOf(ae.dataProtection)).toBe("REVIEW");
+    // With EDE products, the earliest registration found is only a research estimate.
+    const withEde = genericEntry({ record, today: "2026-12-17", regions: ["AE"], family: [] as never, aeProducts: { count: 2, earliest: { name: "OZEMPIC", date: "2019-05-01" }, datasetDate: "2026-12-20" } })[0];
+    expect(withEde.dataProtection.state).toBe("unknown");
+    expect(withEde.dataProtection.source).toMatch(/not assumed to be the originator's first UAE authorisation/);
+    expect(withEde.estimates?.find((e) => e.what === "Data protection")).toMatchObject({ date: "2027-05-01" });
+    expect(withEde.launch?.status).toBe("open");
     expect(rows.find((x) => x.key === "SA")).toBeTruthy();
   });
 });
