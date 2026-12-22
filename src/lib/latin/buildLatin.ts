@@ -20,6 +20,7 @@
  */
 import { addMonths, compareIso } from "../dates";
 import { EASTERN_EUROPE, LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
+import { pctKey } from "../epo/pctKey";
 import type { ISODate } from "../types";
 
 /** Regions PIT covers outside the EPO, each a set of patent authorities. */
@@ -38,7 +39,8 @@ export type RegionId = keyof typeof REGIONS;
 
 /** Kind codes of a grant publication: B (most offices); C for Canadian issued patents. */
 /** TR: T4 = Turkish translation of a granted European patent (validation), B = national grant. */
-const GRANT_KIND: Record<string, RegExp> = { CA: /^C/, US: /^(B\d?|E\d?|A)$/, TR: /^(B\d?|T[34])$/ };
+/** RU, UA, BY: C1 / C2 = granted patent; MD: B or C. */
+const GRANT_KIND: Record<string, RegExp> = { CA: /^C/, US: /^(B\d?|E\d?|A)$/, TR: /^(B\d?|T[34])$/, RU: /^C/, UA: /^C/, BY: /^C/, MD: /^[BC]/ };
 const isGrantKind = (country: string, kind: string | null) => !!kind && (GRANT_KIND[country] ?? /^B/).test(kind);
 
 export type LatinStatusCode =
@@ -220,12 +222,23 @@ function flagsOf(events: LegalEvent[]): LatinFlag[] {
   return out;
 }
 
+/** A PCT application among the priorities, written one way whatever the office's zero padding. */
+const pctPriority = (p: DocRef) => {
+  const k = p.country === "WO" && p.docNumber ? pctKey(p.docNumber) : null;
+  return k ? `WO:${k}` : null;
+};
+
 /** Priorities that link a member to others (the application itself counts when it claims no priority). */
 function prioritySet(m: FamilyMember): Set<string> {
-  const s = new Set(m.priorities.map(key).filter((k): k is string => !!k));
+  const s = new Set(m.priorities.map((p) => pctPriority(p) ?? key(p)).filter((k): k is string => !!k));
   if (s.size === 0) {
     const own = key(m.application);
     if (own) s.add(own);
+  }
+  // A PCT publication is the PCT application its national phases claim.
+  if (m.publication.country === "WO") {
+    const own = pctKey(`${m.application?.country ?? ""}${m.application?.docNumber ?? ""}`);
+    if (own) s.add(`WO:${own}`);
   }
   return s;
 }

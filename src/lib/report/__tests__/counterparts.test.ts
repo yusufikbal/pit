@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import type { FamilyMember, LegalEvent, PatentFamily } from "../../epo/familyParser";
+import { buildPatentReport, type ReportInput } from "../counterparts";
+import { reportHtml } from "../html";
+
+const ev = (code: string, description: string, date: string, ...text: string[]): LegalEvent => ({
+  code, country: "EP", description, date, influence: null, text: text.map((t) => `XX    1A  ${date}${code} ${description} ${t}`),
+});
+const PG25 = (cc: string, eff: string, why = "LAPSE BECAUSE OF FAILURE TO SUBMIT A TRANSLATION OF THE DESCRIPTION OR TO PAY THE FEE WITHIN THE PRESCRIBED TIME-LIMIT") =>
+  ev("PG25", "LAPSED IN A CONTRACTING STATE [ANNOUNCED VIA POSTGRANT INFORMATION FROM NATIONAL OFFICE TO EPO]", "2022-06-01", `Ref Country Code ${cc}`, `Free Format Text ${why}`, `Effective DATE ${eff}`);
+const PGFP = (cc: string, paid: string, year: number) =>
+  ev("PGFP", "ANNUAL FEE PAID TO NATIONAL OFFICE  [ANNOUNCED VIA POSTGRANT INFORMATION FROM NATIONAL OFFICE TO EPO]", "2026-10-01", `Ref Country Code ${cc}`, `Payment DATE ${paid}`, `Year of Fee Payment ${year}`);
+const WO = { country: "WO", docNumber: "2014IB64233", kind: "W", date: "2014-09-04" };
+const IN = { country: "IN", docNumber: "MU2013", kind: "A", date: "2013-09-13" };
+const m = (country: string, docNumber: string, kind: string, date: string, legal: LegalEvent[] = [], filed = "2014-09-04", priorities = [IN, WO]): FamilyMember => ({
+  familyId: "1", publication: { country, docNumber, kind, date }, application: { country, docNumber: `${country}${docNumber}`, kind: "A", date: filed }, priorities, legal,
+});
+const fam = (...members: FamilyMember[]): PatentFamily => ({ totalResultCount: members.length, legalRequested: true, members });
+const run = (family: PatentFamily, extra: Partial<ReportInput> = {}) =>
+  buildPatentReport({
+    input: "EP3043773B1", note: "Formulation", givenYear: "2034", anchor: { country: "EP", docNumber: "3043773" }, family,
+    register: { code: "NO_OPPOSITION_FILED", epoText: null, title: "T", applicant: "A" }, biblio: null, today: "2026-12-22", ...extra,
+  });
+const line = (r: ReturnType<typeof run>, cc: string) => r.countries.find((c) => c.code === cc)!.lines[0];
+const EA_LAPSE = "LAPSE OF A EURASIAN PATENT DUE TO NON-PAYMENT OF RENEWAL FEES WITHIN THE TIME LIMIT IN THE FOLLOWING DESIGNATED STATE(S)";
+
+describe("counterparts report", () => {
+  const wo: FamilyMember = { ...m("WO", "2015036902", "A1", "2015-03-19", [], "2014-09-04", [IN]), application: { country: "IB", docNumber: "2014064233", kind: "W", date: "2014-09-04" } };
+  const ep = (legal: LegalEvent[]) => [m("EP", "3043773", "A1", "2016-07-20", legal), m("EP", "3043773", "B1", "2021-06-30", legal)];
+
+  it("covers the 23 countries in the order asked", () => {
+    const r = run(fam(wo, ...ep([])));
+    expect(r.countries.map((c) => c.code).join(" ")).toBe("CA GT BZ HN SV NI CR PA PL CZ SK HU RO BG HR SI EE LV LT UA MD BY RU");
+    expect(r.expires).toBe("2034-09-04");
+  });
+
+  it("EP states: fee paid, never validated, lapsed after validation, translation only, no report", () => {
+    const r = run(
+      fam(
+        wo,
+        ...ep([PGFP("PL", "20260820", 13), PG25("BG", "20210930"), PGFP("CZ", "20230820", 10), PG25("CZ", "20240904", "LAPSE BECAUSE OF NON-PAYMENT OF DUE FEES")]),
+        m("LT", "3043773", "T", "2021-09-27"),
+      ),
+    );
+    expect(line(r, "PL")).toMatchObject({ state: "in-force", expires: "2034-09-04", fee: { date: "2026-08-20", year: 13 } });
+    expect(line(r, "BG")).toMatchObject({ state: "ended", label: "Valide edilmedi", expires: null });
+    expect(line(r, "CZ")).toMatchObject({ state: "ended", label: "Düştü", endedOn: "2024-09-04" });
+    expect(line(r, "LT")).toMatchObject({ state: "granted", label: "Valide edildi" });
+    expect(line(r, "HU")).toMatchObject({ state: "unconfirmed" });
+    // Filed in 2014: before the Moldovan validation agreement and the EPC accession.
+    expect(line(r, "MD").state).toBe("none");
+  });
+
+  it("unitary effect covers its states only", () => {
+    const u = ev("U07", "UNITARY EFFECT REGISTERED", "2025-04-01", "Designated State(s) AT BE BG DE DK EE FI FR IT LT LU LV MT NL PT RO SE SI");
+    const r = run(fam(wo, ...ep([u])));
+    for (const cc of ["BG", "EE", "LV", "LT", "RO", "SI"]) expect(line(r, cc)).toMatchObject({ state: "in-force", route: "Üniter patent (UP)" });
+    for (const cc of ["PL", "CZ", "SK", "HU", "HR"]) expect(line(r, cc).state).toBe("unconfirmed");
+  });
+
+  it("Eurasian patent: a lapse in other states does not end it in Russia", () => {
+    const ea = m("EA", "201690001", "B1", "2019-01-31", [ev("MM4A", EA_LAPSE, "2020-08-31", "Designated state(s): AM AZ BY KZ KG TJ TM")]);
+    const r = run(fam(wo, ...ep([]), ea));
+    expect(line(r, "RU")).toMatchObject({ state: "granted", expires: "2034-09-04" });
+    expect(line(r, "BY")).toMatchObject({ state: "ended", endedOn: "2020-08-31" });
+  });
+
+  it("national members: granted UA (C2), refused, published only; related filings kept apart", () => {
+    const other = { country: "WO", docNumber: "2017IB00001", kind: "W", date: "2017-06-01" };
+    const r = run(
+      fam(wo, ...ep([]), m("UA", "116793", "C2", "2018-05-10"), m("GT", "201600050", "A", "2018-01-01"), m("CA", "3000000", "A1", "2018-01-01", [], "2017-06-01", [other])),
+    );
+    expect(line(r, "UA")).toMatchObject({ state: "granted", expires: "2034-09-04" });
+    expect(line(r, "GT")).toMatchObject({ state: "unconfirmed" });
+    const ca = r.countries.find((c) => c.code === "CA")!;
+    expect(ca.lines[0].state).toBe("none");
+    expect(ca.lines[0].notes[0]).toMatch(/13\.03\.2016/); // priority + 30 months
+    expect(ca.related).toHaveLength(1);
+  });
+
+  it("revoked EP ends every EP-based right; pending EP is pending", () => {
+    const reg = (code: "FINALLY_REVOKED" | "UNDER_EXAMINATION") => ({ register: { code, epoText: null, title: null, applicant: null } });
+    expect(line(run(fam(wo, ...ep([PGFP("PL", "20260820", 13)])), reg("FINALLY_REVOKED")), "PL")).toMatchObject({ state: "ended", label: "Kesin olarak iptal edildi" });
+    expect(line(run(fam(wo, ep([])[0]), reg("UNDER_EXAMINATION")), "PL")).toMatchObject({ state: "pending" });
+  });
+
+  it("WO without a regional phase: national-phase deadlines from the registry", () => {
+    const pr = { country: "IN", docNumber: "2023", kind: "A", date: "2023-11-24" };
+    const r = run(fam(m("WO", "2025109499", "A1", "2025-05-30", [], "2024-11-22", [pr])), { anchor: { country: "WO", docNumber: "2025109499" }, register: null });
+    expect(r.expires).toBe("2044-11-22");
+    expect(line(r, "CA")).toMatchObject({ state: "none" });
+    expect(line(r, "CA").notes.join(" ")).toMatch(/24\.05\.2026.*henüz yayımlanmamış/);
+    expect(line(r, "PL").notes[0]).toMatch(/EP bölgesel aşama süresi 24\.06\.2026/);
+  });
+
+  it("WO number: its national phases are direct counterparts", () => {
+    const r = run(fam(wo, m("CA", "2923893", "A1", "2015-03-19"), ...ep([PGFP("PL", "20260820", 13)])), { anchor: { country: "WO", docNumber: "2015036902" } });
+    expect(r.ep).toBe("EP3043773B1");
+    expect(line(r, "CA").application).toMatch(/CA/);
+    expect(r.countries[0].related).toHaveLength(0);
+    expect(line(r, "PL").state).toBe("in-force");
+  });
+
+  it("renders one self-contained, escaped page", () => {
+    const r = run(fam(wo, ...ep([])), { note: "<img src=x onerror=alert(1)>" });
+    const html = reportHtml([r, { ...r, error: "x", countries: [] }], { createdAt: "22.12.2026" });
+    expect(html).not.toMatch(/<img/);
+    expect(html).not.toMatch(/(src|href)="https?:\/\/(?!worldwide\.espacenet)/);
+    expect((html.match(/<article/g) ?? []).length).toBe(23);
+  });
+});

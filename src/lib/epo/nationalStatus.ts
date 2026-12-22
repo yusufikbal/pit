@@ -34,10 +34,12 @@ export function nationalStatus(fam: PatentFamily, epDocNumber: string, country: 
       const key = `${e.code}|${e.date}|${all}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (e.code === "PGFP") {
+      const desc = (e.description ?? "").toUpperCase();
+      // Validation states (e.g. Moldova before June 2026) report with codes of their own: read by description too.
+      if (e.code === "PGFP" || /^ANNUAL FEE PAID\b/.test(desc)) {
         const year = /Year of Fee Payment\s+(\d+)/i.exec(all)?.[1];
         fees.push({ date: iso(/Payment DATE\s+(\d{8})/i.exec(all)?.[1]) ?? e.date, year: year ? Number(year) : null });
-      } else if (e.code === "PG25") {
+      } else if (e.code === "PG25" || /^LAPSED IN A (CONTRACTING|VALIDATION|EXTENSION) STATE\b/.test(desc)) {
         lapses.push({ date: iso(/Effective DATE\s+(\d{8})/i.exec(all)?.[1]) ?? e.date, text: all });
       }
     }

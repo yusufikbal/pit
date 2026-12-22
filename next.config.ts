@@ -17,6 +17,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The downloadable report embeds the site's fonts: ship them with that function.
+  outputFileTracingIncludes: { "/api/report/counterparts": ["./public/fonts/hanken-*.woff2"] },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
