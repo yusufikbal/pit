@@ -13,6 +13,10 @@ on:
         description: "PDF pages to print (e.g. 48 or 47-49)"
         required: false
         default: ""
+      find:
+        description: "Regular expression: print the page text around its matches"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
         env:
           URL: ${{ inputs.url }}
           PAGES: ${{ inputs.pages }}
+          FIND: ${{ inputs.find }}
         run: |
           set -u
           UA="PITdata-research/1.0 (+https://pitdata.vercel.app)"
@@ -43,6 +48,9 @@ jobs:
               echo "== Text of pages $first-$last"; pdftotext -layout -f "$first" -l "$last" body.bin - | head -400
             fi
           else
+            if [ -n "$FIND" ]; then
+              echo "== Matches"; python3 -c 'import os,re,html;t=open("body.bin",encoding="utf-8",errors="replace").read();t=re.sub(r"\s+"," ",html.unescape(re.sub(r"<[^>]+>"," ",t)));[print("..."+t[max(0,m.start()-80):m.end()+160]) for m in list(re.finditer(os.environ["FIND"],t))[:60]]'
+            fi
             echo "== Document links"; grep -oiE 'href="[^"]*\.(pdf|docx?|xlsx|csv)[^"]*"' body.bin | sort -u | head -40 || true
             echo "== Body (text, first 3000 chars)"; head -c 3000 body.bin | sed 's/<[^>]*>/ /g' | tr -s ' \n' || true
           fi
