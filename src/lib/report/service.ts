@@ -1,6 +1,4 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { loadPatentRegister } from "../canada/patentRegisterStore";
 import { todayIso } from "../dates";
 import { opsGet } from "../epo/client";
@@ -48,10 +46,13 @@ async function patient<T>(stopAt: number, call: () => Promise<T>): Promise<T> {
   }
 }
 
-async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, stopAt: number): Promise<PatentReport> {
+/** Register readings of other family EPs per patent (each costs a Register request). */
+const MAX_FAMILY_EPS = 4;
+
+async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, stopAt: number, listed: Set<string>): Promise<PatentReport> {
   const failed = (error: string): PatentReport => ({
     input: w.number, note: w.note, givenYear: w.year, number: w.number, title: null, applicant: null, priority: null, filed: null, granted: null, expires: null, wo: null, ep: null,
-    epStatus: { label: "", tone: "unknown", detail: null }, unitary: null, otherEps: [], countries: [], error,
+    epStatus: { label: "", tone: "unknown", detail: null }, familyEps: [], pctNote: null, countries: [], error,
   });
   try {
     const num = normalizeAnyNumber(w.number);
@@ -64,10 +65,18 @@ async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, 
           (e) => (console.warn("[PIT] report: register", epDoc, (e as Error).message), null),
         )
       : null;
+    // The other EPs of the INPADOC family, except those the list already has as entries of their own.
+    const docs = [...new Set(family.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber).map((m) => m.publication.docNumber!))].filter((n) => n !== epDoc && !listed.has(n));
+    const familyEps: NonNullable<ReportInput["familyEps"]> = [];
+    for (const [i, doc] of docs.entries())
+      familyEps.push({
+        doc,
+        register: i >= MAX_FAMILY_EPS ? null : await patient(stopAt, () => getPatent(normalizePatentNumber(`EP${doc}`), `EP${doc}`)).then((r) => ({ code: r.status.code }), () => null),
+      });
     const biblio = register?.title
       ? null
       : await patient(stopAt, () => opsGet(`/rest-services/published-data/publication/epodoc/${encodeURIComponent(num.epodoc)}/biblio`, "application/xml")).then((r) => readBiblio(r.body), () => null);
-    return buildPatentReport({ input: num.display, note: w.note, givenYear: w.year, anchor, family, register, biblio, hcListed, today });
+    return buildPatentReport({ input: num.display, note: w.note, givenYear: w.year, anchor, family, register, biblio, familyEps, hcListed, today });
   } catch (e) {
     if (e instanceof InvalidPatentNumberError) return failed("Patent numarası okunamadı.");
     if (e instanceof EpoError) return failed(e.code === "PATENT_NOT_FOUND" ? "Bu numara EPO aile verisinde bulunamadı." : e.code === "RATE_LIMIT_EXCEEDED" || e.code === "TIMEOUT" ? "EPO şu an yoğun. Bir dakika sonra dosyayı yeniden indirin." : e.message);
@@ -90,33 +99,24 @@ export async function buildReports(wanted: Wanted[]): Promise<PatentReport[]> {
     if (b && !e.brands.includes(b)) e.brands.push(b);
     hc.set(p.patent, e);
   }
+  const listed = new Set(
+    wanted.flatMap((w) => {
+      try {
+        const n = normalizeAnyNumber(w.number);
+        return n.country === "EP" ? [n.number] : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
   const out: PatentReport[] = new Array(wanted.length);
   let next = 0;
   const worker = async () => {
     while (next < wanted.length) {
       const i = next++;
-      out[i] = await one(wanted[i], hc, today, stopAt);
+      out[i] = await one(wanted[i], hc, today, stopAt, listed);
     }
   };
   await Promise.all([worker(), worker()]);
   return out;
-}
-
-/** The site's typeface as data URIs, so the file looks the same without PIT (system font if not readable). */
-export async function embeddedFonts(): Promise<string> {
-  const dir = path.join(process.cwd(), "public", "fonts");
-  const RANGE = { latin: "U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DC,U+2000-206F,U+20AC,U+2122", "latin-ext": "U+0100-02BA,U+1E00-1E9F" } as const;
-  try {
-    const faces = await Promise.all(
-      (["latin", "latin-ext"] as const).flatMap((set) =>
-        ([400, 500, 600] as const).map(async (w) => {
-          const b = await readFile(path.join(dir, `hanken-${set}-${w}.woff2`));
-          return `@font-face{font-family:"Hanken Grotesk";font-weight:${w};src:url(data:font/woff2;base64,${b.toString("base64")}) format("woff2");unicode-range:${RANGE[set]}}`;
-        }),
-      ),
-    );
-    return faces.join("");
-  } catch {
-    return "";
-  }
 }

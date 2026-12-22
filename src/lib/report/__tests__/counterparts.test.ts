@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FamilyMember, LegalEvent, PatentFamily } from "../../epo/familyParser";
-import { buildPatentReport, type ReportInput } from "../counterparts";
-import { reportHtml } from "../html";
+import { buildPatentReport, reportRows, type ReportInput } from "../counterparts";
 
 const ev = (code: string, description: string, date: string, ...text: string[]): LegalEvent => ({
   code, country: "EP", description, date, influence: null, text: text.map((t) => `XX    1A  ${date}${code} ${description} ${t}`),
@@ -101,11 +100,27 @@ describe("counterparts report", () => {
     expect(line(r, "PL").state).toBe("in-force");
   });
 
-  it("renders one self-contained, escaped page", () => {
-    const r = run(fam(wo, ...ep([])), { note: "<img src=x onerror=alert(1)>" });
-    const html = reportHtml([r, { ...r, error: "x", countries: [] }], { createdAt: "22.12.2026" });
-    expect(html).not.toMatch(/<img/);
-    expect(html).not.toMatch(/(src|href)="https?:\/\/(?!worldwide\.espacenet)/);
-    expect((html.match(/<article/g) ?? []).length).toBe(23);
+  it("rows: no empty or never-validated countries; INPADOC family members counted with the rest", () => {
+    const other = { country: "WO", docNumber: "2017IB00001", kind: "W", date: "2017-06-01" };
+    const f = fam(
+      wo, ...ep([PGFP("PL", "20260820", 13), PG25("BG", "20210930")]), m("UA", "116793", "A", "2017-01-01"), m("UA", "116793", "C2", "2018-05-10"),
+      m("CA", "3000000", "A1", "2018-01-01", [], "2017-06-01", [other]), m("EP", "3999999", "A1", "2018-01-01", [], "2017-06-01", [other]),
+    );
+    const rows = reportRows(run(f));
+    const names = rows.map((r) => r.country);
+    for (const gone of ["Guatemala", "Belize", "Panama", "Bulgaristan", "Belarus"]) expect(names).not.toContain(gone);
+    expect(rows.find((r) => r.country === "Kanada")).toMatchObject({ number: "CA3000000A1", family: true });
+    expect(rows.find((r) => r.country === "Ukrayna")).toMatchObject({ number: "UA116793C2", family: false, status: "Tescilli", date: "04.09.2034" });
+    // A granted EP of the family gets rows from its own Register status; ended ones get none.
+    const granted = fam(...f.members, m("EP", "3999999", "B1", "2020-01-01", [], "2017-06-01", [other]));
+    const live = reportRows(run(granted, { familyEps: [{ doc: "3999999", register: { code: "NO_OPPOSITION_FILED" } }] }));
+    expect(live.filter((r) => r.country === "Polonya")).toMatchObject([{ family: false, status: "Yürürlükte" }, { family: true, number: "EP3999999B1", status: "Teyit edilmedi", date: "01.06.2037" }]);
+    // A pending one is named in the heading only.
+    const pending = run(f, { familyEps: [{ doc: "3999999", register: { code: "UNDER_EXAMINATION" } }] });
+    expect(reportRows(pending)).toHaveLength(rows.length);
+    expect(pending.familyEps[0].label).toBe("Başvuru incelemede");
+    const dead = run(f, { familyEps: [{ doc: "3999999", register: { code: "APPLICATION_WITHDRAWN" } }] });
+    expect(reportRows(dead)).toHaveLength(rows.length);
+    expect(dead.familyEps).toEqual([{ number: "EP3999999A1", label: "Başvuru geri çekildi" }]);
   });
 });

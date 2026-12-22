@@ -17,8 +17,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // The downloadable report embeds the site's fonts: ship them with that function.
-  outputFileTracingIncludes: { "/api/report/counterparts": ["./public/fonts/hanken-*.woff2"] },
+  // The PDF report embeds Noto Sans (Turkish letters): ship the files with that function.
+  outputFileTracingIncludes: { "/api/report/counterparts": ["./public/fonts/NotoSans-*.ttf"] },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

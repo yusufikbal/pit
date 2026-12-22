@@ -30,9 +30,6 @@ export interface RightLine {
   fee: { date: ISODate | null; year: number | null } | null;
   spc: string | null;
   notes: string[];
-  /** EPO records the status was read from, as published. */
-  evidence: string[];
-  link: string | null;
 }
 
 export interface CountryReport {
@@ -40,7 +37,7 @@ export interface CountryReport {
   name: string;
   group: "CA" | "CAM" | "EEU";
   lines: RightLine[];
-  /** Members of the extended family that are not the same filing (may cover other subject-matter). */
+  /** Other members of the INPADOC family: not the same filing (may cover other subject-matter). */
   related: RightLine[];
 }
 
@@ -60,8 +57,10 @@ export interface PatentReport {
   /** EP publication the EP-based rights are read from (the regional phase for a WO number). */
   ep: string | null;
   epStatus: { label: string; tone: "live" | "pending" | "ended" | "unknown"; detail: string | null };
-  unitary: string | null;
-  otherEps: string[];
+  /** Other EP patents / applications of the INPADOC family, with their status when it was read. */
+  familyEps: { number: string; label: string | null }[];
+  /** The PCT national-phase time limits are open or ended less than 18 months ago: entries may not be published yet. */
+  pctNote: string | null;
   countries: CountryReport[];
   error: string | null;
 }
@@ -109,28 +108,20 @@ const NATIONAL: Record<LatinStatusCode, { state: RightState; label: string }> = 
   withdrawn: { state: "ended", label: "Geri çekildi / terk edildi" },
   lapsed: { state: "ended", label: "Düştü" },
   "grant-cancelled": { state: "ended", label: "Tescili iptal edildi" },
-  undetermined: { state: "unconfirmed", label: "Başvuru var — sonucu belirsiz" },
-  published: { state: "unconfirmed", label: "Başvuru yayımlandı — sonucu bilinmiyor" },
+  undetermined: { state: "unconfirmed", label: "Başvuru (belirsiz)" },
+  published: { state: "unconfirmed", label: "Başvuru (belirsiz)" },
 };
 
+const NEVER_VALIDATED = "Valide edilmedi";
+const EP_ROUTE = "Avrupa patenti (EP)";
 const ORDER: RightState[] = ["in-force", "granted", "pending", "window", "unconfirmed", "ended", "none"];
-const espacenet = (n: string) => `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(n)}`;
 const d = (x: ISODate | null | undefined) => (x ? formatDate(x) : "tarihi yazmayan");
 const upper = (e: LegalEvent) => (e.description ?? "").toUpperCase();
 const pubNo = (m: FamilyMember) => `${m.publication.country}${m.publication.docNumber}${m.publication.kind ?? ""}`;
 
 const empty = (state: RightState, label: string, route: string, notes: string[]): RightLine => ({
-  state, label, route, numbers: [], application: null, filed: null, granted: null, expires: null, endedOn: null, fee: null, spc: null, notes, evidence: [], link: null,
+  state, label, route, numbers: [], application: null, filed: null, granted: null, expires: null, endedOn: null, fee: null, spc: null, notes,
 });
-
-/** One event as evidence: date, code, description and the free text the office added. */
-export function eventLine(e: LegalEvent): string {
-  const extra = e.text
-    .map((t) => (e.description && t.includes(e.description) ? t.slice(t.indexOf(e.description) + e.description.length) : t).replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join(" · ");
-  return `${d(e.date)} · ${e.code}${e.description ? ` ${e.description}` : ""}${extra ? ` — ${extra}` : ""}`.slice(0, 420);
-}
 
 /** Two-letter codes of `known` written in the event's text (the description itself is left out). */
 function statesIn(e: LegalEvent, known: string[]): string[] {
@@ -184,8 +175,6 @@ function nationalLine(a: LatinApplication, route: string, today: ISODate): Right
     fee: null,
     spc: null,
     notes,
-    evidence: a.events.slice(-4).reverse().map(eventLine),
-    link: a.espacenetUrl,
   };
 }
 
@@ -196,7 +185,6 @@ function eurasianLine(a: LatinApplication, cc: string, name: string, today: ISOD
   const lapses = a.events.filter((e) => perState(e) && /LAPSE|NON[- ]?PAYMENT|CEASE|TERMINAT/.test(upper(e)));
   const status = deriveStatus(rest, a.publications, "EA");
   const line = nationalLine({ ...a, status, termEnd: a.termEnd ?? termFromFiling(a), lastEvent: rest.at(-1) ?? null }, "Avrasya patenti (EA)", today);
-  line.evidence = [...lapses.slice(-3).reverse(), ...rest.slice(-3).reverse()].map(eventLine);
   if (line.state === "ended") return line;
   const here = lapses.filter((e) => statesIn(e, EAPC_STATES).includes(cc)).at(-1);
   const silent = lapses.filter((e) => !statesIn(e, EAPC_STATES).length).at(-1);
@@ -211,12 +199,11 @@ const termFromFiling = (a: LatinApplication) => (a.filingDate ? addMonths(a.fili
 /** The EP patent (or its regional phase) in one EPC / validation state. */
 function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today: ISODate): RightLine | null {
   const base: RightLine = {
-    ...empty("unconfirmed", "", "Avrupa patenti (EP)", []),
+    ...empty("unconfirmed", "", EP_ROUTE, []),
     numbers: [{ number: ep.number, date: ep.granted }],
     filed: ep.filed,
     granted: ep.granted,
     expires: ep.term,
-    link: espacenet(`EP${ep.doc}`),
   };
   const since = EPC_SINCE[cc];
   if (!since || !ep.filed) return null;
@@ -229,13 +216,12 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
     const asked = req.filter((e) => statesIn(e, ["MD"]).length).at(-1);
     const reported = nationalStatus(fam, ep.doc, cc, ep.granted).state !== "no-report" || fam.members.some((m) => m.publication.country === "MD" && /^T/.test(m.publication.kind ?? ""));
     if (!asked && !reported)
-      return { ...base, ...empty("none", "Karşılık bulunamadı", "Avrupa patenti (EP)", ["EP başvurusu Moldova'yı yalnızca validasyon talebiyle kapsayabilir; EPO verisinde Moldova için validasyon talebi görünmüyor."]) };
-    if (asked) base.evidence.push(eventLine(asked));
+      return { ...base, ...empty("none", "Karşılık bulunamadı", EP_ROUTE, ["EP başvurusu Moldova'yı yalnızca validasyon talebiyle kapsayabilir; EPO verisinde Moldova için validasyon talebi görünmüyor."]) };
   } else if (ep.filed < since) return null;
 
   if (!ep.granted) {
     if (ep.tone === "unknown") return { ...base, label: "EP durumu alınamadı", notes: ["EP Register durumu okunamadı."] };
-    return { ...base, state: "pending", label: "EP başvurusu sürüyor", notes: [`EP tescil edilirse ${name} için validasyon yapılabilir. Süre: EP başvuru tarihi + 20 yıl.`] };
+    return { ...base, state: "pending", label: "Başvuru (EP)", notes: [`EP tescil edilirse ${name} için validasyon yapılabilir. Süre: EP başvuru tarihi + 20 yıl.`] };
   }
   if (base.expires && base.expires < today) return { ...base, state: "ended", label: "Süresi doldu", endedOn: base.expires, expires: null };
 
@@ -246,18 +232,16 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
   const up = ep.unitary;
   const covered = !!up && (up.states.length ? up.states.includes(cc) : !!UP_SINCE[cc] && !!up.registeredOn && up.registeredOn >= UP_SINCE[cc]);
   if (up && covered && up.endedOn)
-    return { ...base, state: "ended", label: "Üniter patent sona erdi", route: "Üniter patent (UP)", endedOn: up.endedOn, expires: null, evidence: [eventLine(up.event)] };
+    return { ...base, state: "ended", label: "Üniter patent sona erdi", route: "Üniter patent (UP)", endedOn: up.endedOn, expires: null };
   if (up && covered)
-    return { ...base, state: "in-force", label: "Yürürlükte (üniter patent)", route: "Üniter patent (UP)", notes: [`Üniter etki ${d(up.registeredOn)} tarihinde tescil edildi ve ${name} ülkesini kapsıyor. Yıllık ücretler EPO'ya merkezi olarak ödenir.`], evidence: [eventLine(up.event)] };
+    return { ...base, state: "in-force", label: "Yürürlükte (UP)", route: "Üniter patent (UP)", notes: [`Üniter etki ${d(up.registeredOn)} tarihinde tescil edildi ve ${name} ülkesini kapsıyor. Yıllık ücretler EPO'ya merkezi olarak ödenir.`] };
 
-  const own = ep.events.filter((e) => new RegExp(`Ref Country Code\\s+${cc}\\b`).test(e.text.join(" ")));
-  base.evidence.push(...own.slice(-4).reverse().map(eventLine));
   const st = nationalStatus(fam, ep.doc, cc, ep.granted);
   const docs = fam.members.filter((m) => m.publication.country === cc && /^T/.test(m.publication.kind ?? "") && relationOf(m, ep.members) === "direct");
   if (docs.length) base.numbers = [...base.numbers, ...docs.map((m) => ({ number: pubNo(m), date: m.publication.date }))];
   if (st.state === "lapsed")
     return st.neverValidated && !docs.length
-      ? { ...base, state: "ended", label: "Valide edilmedi", endedOn: st.date, expires: null, notes: ["Çeviri sunulmadığı veya ücret ödenmediği için EP bu ülkede hüküm doğurmamış."] }
+      ? { ...base, state: "ended", label: NEVER_VALIDATED, endedOn: st.date, expires: null, notes: ["Çeviri sunulmadığı veya ücret ödenmediği için EP bu ülkede hüküm doğurmamış."] }
       : { ...base, state: "ended", label: "Düştü", endedOn: st.date, expires: null, notes: ["Ulusal ofis, patentin düştüğünü EPO'ya bildirmiş."] };
   if (st.state === "in-force")
     return { ...base, state: "in-force", label: "Yürürlükte", fee: { date: st.date, year: st.feeYear }, notes: ["Ulusal ofis, yıllık ücretin ödendiğini EPO'ya bildirmiş."] };
@@ -266,7 +250,7 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
   return {
     ...base,
     state: "unconfirmed",
-    label: "Validasyon teyit edilmedi",
+    label: "Teyit edilmedi",
     notes: [
       `EP tescilli ama ${name} için validasyon, ücret veya düşme bildirimi EPO verisinde yok; ulusal sicilden bakılmalı.`,
       ...(recent ? [`EP yeni tescil edildi (${d(ep.granted)}); genel validasyon süresi tescilden itibaren 3 aydır ve ulusal bildirimler gecikebilir.`] : []),
@@ -296,9 +280,38 @@ export interface ReportInput {
   /** EP Register reading of `ep` (null when it could not be read). */
   register: { code: LegalStatusCode; epoText: string | null; title: string | null; applicant: string | null } | null;
   biblio: { title: string | null; applicant: string | null } | null;
+  /** Other EP members of the family with their Register reading (null: not read). */
+  familyEps?: { doc: string; register: { code: LegalStatusCode } | null }[];
   /** Canadian patent number → expiry in the Health Canada Patent Register. */
   hcListed?: Map<string, { expires: string | null; brands: string[] }>;
   today: ISODate;
+}
+
+function epBasis(fam: PatentFamily, doc: string, register: { code: LegalStatusCode } | null): EpBasis {
+  const members = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === doc);
+  const seen = new Set<string>();
+  const events = members
+    .flatMap((m) => m.legal)
+    .filter((e) => {
+      const k = `${e.code}|${e.date}|${e.text.join(" ")}`;
+      return seen.has(k) ? false : (seen.add(k), true);
+    })
+    .sort((a, b) => compareIso(a.date, b.date));
+  const grant = members.filter((m) => /^B/.test(m.publication.kind ?? "")).sort((a, b) => compareIso(a.publication.date, b.publication.date));
+  const filed = termReference(members, "EP").date;
+  const st = register ? EP_LABEL[register.code] : undefined;
+  return {
+    doc,
+    number: `EP${doc}${grant.at(-1)?.publication.kind ?? members.at(-1)?.publication.kind ?? ""}`,
+    members,
+    events,
+    filed,
+    granted: grant[0]?.publication.date ?? null,
+    term: filed ? addMonths(filed, 240) : null,
+    tone: st?.tone ?? (grant.length ? "live" : "unknown"),
+    label: st?.label ?? (grant.length ? "Tescilli" : "Durumu okunamadı"),
+    unitary: unitaryOf(events),
+  };
 }
 
 /** The EP publication number (digits) behind the EP-based rights: the EP itself, or the WO's regional phase. */
@@ -317,35 +330,9 @@ export function buildPatentReport(x: ReportInput): PatentReport {
   const woMember = anchor.country === "WO" ? own[0] : fam.members.find((m) => m.publication.country === "WO" && relationOf(m, own) === "direct");
   const wo = woMember && priority ? { number: `WO${woMember.publication.docNumber}`, priority, filed: woMember.application?.date ?? null } : null;
 
-  // EP basis
   const epDoc = epDocOf(fam, anchor);
-  let ep: EpBasis | null = null;
-  if (epDoc) {
-    const members = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === epDoc);
-    const seen = new Set<string>();
-    const events = members
-      .flatMap((m) => m.legal)
-      .filter((e) => {
-        const k = `${e.code}|${e.date}|${e.text.join(" ")}`;
-        return seen.has(k) ? false : (seen.add(k), true);
-      })
-      .sort((a, b) => compareIso(a.date, b.date));
-    const grant = members.filter((m) => /^B/.test(m.publication.kind ?? "")).sort((a, b) => compareIso(a.publication.date, b.publication.date));
-    const epFiled = termReference(members, "EP").date;
-    const st = x.register ? EP_LABEL[x.register.code] : undefined;
-    ep = {
-      doc: epDoc,
-      number: `EP${epDoc}${grant.at(-1)?.publication.kind ?? members.at(-1)?.publication.kind ?? ""}`,
-      members,
-      events,
-      filed: epFiled,
-      granted: grant[0]?.publication.date ?? null,
-      term: epFiled ? addMonths(epFiled, 240) : null,
-      tone: st?.tone ?? (grant.length ? "live" : "unknown"),
-      label: st?.label ?? (grant.length ? "Tescilli" : "Durumu okunamadı"),
-      unitary: unitaryOf(events),
-    };
-  }
+  const ep = epDoc ? epBasis(fam, epDoc, x.register) : null;
+  const others = (x.familyEps ?? []).map((f) => ({ doc: f.doc, basis: f.register ? epBasis(fam, f.doc, f.register) : null }));
 
   const national = (["canada", "latin", "east"] as const).flatMap((r) => {
     const b = buildLatinResult(fam, x.input, anchor, new Date(`${today}T00:00:00Z`), r);
@@ -371,20 +358,19 @@ export function buildPatentReport(x: ReportInput): PatentReport {
       const l = epLine(fam, ep, cc, name, today);
       if (l && !(l.state === "none" && lines.length)) lines.push(l);
     }
+    if (EPC_SINCE[cc])
+      for (const o of others) {
+        const l = o.basis && o.basis.tone !== "unknown" ? epLine(fam, o.basis, cc, name, today) : null;
+        // A pending family EP says the same for every state: it is named once, in the heading.
+        if (l && l.state !== "none" && l.state !== "pending") related.push(l);
+      }
     if (!lines.length) lines.push(missingLine(cc, name, wo, today, !!EPC_SINCE[cc] && cc !== "MD"));
     const rank = (l: RightLine) => ORDER.indexOf(l.state);
     return { code: cc, name, group, lines: lines.sort((a, b) => rank(a) - rank(b)), related: related.sort((a, b) => rank(a) - rank(b)) };
   };
   const list = (codes: string[], group: CountryReport["group"]) => codes.map((cc) => one(cc, COUNTRY_TR[cc] ?? cc, group));
 
-  const otherEps = [
-    ...new Set(
-      fam.members
-        .filter((m) => m.publication.country === "EP" && m.publication.docNumber !== epDoc && relationOf(m, own) === "direct")
-        .map((m) => `EP${m.publication.docNumber}`),
-    ),
-  ];
-  const up = ep?.unitary;
+  const limit = wo ? { first: addMonths(wo.priority, 30), last: addMonths(wo.priority, 31) } : null;
   return {
     input: x.input,
     note: x.note,
@@ -401,9 +387,50 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     epStatus: ep
       ? { label: ep.label, tone: ep.tone, detail: x.register?.epoText ?? null }
       : { label: "EP bölgesel aşama kaydı yok", tone: "unknown", detail: null },
-    unitary: up ? `Üniter etki ${d(up.registeredOn)} tarihinde tescil edildi${up.endedOn ? `, ${d(up.endedOn)} tarihinde sona erdi` : ""}${up.states.length ? ` (${up.states.join(", ")})` : " — kapsanan ülkeler EPO olayında yazmıyor"}` : null,
-    otherEps,
+    familyEps: others.map((o) => ({ number: o.basis?.number ?? `EP${o.doc}`, label: o.basis?.label ?? null })),
+    pctNote: !limit
+      ? null
+      : limit.last >= today
+        ? `PCT ulusal aşama süreleri ${d(limit.first)} – ${d(limit.last)} tarihlerinde doluyor; yeni girişler olabilir.`
+        : addMonths(limit.last, 18) > today
+          ? `PCT ulusal aşama süreleri ${d(limit.first)} – ${d(limit.last)} tarihlerinde doldu; son girişler henüz yayımlanmamış olabilir.`
+          : null,
     countries: [...list(["CA"], "CA"), ...list(Object.keys(CENTRAL_AMERICA), "CAM"), ...list(Object.keys(EASTERN_EUROPE), "EEU")],
     error: null,
   };
+}
+
+export interface Row {
+  country: string;
+  number: string;
+  /** A member of the INPADOC family that is not the same filing. */
+  family: boolean;
+  status: string;
+  state: RightState;
+  /** End of term for live rights, date of the end for ended ones. */
+  date: string;
+}
+
+/**
+ * The rows people read: one per right, the INPADOC family members counted together with the direct
+ * counterparts. Left out: countries without a member, EPs never validated there, and EP rows of an
+ * EP that itself ended (its status is in the heading).
+ */
+export function reportRows(p: PatentReport): Row[] {
+  const row = (c: CountryReport, l: RightLine, family: boolean): Row => {
+    const own = l.numbers.filter((n) => !n.number.startsWith("EP"));
+    const eps = l.numbers.filter((n) => n.number.startsWith("EP"));
+    const grant = own.filter((n) => /[BC]\d?$/.test(n.number)).at(-1) ?? own.at(-1);
+    return {
+      country: c.name,
+      number: [eps.at(-1)?.number, grant?.number].filter(Boolean).join(" / "),
+      family,
+      status: l.label,
+      state: l.state,
+      date: l.state === "ended" ? (l.endedOn ? d(l.endedOn) : "—") : `${l.expires ? d(l.expires) : "—"}${l.spc ? ` · ${l.spc}` : ""}`,
+    };
+  };
+  const shown = (l: RightLine) =>
+    l.state !== "none" && l.state !== "window" && l.label !== NEVER_VALIDATED && !(l.state === "ended" && l.route === EP_ROUTE && !l.endedOn);
+  return p.countries.flatMap((c) => [...c.lines.filter(shown).map((l) => row(c, l, false)), ...c.related.filter(shown).map((l) => row(c, l, true))]);
 }
