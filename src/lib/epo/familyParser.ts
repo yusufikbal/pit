@@ -31,6 +31,7 @@ export const LATIN_AMERICA: Record<string, string> = {
   AR: "Argentina",
   BO: "Bolivia",
   BR: "Brazil",
+  BZ: "Belize",
   CL: "Chile",
   CO: "Colombia",
   CR: "Costa Rica",
@@ -48,6 +49,61 @@ export const LATIN_AMERICA: Record<string, string> = {
   UY: "Uruguay",
   VE: "Venezuela",
 };
+
+/** Central America (PIT target group): the seven countries of the isthmus. */
+export const CENTRAL_AMERICA: Record<string, string> = {
+  GT: "Guatemala",
+  BZ: "Belize",
+  HN: "Honduras",
+  SV: "El Salvador",
+  NI: "Nicaragua",
+  CR: "Costa Rica",
+  PA: "Panama",
+};
+
+/** Eastern Europe (PIT target group). */
+export const EASTERN_EUROPE: Record<string, string> = {
+  PL: "Poland",
+  CZ: "Czechia",
+  SK: "Slovakia",
+  HU: "Hungary",
+  RO: "Romania",
+  BG: "Bulgaria",
+  HR: "Croatia",
+  SI: "Slovenia",
+  EE: "Estonia",
+  LV: "Latvia",
+  LT: "Lithuania",
+  UA: "Ukraine",
+  MD: "Moldova",
+  BY: "Belarus",
+  RU: "Russia",
+};
+
+/**
+ * Date each Eastern European country became a contracting state of the EPC (EPO, "Member states",
+ * read 22.12.2026). An EP application filed before that date does not designate the country.
+ */
+export const EPC_SINCE: Record<string, string> = {
+  BG: "2002-07-01",
+  CZ: "2002-07-01",
+  EE: "2002-07-01",
+  SK: "2002-07-01",
+  SI: "2002-12-01",
+  HU: "2003-01-01",
+  RO: "2003-03-01",
+  PL: "2004-03-01",
+  LT: "2004-12-01",
+  LV: "2005-07-01",
+  HR: "2008-01-01",
+  MD: "2026-06-01",
+};
+
+/** EU member states among them (EU data protection and SPC regulation apply). */
+export const EU_EAST = ["PL", "CZ", "SK", "HU", "RO", "BG", "HR", "SI", "EE", "LV", "LT"];
+
+/** Eurasian patents (EA) take effect in these target countries (Eurasian Patent Convention members). */
+export const EAPC_TARGETS = ["RU", "BY"];
 
 export interface DocRef {
   country: string | null;

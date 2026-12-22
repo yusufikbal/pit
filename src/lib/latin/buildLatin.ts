@@ -19,7 +19,7 @@
  *   renewal fees are not covered.
  */
 import { addMonths, compareIso } from "../dates";
-import { LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
+import { EASTERN_EUROPE, LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
 import type { ISODate } from "../types";
 
 /** Regions PIT covers outside the EPO, each a set of patent authorities. */
@@ -31,6 +31,8 @@ export const REGIONS = {
   latin: { name: "Latin America", countries: LATIN_AMERICA },
   canada: { name: "Canada", countries: { CA: "Canada" } as Record<string, string> },
   us: { name: "United States", countries: { US: "United States" } as Record<string, string> },
+  // Eastern Europe: national members of the target countries and Eurasian (EA) patents.
+  east: { name: "Eastern Europe", countries: { ...EASTERN_EUROPE, EA: "Eurasian Patent Organization" } as Record<string, string> },
 } as const;
 export type RegionId = keyof typeof REGIONS;
 

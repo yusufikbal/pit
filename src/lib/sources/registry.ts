@@ -467,4 +467,6 @@ export const COUNTRY_NAME: Record<string, string> = {
   SV: "El Salvador",
   SA: "Saudi Arabia",
   AE: "United Arab Emirates",
+  CAM: "Central America",
+  EEU: "Eastern Europe",
 };

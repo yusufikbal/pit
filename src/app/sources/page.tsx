@@ -131,10 +131,43 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   },
   {
     country: "United Arab Emirates",
-    patents: [EPO_FAMILY, { name: "EPO coverage of AE / GCC patents is incomplete: missing members counted as possibly in force", kind: "rule" }, { name: "UAE patent register", kind: "none" }],
-    products: [{ name: "EDE / MOHAP registered medicines (paid request only)", kind: "none" }],
-    protection: [{ name: "8 years from approval in the UAE", kind: "rule", note: "Ministerial Decree 321/2020 (secondary sources)" }],
+    patents: [EPO_FAMILY, { name: "No AE / GCC member in the EPO data: no record found (family terms only as research estimates)", kind: "rule" }, { name: "UAE patent register", kind: "none" }],
+    products: [{ name: "EDE Registered Medical Product Directory (official export, imported in Data sources)", href: "https://services.ede.gov.ae/drugdirectory?lang=en-US", kind: "copy", note: "robots.txt disallows automated access" }],
+    protection: [{ name: "Law 11/2021 art. 62(2), Decree 321/2020, Decree-Law 38/2024 — requires manual review", kind: "rule", note: "see Data sources" }],
     extension: [{ name: "Not available", kind: "none" }],
+  },
+  {
+    country: "Central America (GT · BZ · HN · SV · NI · CR · PA)",
+    patents: [EPO_FAMILY, { name: "National patent registers", kind: "none" }],
+    products: [{ name: "National medicines registers", kind: "none" }],
+    protection: [
+      { name: "CAFTA-DR states: 5 years from approval (GT, HN, SV, NI, CR); Panama: TPA, 5 years", kind: "rule", note: "approval dates not in PIT's sources" },
+      { name: "El Salvador: SRS list of protected molecules", href: "https://www.srs.gob.sv/", kind: "auto", note: "weekly probe" },
+      { name: "Belize: no rule found", kind: "none" },
+    ],
+    extension: [{ name: "Not available", kind: "none" }],
+  },
+  {
+    country: "Eastern Europe — EU states (PL · CZ · SK · HU · RO · BG · HR · SI · EE · LV · LT)",
+    patents: [
+      EPO_FAMILY,
+      { name: "EP designates the state only if filed after its EPC accession (EPO list)", kind: "rule" },
+      { name: "Validation, annual fees and lapses reported to the EPO (INPADOC)", kind: "auto" },
+      { name: "National patent registers", kind: "none" },
+    ],
+    products: [{ name: "EMA central authorisations (valid in all EU states)", kind: "auto" }, { name: "National-only authorisations", kind: "none" }],
+    protection: [{ name: "EU rule: 8 + 2 (+1) years from the first EU authorisation", kind: "rule", note: "as the Europe row" }],
+    extension: [{ name: "SPC events per country (INPADOC; applications counted as granted)", kind: "auto" }, { name: "National SPC registers", kind: "none" }],
+  },
+  {
+    country: "Eastern Europe — Ukraine · Moldova · Belarus · Russia",
+    patents: [EPO_FAMILY, { name: "Eurasian patents (EA) for Russia and Belarus", kind: "auto" }, { name: "National patent registers", kind: "none" }],
+    products: [{ name: "National medicines registers", kind: "none" }],
+    protection: [
+      { name: "Russia: 6 years from Russian registration (61-FZ art. 18(6), secondary sources)", kind: "rule" },
+      { name: "Ukraine, Belarus, Moldova: no verified rule", kind: "none" },
+    ],
+    extension: [{ name: "Patent term extensions for medicines: not read", kind: "none" }],
   },
 ];
 

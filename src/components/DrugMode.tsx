@@ -19,6 +19,7 @@ import type { CoProduct } from "@/lib/colombia/invima";
 import type { UsApplication } from "@/lib/us/drugsFda";
 import type { BrData } from "@/lib/library/focus";
 import { earliestFound, type MatchResult } from "@/lib/official/match";
+import { EU_EAST } from "@/lib/epo/familyParser";
 import { referenceProduct, type PurpleProduct } from "@/lib/us/purpleBook";
 import type { UsStatus } from "@/lib/us/uspto";
 import type { SaProduct } from "@/lib/saudi/sfda";
@@ -39,7 +40,7 @@ import { useShared } from "./useShared";
 import { inPage, newTab, pageUrl } from "./links";
 import { useLibrary } from "./useLibrary";
 
-export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE";
+export type DrugRegion = "ALL" | "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | "CAM" | "EEU";
 export const DRUG_REGIONS: DrugRegion[] = ["ALL", "TR", "EU", "US", "CA", "LA"];
 type Area = Exclude<DrugRegion, "ALL">;
 const ROUTE_LABEL: Record<RouteGroup, string> = {
@@ -122,7 +123,8 @@ export function DrugMode({
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const areas: Area[] = !country ? [] : country.startsWith("LA") ? ["LA"] : [country as Area];
+  // A group (LA, CAM, EEU) or one of its countries ("LA-BR", "CAM-GT", "EEU-PL") reads the group's data.
+  const areas: Area[] = !country ? [] : [(country.split("-")[0] as Area)];
 
   return (
     <div>
@@ -302,7 +304,7 @@ function RecordPage({
   }, [family.data]);
   const ingredientsParam = encodeURIComponent(r.ingredients.join(","));
   // EMA serves Europe and Türkiye (data exclusivity counts from the first Customs Union authorisation).
-  const ema = useEma(has("EU") || has("TR"));
+  const ema = useEma(has("EU") || has("TR") || has("EEU"));
   const trProducts = useShared<{ asOf: string | null; source: "live" | "copy"; products: TrProduct[] }>(
     has("TR") ? `/api/tr-products?ingredients=${encodeURIComponent(r.ingredients.join(","))}${recordRouteGroup(r) ? `&form=${recordRouteGroup(r)}` : ""}` : null,
   );
@@ -365,14 +367,14 @@ function RecordPage({
     return p ? { date: p.licensed!, name: trBrand(p.name) } : null;
   }, [trProducts.data]);
   // National EU authorisations (uploaded exports) still count for the first EU authorisation.
-  const mri = useShared<MriData | null>(has("EU") || has("TR") ? `/api/mri?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
-  const orphanDesignations = useShared<OrphanDesignation[]>(has("EU") ? `/api/ema-orphan?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
+  const mri = useShared<MriData | null>(has("EU") || has("TR") || has("EEU") ? `/api/mri?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
+  const orphanDesignations = useShared<OrphanDesignation[]>(has("EU") || has("EEU") ? `/api/ema-orphan?ingredients=${encodeURIComponent(r.ingredients.join(","))}` : null);
   const hc = useShared<HcRegisters>(has("CA") ? "/api/canada-register" : null);
   const hcReg = useShared<{ meta: HcPatentRegister["meta"]; patents: ListedPatent[] } | null>(has("CA") ? `/api/hc-patents?ingredients=${ingredientsParam}` : null);
   const us = useShared<UsResult>(has("US") ? `/api/us?ingredients=${ingredientsParam}` : null);
   const canada = useMemo(() => (hc.data ? canadaRegulatory(r.ingredients, hc.data) : null), [hc.data, r.ingredients]);
   // EPAR legal type of the reference candidates: a hybrid / generic application is never the reference.
-  const epar = useShared<EparTypes>(has("EU") || has("TR") ? `/api/ema-legal?ingredients=${ingredientsParam}` : null);
+  const epar = useShared<EparTypes>(has("EU") || has("TR") || has("EEU") ? `/api/ema-legal?ingredients=${ingredientsParam}` : null);
   const eu = useMemo(() => (ema.data ? euProtection(r.ingredients, ema.data, epar.data) : null), [ema.data, r.ingredients, epar.data]);
   const mriProducts = useMemo(() => mriProductsFor(r.ingredients, mri.data ?? null), [mri.data, r.ingredients]);
   const mriFirst = useMemo(() => mriFirstAuthorisation(mriProducts), [mriProducts]);
@@ -449,6 +451,18 @@ function RecordPage({
         if (fam) checked.push(fam);
         missing.push("CIPO register");
         label = hc.data && hcReg.data && fam ? (hc.data.source === "live" ? "Multiple sources checked" : "Partial coverage") : "Limited coverage";
+      } else if (row.key.startsWith("EEU-")) {
+        const cc = row.key.slice(4);
+        checked.push("Patent library");
+        if (fam) checked.push(fam, EU_EAST.includes(cc) ? "Validation, annual fees, lapses and SPCs reported to the EPO for this country" : "National and Eurasian (EA) members of the families");
+        if (EU_EAST.includes(cc) && eu) checked.push("EMA medicines data (central authorisations valid in all EU states)");
+        missing.push("National patent register", ...(EU_EAST.includes(cc) ? ["National SPC register", "National-only marketing authorisations"] : ["National medicines register"]));
+        label = fam ? "Partial coverage" : "Limited coverage";
+      } else if (row.key.startsWith("CAM-")) {
+        if (fam) checked.push(fam);
+        if (row.key === "CAM-SV") checked.push("SRS El Salvador data-protection list");
+        missing.push("National patent register", "National medicines register");
+        label = "Limited coverage";
       } else if (row.key === "SA" || row.key === "AE") {
         if (fam) checked.push(fam);
         if (row.key === "SA" && saProducts.data) checked.push("SFDA open data (registered human medicines)");
@@ -480,7 +494,7 @@ function RecordPage({
   }, [family.data]);
   // The rows of the country being assessed (Latin America as a whole: each of its countries).
   const shown = useMemo(
-    () => entry.filter((e) => (country === "LA" ? e.key.startsWith("LA-") : e.key === country)),
+    () => entry.filter((e) => (country === "LA" || country === "CAM" || country === "EEU" ? e.key.startsWith(`${country}-`) : e.key === country)),
     [entry, country],
   );
   // SPC / extension and product on the market, per country row.
@@ -541,7 +555,7 @@ function RecordPage({
     (needsFamily && !family.data && !family.error) ||
     (has("US") && !us.data && !us.error) ||
     (has("CA") && ((!hc.data && !hc.error) || !hcReg.loaded)) ||
-    ((has("EU") || has("TR")) && !ema.data && !ema.error) ||
+    ((has("EU") || has("TR") || has("EEU")) && !ema.data && !ema.error) ||
     (has("TR") && !trProducts.loaded);
 
   return (
@@ -574,7 +588,7 @@ function RecordPage({
       <details className="rounded-[6px] border border-line bg-white">
         <summary className="cursor-pointer px-4 py-2.5 text-[13.5px] font-medium text-ink">Regulatory details</summary>
       <section className="space-y-3 border-t border-line p-4">
-        {has("EU") && (
+        {(has("EU") || has("EEU")) && (
           <Fold title="Europe" source="EMA medicines data">
             <EuRegulatory record={r} ema={ema} epar={epar.data} today={today} designations={orphanDesignations} />
           </Fold>

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LATIN_AMERICA } from "@/lib/epo/familyParser";
+import { CENTRAL_AMERICA, EASTERN_EUROPE, LATIN_AMERICA } from "@/lib/epo/familyParser";
 
-type Shape = { iso: string | null; group: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | null; name: string; d: string };
+type Shape = { iso: string | null; group: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | "CAM" | "EEU" | null; name: string; d: string };
 
-/** A choice: TR, EU, US, CA, LA (all of Latin America) or LA-<country>. */
+/** Groups whose countries are also chosen one by one: LA-<country>, CAM-<country>, EEU-<country>. */
+const GROUPS = ["LA", "CAM", "EEU"] as const;
+
+/** A choice: TR, EU, US, CA, SA, AE, a group (LA, CAM, EEU) or one of its countries. */
 export type CountryChoice = string;
 
 export const CHOICE_LABEL: Record<string, string> = {
@@ -16,16 +19,22 @@ export const CHOICE_LABEL: Record<string, string> = {
   LA: "Latin America",
   SA: "Saudi Arabia",
   AE: "United Arab Emirates",
+  CAM: "Central America",
+  EEU: "Eastern Europe",
   ...Object.fromEntries(Object.entries(LATIN_AMERICA).map(([k, v]) => [`LA-${k}`, v])),
+  ...Object.fromEntries(Object.entries(CENTRAL_AMERICA).map(([k, v]) => [`CAM-${k}`, v])),
+  ...Object.fromEntries(Object.entries(EASTERN_EUROPE).map(([k, v]) => [`EEU-${k}`, v])),
 };
 
-const choiceOf = (s: Shape): CountryChoice | null => (!s.group ? null : s.group === "LA" ? `LA-${s.iso}` : s.group);
-const groupOf = (c: CountryChoice | null) => (!c ? null : c.startsWith("LA") ? "LA" : c);
+const isGroup = (g: string | null): g is (typeof GROUPS)[number] => !!g && (GROUPS as readonly string[]).includes(g);
+const choiceOf = (s: Shape): CountryChoice | null => (!s.group ? null : isGroup(s.group) ? `${s.group}-${s.iso}` : s.group);
+const groupOf = (c: CountryChoice | null) => (!c ? null : c.split("-")[0]);
+const GROUP_FILL: Record<string, string> = { LA: "#F6C79F", CAM: "#F3B98A", EEU: "#F4BE8E" };
 
 /**
  * Asks which country to assess first. The map shows the target countries: Türkiye, the European
- * Union, the United States, Canada, Saudi Arabia and Latin America (a Latin American country on its own, or the
- * whole region with the button).
+ * Union, the United States, Canada, Saudi Arabia, the UAE and three groups — Latin America, Central
+ * America and Eastern Europe (one country on its own, or the whole group with its button).
  */
 export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) => void; title?: string }) {
   const [shapes, setShapes] = useState<Shape[] | null>(null);
@@ -49,7 +58,7 @@ export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) =
           {(shapes ?? []).map((s, i) => {
             const c = choiceOf(s);
             const target = !!c;
-            const lit = c && (hover === c || (s.group !== "LA" && hoverGroup === s.group) || (hover === "LA" && s.group === "LA"));
+            const lit = c && (hover === c || (!isGroup(s.group) && hoverGroup === s.group) || (isGroup(s.group) && hover === s.group));
             return (
               <path
                 key={i}
@@ -58,7 +67,7 @@ export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) =
                 onMouseLeave={() => setHover(null)}
                 onClick={() => c && onPick(c)}
                 className={target ? "cursor-pointer transition-colors" : ""}
-                fill={!target ? "#ECEAE6" : lit ? "#E8711A" : s.group === "LA" ? "#F6C79F" : "#F2A365"}
+                fill={!target ? "#ECEAE6" : lit ? "#E8711A" : isGroup(s.group) ? GROUP_FILL[s.group] : "#F2A365"}
                 stroke="#ffffff"
                 strokeWidth={0.6}
               >
@@ -74,7 +83,7 @@ export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) =
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2.5">
-        {(["TR", "EU", "US", "CA", "SA", "AE", "LA"] as const).map((c) => (
+        {(["TR", "EU", "US", "CA", "SA", "AE", "LA", "CAM", "EEU"] as const).map((c) => (
           <button
             key={c}
             type="button"
@@ -83,7 +92,7 @@ export function CountryChooser({ onPick, title }: { onPick: (c: CountryChoice) =
             onMouseLeave={() => setHover(null)}
             className="rounded-[10px] border-2 border-black/12 bg-white px-5 py-3 text-[16px] font-semibold text-ink transition-colors hover:border-orange hover:bg-orange-50"
           >
-            {c === "LA" ? "Latin America (all)" : CHOICE_LABEL[c]}
+            {isGroup(c) ? `${CHOICE_LABEL[c]} (all)` : CHOICE_LABEL[c]}
           </button>
         ))}
       </div>

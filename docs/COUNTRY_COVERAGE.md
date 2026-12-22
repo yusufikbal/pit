@@ -14,3 +14,15 @@
 | Other Latin America | EPO family | CAFTA / TPA rules (no product date) | products, registers, rules for UY, PY, BO, EC, VE, CU |
 | Saudi Arabia | — | new target: SA / GC members, Gulf coverage gap handled, rule (≥5 y, official text), registry; products from SFDA open data with SFDA drug type (NCE / Generic / Biological) | SAIP; approval dates |
 | UAE | — | new target: AE / GC members, rule (8 y, secondary), registry | patent register; EDE / MOHAP (paid) |
+
+## Central America and Eastern Europe (added 22.12.2026)
+
+| Group / country | Patents | Data protection | Products | Not connected |
+| --- | --- | --- | --- | --- |
+| Central America: GT, HN, SV, NI, CR, PA | EPO family members (each country always shown; none → no record found) | CAFTA-DR / US–Panama TPA: 5 years from national approval (date not in sources); El Salvador SRS list | — | national patent and medicines registers |
+| Belize | EPO family members | no rule found | — | everything national |
+| EU states: PL, CZ, SK, HU, RO, BG, HR, SI, EE, LV, LT | EP if filed after the EPC accession (EPO member list), lapses / validation reported to the EPO, SPC events per country (applications counted), national family members | EU rule from the first EU authorisation (shared with the Europe row) | EMA central authorisations | national patent / SPC registers, national-only authorisations |
+| Ukraine, Moldova, Belarus, Russia | national family members; Eurasian (EA) patents for Russia and Belarus; EP for Moldova only if filed after 1 June 2026 | Russia 6 years (61-FZ art. 18(6), secondary); others not verified | — | national registers, patent term extensions |
+
+PCT, Paris and EPC dates of the 16 new jurisdictions were read on 22.12.2026 from WIPO (PCT Contracting
+States, time-limit table, WIPO Lex Paris Convention) and the EPO member-state list.

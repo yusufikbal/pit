@@ -7,9 +7,19 @@
  */
 import { looksLikePatentNumber } from "../patentNumber";
 
-export type Target = "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE";
-export const TARGETS: Target[] = ["TR", "EU", "US", "CA", "LA", "SA", "AE"];
-export const TARGET_LABEL: Record<Target, string> = { TR: "Türkiye", EU: "European Union", US: "United States", CA: "Canada", LA: "Latin America", SA: "Saudi Arabia", AE: "United Arab Emirates" };
+export type Target = "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | "CAM" | "EEU";
+export const TARGETS: Target[] = ["TR", "EU", "US", "CA", "LA", "SA", "AE", "CAM", "EEU"];
+export const TARGET_LABEL: Record<Target, string> = {
+  TR: "Türkiye",
+  EU: "European Union",
+  US: "United States",
+  CA: "Canada",
+  LA: "Latin America",
+  SA: "Saudi Arabia",
+  AE: "United Arab Emirates",
+  CAM: "Central America",
+  EEU: "Eastern Europe",
+};
 
 export type Intent = "expiry" | "molecule" | "spc" | "product" | "dataProtection" | "restrictive";
 export const INTENT_LABEL: Record<Intent, string> = {
@@ -36,8 +46,10 @@ const fold = (s: string) =>
 /** Country words → target (word boundaries; Turkish suffixes like "tr'de", "türkiye'de" included). */
 const COUNTRY_WORDS: [RegExp, Target][] = [
   [/\b(tr|turkiye|turkey|turk)\w*/, "TR"],
-  [/\b(eu|ab|avrupa|europe|european)\w*/, "EU"],
-  [/\b(us|usa|abd|amerika|america|united states|fda)\b\w*/, "US"],
+  [/\b(orta amerika|central america|guatemala|belize|honduras|el salvador|nikaragua|nicaragua|kosta rika|costa rica|panama)\w*/, "CAM"],
+  [/\b(dogu avrupa|eastern europe|east europe|polonya|poland|cekya|czech\w*|slovakya|slovakia|macaristan|hungary|romanya|romania|bulgaristan|bulgaria|hirvatistan|croatia|slovenya|slovenia|estonya|estonia|letonya|latvia|litvanya|lithuania|ukrayna|ukraine|moldova|belarus|rusya|russia)\w*/, "EEU"],
+  [/\b(?<!dogu )(?<!eastern )(?<!east )(eu|ab|avrupa|europe|european)\w*/, "EU"],
+  [/\b(?<!orta )(?<!central )(?<!latin )(us|usa|abd|amerika|america|united states|fda)\b\w*/, "US"],
   [/\b(ca|kanada|canada)\b\w*/, "CA"],
   [/\b(suudi|saudi|ksa|arabistan|arabia)\w*/, "SA"],
   [/\b(bae|uae|emirlik\w*|emirates|birlesik arap|dubai|abu dhabi)\b/, "AE"],

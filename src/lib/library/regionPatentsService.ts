@@ -7,6 +7,7 @@ import { normalizePatentNumber } from "../patentNumber";
 import { getFamilyWithLegal } from "../services/familyService";
 import { grantedSpcs, spcEvents } from "../spc/fromLegal";
 import { nationalStatus } from "../epo/nationalStatus";
+import { EPC_SINCE } from "../epo/familyParser";
 import { EPO_NOT_FOUND } from "./check";
 import type { DrugRegionPatents } from "./regions";
 
@@ -41,24 +42,27 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
     const la = buildLatinResult(fam, num.display, num.number, now, "latin");
     const us = buildLatinResult(fam, num.display, num.number, now, "us");
     const sa = buildLatinResult(fam, num.display, num.number, now, "saudi");
+    const east = buildLatinResult(fam, num.display, num.number, now, "east");
     return {
       ep,
       us: [...us.direct, ...us.related],
       canada: [...ca.direct, ...ca.related],
       latin: [...la.direct, ...la.related],
       saudi: [...sa.direct, ...sa.related],
+      east: [...east.direct, ...east.related],
       pct: pctOf(fam),
       epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
       epGrant,
       // Türkiye: validation and annual fees reported by TÜRKPATENT to the EPO (only for a granted EP).
-      national: epGrant ? { TR: nationalStatus(fam, num.number, "TR", epGrant) } : {},
+      // Türkiye and the Eastern European EPC states: validation, annual fees and lapses reported to the EPO.
+      national: epGrant ? Object.fromEntries(["TR", ...Object.keys(EPC_SINCE)].map((c) => [c, nationalStatus(fam, num.number, c, epGrant)])) : {},
       spc: grantedSpcs(spcEvents(fam)),
       error: null,
     };
   } catch (e) {
     const msg = e instanceof EpoError && e.code === "PATENT_NOT_FOUND" ? EPO_NOT_FOUND : e instanceof EpoError ? e.message : "Not retrieved.";
     if (!(e instanceof EpoError)) console.error("[PIT] drug-regions", ep, e);
-    return { ep, us: [], canada: [], latin: [], saudi: [], pct: null, epFiling: null, spc: [], error: msg };
+    return { ep, us: [], canada: [], latin: [], saudi: [], east: [], pct: null, epFiling: null, spc: [], error: msg };
   }
 }
 

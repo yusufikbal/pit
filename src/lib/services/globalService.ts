@@ -7,8 +7,8 @@ import { epOfFamily, getFamilyWithLegal } from "./familyService";
 import { addOrangeBook, anchorOf } from "./latinService";
 import { getPatent } from "./patentService";
 
-export type GlobalRegion = "turkey" | "europe" | "us" | "canada" | "latin" | "saudi";
-export const GLOBAL_REGIONS: GlobalRegion[] = ["turkey", "europe", "us", "canada", "latin", "saudi"];
+export type GlobalRegion = "turkey" | "europe" | "us" | "canada" | "latin" | "saudi" | "east";
+export const GLOBAL_REGIONS: GlobalRegion[] = ["turkey", "europe", "us", "canada", "latin", "saudi", "east"];
 
 type Part<T> = { ok: true; data: T } | { ok: false; error: ApiErrorBody };
 
@@ -23,6 +23,8 @@ export interface GlobalResult {
   us?: Part<LatinResult>;
   canada?: Part<LatinResult>;
   latin?: Part<LatinResult>;
+  /** Eastern European national and Eurasian (EA) members. */
+  east?: Part<LatinResult>;
   retrievedAt: string;
 }
 
@@ -41,7 +43,7 @@ function toError(e: unknown, notFound: string): ApiErrorBody {
  */
 export async function getGlobal(num: PublicationNumber, regions: GlobalRegion[]): Promise<GlobalResult> {
   const want = (r: GlobalRegion) => regions.includes(r);
-  const needFamily = want("turkey") || want("saudi") || want("us") || want("canada") || want("latin") || (want("europe") && num.country !== "EP");
+  const needFamily = want("turkey") || want("saudi") || want("us") || want("canada") || want("latin") || want("east") || (want("europe") && num.country !== "EP");
   const family = needFamily
     ? await getFamilyWithLegal(num).then(
         (fam) => ({ ok: true as const, fam }),
@@ -60,13 +62,21 @@ export async function getGlobal(num: PublicationNumber, regions: GlobalRegion[])
         );
 
   const now = new Date();
-  const region = async (r: "turkey" | "us" | "canada" | "latin" | "saudi"): Promise<Part<LatinResult> | undefined> => {
+  const region = async (r: "turkey" | "us" | "canada" | "latin" | "saudi" | "east"): Promise<Part<LatinResult> | undefined> => {
     if (!want(r) || !family) return undefined;
     if (!family.ok) return { ok: false, error: family.error };
     const data = buildLatinResult(family.fam, num.display, anchorOf(num, family.fam), now, r);
     if (r === "us") await addOrangeBook(data);
     return { ok: true, data };
   };
-  const [turkey, eu, us, canada, latin, saudi] = await Promise.all([region("turkey"), europe, region("us"), region("canada"), region("latin"), region("saudi")]);
-  return { number: num.display, ep, regions, turkey, europe: eu, us, canada, latin, saudi, retrievedAt: now.toISOString() };
+  const [turkey, eu, us, canada, latin, saudi, east] = await Promise.all([
+    region("turkey"),
+    europe,
+    region("us"),
+    region("canada"),
+    region("latin"),
+    region("saudi"),
+    region("east"),
+  ]);
+  return { number: num.display, ep, regions, turkey, europe: eu, us, canada, latin, saudi, east, retrievedAt: now.toISOString() };
 }

@@ -580,3 +580,72 @@ describe("Gulf rows without EPO family data", () => {
     expect(rows.find((x) => x.key === "SA")).toBeTruthy();
   });
 });
+
+describe("Central America and Eastern Europe", () => {
+  const a = (country: string, termEnd: string) =>
+    ({
+      country,
+      countryName: country,
+      applicationNumber: `${country} 1`,
+      filingDate: null,
+      publications: [],
+      relation: "direct",
+      status: { code: "granted", label: "granted", tone: "positive", date: null, basis: "", verified: true },
+      flags: [],
+      lastEvent: null,
+      events: [],
+      termEnd,
+      office: null,
+      espacenetUrl: "",
+    }) as never;
+  const r: LibraryRecord = { ...record, patents: [patent("EP2376080B1", "2029", "API")] };
+  const fam = (epFiling: string, extra: Record<string, unknown> = {}) =>
+    [{ ep: "EP2376080B1", us: [], canada: [], latin: [], saudi: [], east: [], pct: null, epFiling, spc: [], error: null, national: {}, ...extra }] as never;
+  const today = "2026-12-22";
+
+  it("Central America: all seven countries, family member or no record found", () => {
+    const rows = genericEntry({ record: r, today, regions: ["CAM"], family: fam("2009-07-22", { latin: [a("GT", "2029-07-22")] }) });
+    expect(rows.map((x) => x.key)).toEqual(["CAM-GT", "CAM-BZ", "CAM-HN", "CAM-SV", "CAM-NI", "CAM-CR", "CAM-PA"]);
+    expect(rows[0].molecule).toMatchObject({ state: "date", date: "2029-07-22" });
+    expect(verificationOf(rows[1].molecule)).toBe("NO_RECORD");
+    expect(rows[1].dataProtection.source).toMatch(/No verified data-protection rule for Belize/);
+    expect(rows[0].dataProtection.source).toMatch(/CAFTA/);
+  });
+
+  it("EU member: EP filed after accession — term, SPC in that country, validation not reported → estimated", () => {
+    const ema = { reference: { name: "Brand", authorised: "2024-02-16", orphan: false }, orphan: [], medicines: [], generics: 0 } as never;
+    const pending = [{ country: "PL", state: "pending", grantedOn: null, filedOn: "2024-06-01", endedOn: null, product: null, expires: null }];
+    const rows = genericEntry({ record: r, today, regions: ["EEU"], family: fam("2009-07-22", { spc: pending }), ema });
+    const pl = rows.find((x) => x.key === "EEU-PL")!;
+    expect(pl.molecule).toMatchObject({ state: "date", date: "2034-07-22" });
+    expect(pl.molecule.source).toMatch(/applied for in PL.*counted as in force/);
+    expect(verificationOf(pl.molecule)).toBe("ESTIMATED");
+    // EU data protection is shared with the Europe row.
+    expect(pl.dataProtection.date).toBe("2032-02-16");
+    // No SPC event for Czechia: the term only.
+    expect(rows.find((x) => x.key === "EEU-CZ")!.molecule.date).toBe("2029-07-22");
+  });
+
+  it("EP filed before accession does not cover the country; a lapse reported to the EPO ends it", () => {
+    const rows = genericEntry({
+      record: r,
+      today,
+      regions: ["EEU"],
+      family: fam("2003-06-01", { national: { CZ: { country: "CZ", state: "lapsed", date: "2015-03-01", feeYear: null, neverValidated: false, basis: "INPADOC PG25 (CZ)" } } }),
+    });
+    expect(rows.find((x) => x.key === "EEU-PL")!.molecule.source).toMatch(/before Poland joined the EPC \(01\.03\.2004\)/);
+    expect(verificationOf(rows.find((x) => x.key === "EEU-PL")!.molecule)).toBe("NO_RECORD");
+    expect(rows.find((x) => x.key === "EEU-CZ")!.molecule).toMatchObject({ state: "ended", date: "2015-03-01" });
+  });
+
+  it("Russia: Eurasian patent counts; Ukraine without a member: no record found; rules not verified", () => {
+    const rows = genericEntry({ record: r, today, regions: ["EEU"], family: fam("2009-07-22", { east: [a("EA", "2029-07-20")] }) });
+    const ru = rows.find((x) => x.key === "EEU-RU")!;
+    expect(ru.molecule).toMatchObject({ state: "date", date: "2029-07-20" });
+    expect(ru.molecule.source).toMatch(/Eurasian patent, in effect in Russia/);
+    expect(ru.dataProtection.source).toMatch(/6 years.*official text not read/);
+    const ua = rows.find((x) => x.key === "EEU-UA")!;
+    expect(verificationOf(ua.molecule)).toBe("NO_RECORD");
+    expect(ua.launch?.status).toBe("open");
+  });
+});

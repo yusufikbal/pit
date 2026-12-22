@@ -28,6 +28,7 @@ import type { NationalStatus } from "../epo/nationalStatus";
 import type { UsStatus } from "../us/uspto";
 import { PATENT_TYPE_LABEL } from "./patentType";
 import { countedSpcs, spcEnd } from "../spc/fromLegal";
+import { CENTRAL_AMERICA, EAPC_TARGETS, EASTERN_EUROPE, EPC_SINCE, EU_EAST } from "../epo/familyParser";
 
 /** One protection as the sources give it. */
 export interface Fact {
@@ -76,7 +77,7 @@ export function verificationOf(f: Fact): Verification {
   if (f.state === "unknown" && /not loaded|could not be read|not reachable|unavailable|no official dataset/i.test(src)) return "SOURCE_UNAVAILABLE";
   if (f.state === "unknown") return "UNVERIFIED";
   if (/may not be the originator|earliest .{0,30} found/i.test(src)) return "ESTIMATED";
-  if (/at the latest|estimate|possibly|assumed/i.test(src)) return "ESTIMATED";
+  if (/at the latest|estimate|possibly|assumed|counted as in force/i.test(src)) return "ESTIMATED";
   if (/register of innovative drugs: data protection ends|orange book|protected (entities|chemical)|INVIMA ·|SRS El Salvador|INPADOC P(G25|GFP)|lapsed|MKLA|CSP register|Patent Register|Purple Book:/i.test(src)) return "OFFICIAL";
   if (/\+ ?\d+ years|filing|EPO family|EMA:|MRI:|first customs union|\(EPAR/i.test(src)) return "CALCULATED";
   if (/^Library|^Latest component/i.test(src)) return "LIBRARY_ONLY";
@@ -553,7 +554,7 @@ export interface EntryInputs {
   record: LibraryRecord;
   today: string;
   /** Regions to estimate (default: all with data). */
-  regions?: ("TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE")[];
+  regions?: ("TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | "CAM" | "EEU")[];
   ema?: EuProtection | null;
   /** Earliest decentralised / mutual-recognition authorisation (uploaded MRI data), not generic. */
   mriFirst?: { date: string; name: string } | null;
@@ -700,7 +701,7 @@ function familyOthers(
 }
 
 export function genericEntry({ record: r, today, regions, ema, mriFirst, family, canada, canadaFreshness, hcPatents, us: usAll, foundMolecule, components, types, trFirst, usBlaFirst, usStatus, firstApproval, aeProducts }: EntryInputs): EntryRow[] {
-  const want = (k: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE") => !regions || regions.includes(k);
+  const want = (k: "TR" | "EU" | "US" | "CA" | "LA" | "SA" | "AE" | "CAM" | "EEU") => !regions || regions.includes(k);
   const rows: EntryRow[] = [];
   const info = moleculeInfo(r, types);
   const combo = info.kind !== "molecule";
@@ -815,7 +816,10 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   //  significant clinical benefit authorised in the first 8 years — not verified by PIT);
   //  orphan market exclusivity 10 years from the orphan authorisation, for the orphan indication only.
   // The library's date is used when the authorisation is not known, and shown when it differs.
-  if (want("EU")) {
+  // EU regulatory facts and the molecule patent's EP data: the Europe row and the EU member states
+  // of Eastern Europe share them.
+  let euShared: { dp: Fact; market: Fact; orphan: Fact; marketFacts: { f: Fact; name: string }[]; first: { date: string; name: string } | undefined } | null = null;
+  if (want("EU") || want("EEU")) {
     const lib = libraryFact(r.eu.dataProtection, "Library");
     const firsts = [
       ema?.reference?.authorised ? { date: ema.reference.authorised, name: `EMA: ${ema.reference.name}` } : null,
@@ -865,6 +869,8 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     ];
     // Without a known authorisation, fall back to the data protection value (library) for the best case.
     const marketFacts = market.state === "unknown" ? [{ f: dp, name: "Data protection" }, ...facts.slice(1)] : facts;
+    euShared = { dp, market, orphan: orphanFact, marketFacts, first };
+    if (want("EU"))
     rows.push({
       key: "EU",
       country: "EU",
@@ -1126,6 +1132,122 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
         ? { estimate: { date: addMonths(ede.date, 96), basis: `8 years (Decree 321/2020) from the earliest EDE 'Registered On' found — ${ede.name}, ${formatDate(ede.date)}; not verified as the originator's first UAE authorisation` } }
         : {}),
     });
+  }
+
+  const molFamily = mol?.ep ? (family ?? []).find((f) => epKey(f.ep) === epKey(mol.ep!)) : undefined;
+  const noRecord = (name: string, extra = "") => ({
+    state: "unknown" as const,
+    date: null,
+    source: `${mol?.ep ?? "The molecule patent"}: its family has no ${name}${extra} member in the EPO data — no record found (national register not searched)`,
+  });
+
+  // Central America — every country of the group is shown, with or without family members.
+  if (want("CAM"))
+    for (const [cc, name] of Object.entries(CENTRAL_AMERICA)) {
+      const molecule: Fact = !mol?.ep
+        ? unknown("Molecule patent not identified")
+        : !family
+          ? unknown("EPO family data not loaded")
+          : ((molFamily && counterpartFact(molFamily.latin.filter((a) => a.country === cc), molName)) ?? noRecord(name));
+      const others = familyOthers(family ?? [], restrictiveEps, cc, (f) => f.latin, today, mol?.ep ?? null, labels);
+      const rule = LA_DATA_PROTECTION[cc];
+      const listed = protectedEntity(cc, r.ingredients);
+      const dp: Fact = listed
+        ? listed
+        : !rule
+          ? unknown(`No verified data-protection rule for ${name} in PIT's sources`)
+          : rule.years === null
+            ? none(`${rule.rule} (${rule.basis})`)
+            : unknown(`${rule.rule} — approval date not in PIT's sources (${rule.basis})`);
+      row(`CAM-${cc}`, cc, name, molecule, dp, others);
+    }
+
+  // Eastern Europe — EU member states (EP via the EPC, SPC regulation, EU data protection) and
+  // Ukraine, Moldova, Belarus and Russia (national and Eurasian patents, national rules).
+  if (want("EEU")) {
+    const filed = mol?.ep ? filings.get(epKey(mol.ep)) : undefined;
+    const NON_EU_DP: Record<string, string> = {
+      RU: "6 years from state registration in Russia, as reported (Federal Law 61-FZ art. 18(6); for generics split 4 + 2 years by Federal Law 429-FZ of 2014) — official text not read (WIPO Lex copy not accessible); Russian registration date not in PIT's sources",
+      BY: "No verified rule: EAEU registration rules (EEC Council Decision No. 78 of 2016) and Belarusian law not read; Belarusian registration date not in PIT's sources",
+      UA: "No verified rule: Law of Ukraine No. 2469-IX on medicinal products (main provisions applied later, as reported) and the earlier law not read; Ukrainian registration date not in PIT's sources",
+      MD: "No verified rule found for Moldova; Moldovan registration date not in PIT's sources",
+    };
+    for (const [cc, name] of Object.entries(EASTERN_EUROPE)) {
+      const eu = EU_EAST.includes(cc);
+      const pick = (code: string) => (molFamily?.east ?? []).filter((a) => a.country === code);
+      let molecule: Fact;
+      if (!mol?.ep) molecule = unknown("Molecule patent not identified");
+      else if (!family) molecule = unknown("EPO family data not loaded");
+      else {
+        const national = counterpartFact(pick(cc), molName);
+        const eurasian = EAPC_TARGETS.includes(cc) ? counterpartFact(pick("EA"), molName) : null;
+        const since = EPC_SINCE[cc];
+        if (national) molecule = national;
+        else if (eurasian) molecule = { ...eurasian, source: `${eurasian.source} · Eurasian patent, in effect in ${name}` };
+        else if (since && filed && filed >= since) {
+          // The EP designates the country: term, SPC in this country, lapse reported to the EPO.
+          const st = molFamily?.national?.[cc];
+          const term = addMonths(filed, 240);
+          if (st?.state === "lapsed")
+            molecule = { state: "ended", date: st.date, source: `${mol.ep} ${st.neverValidated ? "not validated" : "lapsed"} in ${name} · ${st.basis}` };
+          else {
+            const spcHere = countedSpcs((molFamily?.spc ?? []).filter((x) => x.country === cc));
+            let end = term;
+            let spcText = "";
+            if (spcHere.countries.length && euShared?.first) {
+              const e = spcEnd(filed, euShared.first.date);
+              if (e > term) {
+                end = e;
+                spcText = ` · ${spcHere.text}${spcHere.pendingOnly ? " — assumed granted" : ""} · SPC end: ${euShared.first.name} ${formatDate(euShared.first.date)} + 15 years, at most term + 5 years`;
+              }
+            }
+            molecule = {
+              state: end < today ? "ended" : "date",
+              date: end,
+              source: `${mol.ep} · term: EP filing ${formatDate(filed)} + 20 years${spcText} · ${st?.state === "in-force" ? st.basis : `validation and annual fees in ${name} not reported to the EPO — counted as in force`}`,
+            };
+          }
+        } else if (since && filed)
+          molecule = {
+            state: "unknown",
+            date: null,
+            source: `${mol.ep} was filed ${formatDate(filed)}, before ${name} joined the EPC (${formatDate(since)}): it covers ${name} only if it was extended there; no ${name} member in the EPO data — no record found`,
+          };
+        else molecule = noRecord(name, EAPC_TARGETS.includes(cc) ? " or Eurasian (EA)" : "");
+      }
+      const others = [
+        ...familyOthers(family ?? [], restrictiveEps, cc, (f) => f.east ?? [], today, mol?.ep ?? null, labels),
+        ...(EAPC_TARGETS.includes(cc) ? familyOthers(family ?? [], restrictiveEps, "EA", (f) => f.east ?? [], today, mol?.ep ?? null, labels) : []),
+        // Library EP patents: only those filed after the country joined the EPC, with the status the
+        // national office reported to the EPO; without a report the EP is not assumed valid there.
+        ...(EPC_SINCE[cc]
+          ? libraryOthers(r, "EU", mol, filings, { types, notGranted })
+              .filter((c) => !filings.get(epKey(c.id ?? "")) || filings.get(epKey(c.id ?? ""))! >= EPC_SINCE[cc])
+              .flatMap((c): Cand[] => {
+                const st = (family ?? []).find((f) => epKey(f.ep) === epKey(c.id ?? ""))?.national?.[cc];
+                if (st?.state === "lapsed") return [];
+                if (st?.state === "in-force") return [{ ...c, note: `In force in ${name} — ${st.basis}` }];
+                if (c.layer !== "confirmed") return [c];
+                return [{ ...c, layer: "unresolved", statusUnknown: true, note: `EP designates ${name}; validation there not reported to the EPO — counted as possibly in force` }];
+              })
+          : []),
+      ];
+      if (eu && euShared) {
+        const m = firstAuthBound(molecule);
+        rows.push({
+          key: `EEU-${cc}`,
+          country: cc,
+          label: name,
+          molecule: m,
+          dataProtection: euShared.dp,
+          marketProtection: euShared.market,
+          orphan: euShared.orphan,
+          ...decide(m, euShared.dp, others, today, molName, euShared.marketFacts),
+          cleared: [],
+          estimates: m.estimate ? [{ what: molName, date: m.estimate.date, basis: m.estimate.basis }] : [],
+        });
+      } else row(`EEU-${cc}`, cc, name, molecule, unknown(NON_EU_DP[cc] ?? `No verified data-protection rule for ${name}`), others);
+    }
   }
 
   // Latin America — EPO family, per country with any member of the drug's patent families

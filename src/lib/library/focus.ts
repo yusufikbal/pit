@@ -1,4 +1,5 @@
 import { addMonths, formatDate } from "@/lib/dates";
+import { EASTERN_EUROPE, EU_EAST } from "@/lib/epo/familyParser";
 import type { CanadaRegulatory } from "@/lib/canada/register";
 import type { ListedPatent } from "@/lib/canada/patentRegister";
 import type { EuProtection } from "@/lib/ema/medicines";
@@ -85,6 +86,29 @@ export interface FocusInput {
 
 /** SPC or other term extension of the molecule patent in one country. */
 export function extensionCell(x: FocusInput): FocusCell {
+  // Eastern Europe: the EU member states have national SPCs (per country); the others are not read.
+  if (x.key.startsWith("EEU-")) {
+    const cc = x.key.slice(4);
+    const name = EASTERN_EUROPE[cc] ?? cc;
+    if (!EU_EAST.includes(cc))
+      return cell("Not in PIT's sources", "mute", [
+        ["Not searched", `${name}: patent term extensions for medicines are not read by PIT${cc === "RU" || cc === "BY" ? " (national and Eurasian)" : ""}.`],
+      ]);
+    if (!x.moleculeEp) return cell("Molecule patent not identified", "warn", [["Basis", "Without the molecule patent PIT cannot look up its SPCs."]]);
+    if (x.familyFailed) return unavailable("EPO family data (INPADOC)");
+    if (!x.spcByEp) return loading;
+    const here = [...x.spcByEp.entries()].filter(([ep]) => base(ep) === base(x.moleculeEp!)).flatMap(([, s]) => s).filter((s) => s.country === cc);
+    const detail: [string, string][] = [
+      ["Patent", x.moleculeEp],
+      ["Source", `SPC events for ${name} in the EPO legal-status data (INPADOC). The national SPC register is not searched. An SPC application counts as granted.`],
+    ];
+    const live = here.filter((s) => s.state !== "ended");
+    if (live.length) return cell(live.some((s) => s.state === "granted") ? "SPC granted" : "SPC applied for", "ink", [...detail, ...live.map((s) => [s.state, `${s.country}${s.expires ? ` until ${show(s.expires)}` : ""}${s.filedOn ? ` · applied ${show(s.filedOn)}` : ""}`] as [string, string])]);
+    if (here.length) return cell("SPC ended", "mute", detail);
+    return cell("None on record", "mute", detail);
+  }
+  if (x.key.startsWith("CAM-"))
+    return cell("Not in PIT's sources", "mute", [["Not searched", "Patent term adjustments / restorations of this country are not read by PIT."]]);
   if (x.key === "TR")
     return cell("No SPC system", "mute", [
       ["Basis", "Türkiye has no supplementary protection certificate; a patent runs at most 20 years from filing."],
@@ -171,6 +195,11 @@ export function extensionCell(x: FocusInput): FocusCell {
 
 /** Whether a reference product is authorised / marketed in the country. */
 export function productCell(x: FocusInput): FocusCell {
+  // EU member states of Eastern Europe: centrally authorised products are valid in every EU state.
+  if (x.key.startsWith("EEU-") && EU_EAST.includes(x.key.slice(4))) {
+    const c = productCell({ ...x, key: "EU" });
+    return { ...c, detail: [...c.detail, ["Scope", `EMA central authorisations are valid in ${EASTERN_EUROPE[x.key.slice(4)]}; national-only authorisations are not read.`]] };
+  }
   if (x.key === "EU") {
     if (x.ema.failed && !x.mri.length) return unavailable("EMA medicines data");
     if (!x.ema.loaded) return loading;

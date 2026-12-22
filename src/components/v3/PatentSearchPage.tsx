@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addMonths, formatDate } from "@/lib/dates";
 import { historyKey, saveManualCase } from "@/lib/history";
 import { resultToManualCase } from "@/lib/manual/fromResult";
-import { LATIN_AMERICA } from "@/lib/epo/familyParser";
+import { CENTRAL_AMERICA, EASTERN_EUROPE, LATIN_AMERICA } from "@/lib/epo/familyParser";
 import type { LatinApplication, LatinResult } from "@/lib/latin/buildLatin";
 import type { LibraryRecord } from "@/lib/library/model";
 import type { DrugRegionPatents } from "@/lib/library/regions";
@@ -26,7 +26,7 @@ import { useLibrary } from "../useLibrary";
 import { PdfButton } from "./PdfButton";
 
 const SHOWN_KEY = "pit.patent.countries.v1";
-const REGION_OF: Record<Target, GlobalRegion> = { TR: "turkey", EU: "europe", US: "us", CA: "canada", LA: "latin", SA: "saudi", AE: "saudi" };
+const REGION_OF: Record<Target, GlobalRegion> = { TR: "turkey", EU: "europe", US: "us", CA: "canada", LA: "latin", SA: "saudi", AE: "saudi", CAM: "latin", EEU: "east" };
 const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, published: 3, undetermined: 4, lapsed: 5, withdrawn: 6, refused: 7, "grant-cancelled": 8 };
 const TONE: Record<string, string> = { positive: "text-[#256B42]", negative: "text-[#A12F2F]", pending: "text-orange-text", neutral: "text-mute" };
 
@@ -64,7 +64,7 @@ function rowsFor(
   const line = (a: LatinApplication, kind: "direct" | "family", name: string, extraCount = 0): Row => {
     const ob = a.orangeBook?.filter((o) => o.expires);
     return {
-      key: `${a.country}-${kind}-${a.applicationNumber}`,
+      key: `${target}-${a.country}-${kind}-${a.applicationNumber}`,
       target,
       kind,
       country: name,
@@ -244,6 +244,8 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
     ["LA", d.latin, LATIN_AMERICA, "EPO family (INPADOC)"],
     ["SA", d.saudi, { SA: "Saudi Arabia", GC: "GCC Patent Office (Saudi Arabia)" }, "EPO family (INPADOC)"],
     ["AE", d.saudi, { AE: "United Arab Emirates", GC: "GCC Patent Office (UAE)" }, "EPO family (INPADOC)"],
+    ["CAM", d.latin, CENTRAL_AMERICA, "EPO family (INPADOC)"],
+    ["EEU", d.east, { ...EASTERN_EUROPE, EA: "Eurasian patent (Russia, Belarus)" }, "EPO family (INPADOC) — EPC states are covered by the EP patent (see Europe)"],
   ] as const) {
     if (!targets.includes(t)) continue;
     const r = rowsFor(part, countries, source, t);
@@ -253,7 +255,8 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
   }
 
   // Only the countries chosen above the table (none: the table asks for a choice).
-  const targetOf = (r: Row): Target => r.target ?? (r.key === "TR" || r.key === "EU" || r.key === "US" || r.key === "CA" || r.key === "SA" || r.key === "AE" ? r.key : "LA");
+  const targetOf = (r: Row): Target =>
+    r.target ?? (r.key === "TR" || r.key === "EU" || r.key === "US" || r.key === "CA" || r.key === "SA" || r.key === "AE" || r.key === "CAM" || r.key === "EEU" ? r.key : "LA");
   const table = allRows.filter((r) => shown.includes(targetOf(r)));
   const notes = allNotes.filter(([t]) => shown.includes(t)).map(([, n]) => n);
   const pdfScope = shown.length ? shown : targets;

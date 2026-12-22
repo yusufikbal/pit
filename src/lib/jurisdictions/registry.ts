@@ -84,7 +84,7 @@ export const JURISDICTIONS: Record<string, Jurisdiction> = Object.fromEntries(
   [
     J("TR", "Türkiye", "1925-10-10", pct("1996-01-01", 30, { lateEntryMonths: 33 }), {
       epc: { since: "2000-11-01", validationMonths: 3 },
-      unverified: ["epc.since (EPO accession date, not retrieved in this version)", "epc.validationMonths (TÜRKPATENT rule, not retrieved)"],
+      unverified: ["epc.validationMonths (TÜRKPATENT rule, not retrieved)"],
       extensions: [],
     }),
     J("US", "United States", "1887-05-30", pct("1978-01-24", 30), {
@@ -112,6 +112,27 @@ export const JURISDICTIONS: Record<string, Jurisdiction> = Object.fromEntries(
     // United Arab Emirates (added 16.12.2026): PCT bound 10 March 1999, 30 months (WIPO tables); no PCT
     // incompatibility notified; Paris Convention in force 19 September 1996 (WIPO Lex).
     J("AE", "United Arab Emirates", "1996-09-19", pct("1999-03-10", 30), { unverified: ["extensions"] }),
+    // Central America and Eastern Europe (added 22.12.2026): PCT bound dates and Paris Convention
+    // entry into force from WIPO (PCT Contracting States; WIPO Lex, Paris Convention), national phase
+    // months from WIPO's time-limit table, EPC dates from the EPO's member-state list (all read
+    // 22.12.2026). Slovenia, Latvia and Lithuania are not in WIPO's national-phase table: their
+    // national PCT route is closed (only via a European patent).
+    J("BZ", "Belize", "2000-06-17", pct("2000-06-17", 30)),
+    J("PL", "Poland", "1919-11-10", pct("1990-12-25", 30), { epc: { since: "2004-03-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("CZ", "Czechia", "1993-01-01", pct("1993-01-01", 31), { epc: { since: "2002-07-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("SK", "Slovakia", "1993-01-01", pct("1993-01-01", 31), { epc: { since: "2002-07-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("HU", "Hungary", "1909-01-01", pct("1980-06-27", 31), { epc: { since: "2003-01-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("RO", "Romania", "1920-10-06", pct("1979-07-23", 30), { epc: { since: "2003-03-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("BG", "Bulgaria", "1921-06-13", pct("1984-05-21", 31), { epc: { since: "2002-07-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("HR", "Croatia", "1991-10-08", pct("1998-07-01", 31), { epc: { since: "2008-01-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("SI", "Slovenia", "1991-06-25", { ...pct("1994-03-01", 31), nationalPhaseMonths: null }, { epc: { since: "2002-12-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("EE", "Estonia", "1994-08-24", pct("1994-08-24", 31), { epc: { since: "2002-07-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("LV", "Latvia", "1993-09-07", { ...pct("1993-09-07", 31), nationalPhaseMonths: null }, { epc: { since: "2005-07-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("LT", "Lithuania", "1994-05-22", { ...pct("1994-07-05", 31), nationalPhaseMonths: null }, { epc: { since: "2004-12-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("UA", "Ukraine", "1991-12-25", pct("1991-12-25", 31), { extensions: [NOT_MODELLED("Patent term extension for medicines")], unverified: ["extensions"] }),
+    J("MD", "Moldova", "1991-12-25", pct("1991-12-25", 31), { epc: { since: "2026-06-01", validationMonths: null }, unverified: ["epc.validationMonths"] }),
+    J("BY", "Belarus", "1991-12-25", pct("1991-12-25", 31), { extensions: [NOT_MODELLED("Patent term extension for medicines")], unverified: ["extensions"] }),
+    J("RU", "Russia", "1965-07-01", pct("1978-03-29", 31), { extensions: [NOT_MODELLED("Patent term extension for medicines (Civil Code art. 1363)")], unverified: ["extensions"] }),
     J("AR", "Argentina", "1967-02-10", nonPct),
     J("BO", "Bolivia", "1993-11-04", nonPct),
     J("BR", "Brazil", "1884-07-07", pct("1978-04-09", 30, { priorityRestoration: false })),
