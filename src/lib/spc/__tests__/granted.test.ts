@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countedSpcs, grantedSpcs, spcEnd, spcStep, type SpcEvent } from "../fromLegal";
+import { countedSpcs, firstAuthorisation, grantedSpcs, spcEnd, spcEvents, spcStep, type SpcEvent } from "../fromLegal";
 
 const ev = (country: string, code: string, date: string, description: string, text: string[] = []): SpcEvent => ({
   country,
@@ -45,5 +45,28 @@ describe("SPC grants", () => {
     expect(countedSpcs(list)).toMatchObject({ countries: ["FR"], pendingOnly: true, text: "SPC applied for in FR (counted as granted)" });
     // Etrasimod-like: term 22.07.2029, first EU authorisation 16.02.2024 → term + 5 years.
     expect(spcEnd("2009-07-22", "2024-02-16")).toBe("2034-07-22");
+  });
+
+  it("national SPC events carried by an EP: country and step from the inner event", () => {
+    const reg = (country: string, code: string, description: string, date: string, text: string) => ({
+      code: "REG", description: "REFERENCE TO A NATIONAL CODE", date, country: "EP", influence: null,
+      text: [`EP 14781946A ${date}REG REFERENCE TO A NATIONAL CODE Free Format Text ${text}`],
+      ref: { country, code, description },
+    });
+    const events = spcEvents({
+      members: [{
+        familyId: null, publication: { country: "EP", docNumber: "3043773", kind: "B1", date: "2021-06-30" }, application: null, priorities: [],
+        legal: [
+          reg("SK", "SPCF", "FILING OF AN SPC", "2022-02-23", "PRODUCT NAME: X; FIRST REGISTRATION: AT 140638 20210419"),
+          reg("SK", "SPCM", "CHANGE OF VALIDITY TERM OF AN SPC AS AMENDED BY ART. 17 (2) OF EC REG. NO. 1610/96", "2024-08-14", ""),
+          reg("DK", "CTFF", "APPLICATION FOR SUPPLEMENTARY PROTECTION CERTIFICATE (SPC) FILED", "2021-12-20", "PRODUCT NAME: X; FIRST REG. NO/DATE: AT 140638 20210426"),
+          reg("SE", "SPCF", "APPLICATION FOR SUPPLEMENTARY PROTECTION CERTIFICATE FILED", "2021-11-16", "PRODUCT NAME: X; FIRST REG.: AT APPROVAL NR 140638 20210426"),
+          reg("SE", "TRGR", "TRANSLATION GRANTED", "2021-07-01", ""),
+        ],
+      }],
+    } as unknown as Parameters<typeof spcEvents>[0]);
+    // The term of a certificate can only be changed once it is granted.
+    expect(grantedSpcs(events).map((c) => [c.country, c.state])).toEqual([["DK", "pending"], ["SE", "pending"], ["SK", "granted"]]);
+    expect(firstAuthorisation(events)).toBe("2021-04-26");
   });
 });

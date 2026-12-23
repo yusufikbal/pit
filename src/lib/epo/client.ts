@@ -26,7 +26,9 @@ export interface OpsBinaryResponse {
  * timeout, local rate limiting, one retry on expired token, and mapped errors.
  */
 export async function opsGet(path: string, accept = "application/xml"): Promise<OpsResponse> {
-  const r = await opsRequest(path, accept, false);
+  let r = await opsRequest(path, accept, false);
+  // OPS sometimes answers with JSON although XML was asked for: ask once more, for plain XML only.
+  if (/xml/.test(accept) && r.text.trimStart().startsWith("{")) r = await opsRequest(path, "application/xml", false);
   return { status: r.status, body: r.text, throttling: r.throttling };
 }
 

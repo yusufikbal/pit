@@ -256,6 +256,8 @@ export interface Patent {
   documentListUrl: string | null;
   /** EP publications (A/B documents), oldest first. Empty when not available. */
   publications: PatentPublication[];
+  /** States the validation fee was paid for (Register step VAPT), e.g. MD, MA. */
+  validationStates?: string[];
 }
 
 export interface DataQuality {

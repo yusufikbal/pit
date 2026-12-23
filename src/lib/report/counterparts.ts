@@ -10,7 +10,7 @@ import { nationalStatus } from "../epo/nationalStatus";
 import { withReportedPhases } from "../epo/phases";
 import { EPO_REGION, jurisdiction } from "../jurisdictions/registry";
 import { buildLatinResult, deriveStatus, relationOf, termReference, type LatinApplication, type LatinStatusCode } from "../latin/buildLatin";
-import { grantedSpcs, spcEvents } from "../spc/fromLegal";
+import { firstAuthorisation, grantedSpcs, spcEnd, spcEvents } from "../spc/fromLegal";
 import type { ISODate, LegalStatusCode } from "../types";
 
 export type RightState = "in-force" | "granted" | "pending" | "window" | "unconfirmed" | "none" | "ended";
@@ -90,7 +90,7 @@ const EP_LABEL: Partial<Record<LegalStatusCode, { label: string; tone: PatentRep
   OPPOSITION_PENDING: { label: "Tescilli (itiraz sürüyor)", tone: "live" },
   OPPOSITION_REJECTED: { label: "Tescilli", tone: "live" },
   MAINTAINED_AS_GRANTED: { label: "Tescilli", tone: "live" },
-  MAINTAINED_AS_AMENDED: { label: "Tescilli", tone: "live" },
+  MAINTAINED_AS_AMENDED: { label: "Tescilli (itirazda değiştirildi)", tone: "live" },
   REVOKED_APPEAL_PERIOD_OPEN: { label: "İptal edildi (temyiz süresi açık)", tone: "live" },
   APPEAL_PENDING: { label: "Tescilli (temyiz sürüyor)", tone: "live" },
   APPEAL_WITHDRAWN: { label: "Tescilli", tone: "live" },
@@ -144,6 +144,8 @@ interface EpBasis {
   tone: PatentReport["epStatus"]["tone"];
   label: string;
   unitary: { registeredOn: ISODate | null; states: string[]; endedOn: ISODate | null; event: LegalEvent } | null;
+  /** Non-EPC states the validation fee was paid for. */
+  validation: string[];
 }
 
 function unitaryOf(events: LegalEvent[]): EpBasis["unitary"] {
@@ -200,6 +202,9 @@ function eurasianLine(a: LatinApplication, cc: string, name: string, today: ISOD
 
 const termFromFiling = (a: LatinApplication) => (a.filingDate ? addMonths(a.filingDate, 240) : null);
 
+/** Supplementary protection certificates published by an EPC state's office (WIPO ST.16 kind I). */
+const isSpcPublication = (p: { country: string | null; kind: string | null }) => !!EPC_SINCE[p.country ?? ""] && /^I\d?$/.test(p.kind ?? "");
+
 /** The EP patent (or its regional phase) in one EPC / validation state. */
 function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today: ISODate): RightLine | null {
   const base: RightLine = {
@@ -218,8 +223,9 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
     if (ep.filed < MD_VALIDATION_SINCE) return null;
     const req = ep.events.filter((e) => /VALIDATION/.test(upper(e)) && /REQUEST/.test(upper(e)));
     const asked = req.filter((e) => statesIn(e, ["MD"]).length).at(-1);
+    const paid = ep.validation.includes("MD");
     const reported = nationalStatus(fam, ep.doc, cc, ep.granted).state !== "no-report" || fam.members.some((m) => m.publication.country === "MD" && /^T/.test(m.publication.kind ?? ""));
-    if (!asked && !reported)
+    if (!asked && !reported && !paid)
       return { ...base, ...empty("none", "Karşılık bulunamadı", EP_ROUTE, ["EP başvurusu Moldova'yı yalnızca validasyon talebiyle kapsayabilir; EPO verisinde Moldova için validasyon talebi görünmüyor."]) };
   } else if (ep.filed < since) return null;
 
@@ -231,8 +237,15 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
   }
   if (base.expires && base.expires < today) return { ...base, state: "ended", label: "Süresi doldu", endedOn: base.expires, expires: null };
 
-  const spc = grantedSpcs(spcEvents(fam).filter((e) => e.publication.startsWith(`EP${ep.doc}`))).find((s) => s.country === cc);
-  if (spc && spc.state !== "ended") base.spc = `${spc.state === "granted" ? "SPC verilmiş" : "SPC başvurusu var"}${spc.expires ? ` (${d(spc.expires)})` : ""}`;
+  // SPC applications count as granted. An office's own SPC publication (kind I) is evidence too.
+  const spcs = spcEvents(fam);
+  const spc = grantedSpcs(spcs.filter((e) => e.publication.startsWith(`EP${ep.doc}`))).find((s) => s.country === cc);
+  const published = fam.members.some((m) => m.publication.country === cc && isSpcPublication(m.publication) && relationOf(m, ep.members) === "direct");
+  if (spc ? spc.state !== "ended" : published) {
+    const first = firstAuthorisation(spcs.filter((e) => e.country === cc)) ?? firstAuthorisation(spcs);
+    const end = spc?.expires ?? (first ? spcEnd(ep.filed, first) : null);
+    base.spc = end ? `SPC: ${end.slice(5, 7)}.${end.slice(0, 4)}` : "SPC";
+  }
 
   // The event normally lists the states; without a list the date of registration decides.
   const up = ep.unitary;
@@ -284,16 +297,16 @@ export interface ReportInput {
   anchor: { country: string; docNumber: string };
   family: PatentFamily;
   /** EP Register reading of `ep` (null when it could not be read). */
-  register: { code: LegalStatusCode; epoText: string | null; title: string | null; applicant: string | null } | null;
+  register: { code: LegalStatusCode; epoText: string | null; title: string | null; applicant: string | null; validation?: string[] } | null;
   biblio: { title: string | null; applicant: string | null } | null;
   /** Other EP members of the family with their Register reading (null: not read). */
-  familyEps?: { doc: string; register: { code: LegalStatusCode } | null }[];
+  familyEps?: { doc: string; register: { code: LegalStatusCode; validation?: string[] } | null }[];
   /** Canadian patent number → expiry in the Health Canada Patent Register. */
   hcListed?: Map<string, { expires: string | null; brands: string[] }>;
   today: ISODate;
 }
 
-function epBasis(fam: PatentFamily, doc: string, register: { code: LegalStatusCode } | null): EpBasis {
+function epBasis(fam: PatentFamily, doc: string, register: { code: LegalStatusCode; validation?: string[] } | null): EpBasis {
   const members = fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === doc);
   const seen = new Set<string>();
   const events = members
@@ -319,6 +332,7 @@ function epBasis(fam: PatentFamily, doc: string, register: { code: LegalStatusCo
     tone: st?.tone ?? (grant.length ? "live" : "unknown"),
     label: st?.label ?? (grant.length ? "Tescilli" : "Durumu okunamadı"),
     unitary: unitaryOf(events),
+    validation: register?.validation ?? [],
   };
 }
 
@@ -350,7 +364,8 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     return [...b.direct, ...b.related];
   });
   // National publications of the EP itself (translations, kind T): evidence of validation, not applications.
-  const apps = national.filter((a) => !a.publications.every((p) => /^T/.test(p.kind ?? "")));
+  // SPC publications (kind I) belong to the EP line of their country.
+  const apps = national.filter((a) => !a.publications.every((p) => /^T/.test(p.kind ?? "") || isSpcPublication({ country: a.country, kind: p.kind })));
 
   const one = (cc: string, name: string, group: CountryReport["group"]): CountryReport => {
     const lines: RightLine[] = [];
@@ -443,7 +458,7 @@ export function reportRows(p: PatentReport): Row[] {
       const grant = own.filter((n) => /[BC]\d?$/.test(n.number)).at(-1) ?? own.at(-1);
       const ep = l.numbers.filter((n) => n.number.startsWith("EP")).at(-1);
       const number = [ep?.number, grant?.number].filter(Boolean).join(" / ");
-      const date = `${lineDate(l)}${l.spc && l.state !== "ended" ? ` · ${l.spc}` : ""}`;
+      const date = `${lineDate(l)}${l.spc && l.state !== "ended" ? `\n${l.spc}` : ""}`;
       const key = [number, family, l.label, l.state, date].join("|");
       const row = rows.get(key);
       if (row) row.countries.push(c.name);
@@ -456,6 +471,8 @@ export interface Cell {
   status: string;
   state: RightState;
   date: string;
+  /** "SPC: 04.2036" when a certificate is granted or applied for. */
+  spc: string | null;
   /** The cell is an INPADOC family member, not the patent's own counterpart. */
   family: boolean;
   /** Next to the patent's own counterpart there is also a live INPADOC family member. */
@@ -477,7 +494,7 @@ export function overview(patents: PatentReport[]): { country: string; cells: (Ce
       const rel = family.find((k) => k.state !== "ended") ?? family[0];
       const useFamily = !!rel && (!own || (own.state === "ended" && rel.state !== "ended"));
       const l = useFamily ? rel : own;
-      return l ? { status: l.label, state: l.state, date: lineDate(l), family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended" } : null;
+      return l ? { status: l.label, state: l.state, date: lineDate(l), spc: l.state === "ended" ? null : l.spc, family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended" } : null;
     }),
   }));
 }

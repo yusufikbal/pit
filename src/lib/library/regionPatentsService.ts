@@ -56,7 +56,8 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
       // Türkiye: validation and annual fees reported by TÜRKPATENT to the EPO (only for a granted EP).
       // Türkiye and the Eastern European EPC states: validation, annual fees and lapses reported to the EPO.
       national: epGrant ? Object.fromEntries(["TR", ...Object.keys(EPC_SINCE)].map((c) => [c, nationalStatus(fam, num.number, c, epGrant)])) : {},
-      spc: grantedSpcs(spcEvents(fam)),
+      // SPCs of this EP only: other EPs of the family can have their own.
+      spc: grantedSpcs(spcEvents(fam).filter((e) => !e.publication.startsWith("EP") || e.publication.startsWith(`EP${num.number}`))),
       error: null,
     };
   } catch (e) {

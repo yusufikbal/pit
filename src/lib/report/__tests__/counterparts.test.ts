@@ -148,6 +148,29 @@ describe("counterparts report", () => {
     expect(reportRows(run(f, { familyEps: [{ doc: "3999999", register: { code: "APPLICATION_WITHDRAWN" } }] }))).toEqual(rows);
   });
 
+  it("an SPC publication of an EPC state is a note on the EP's line, not an application", () => {
+    const pl = PGFP("LT", "20260820", 13);
+    const spcf: LegalEvent = {
+      ...ev("REG", "REFERENCE TO A NATIONAL CODE", "2026-11-10", "Free Format Text PRODUCT NAME: X; FIRST REGISTRATION: AT 140638 20210426"),
+      ref: { country: "LT", code: "SPCF", description: "FILING AN SPC" },
+    };
+    const lt = { ...m("LT", "PA2026539", "I1", "2026-11-10", [], "2026-10-28"), priorities: [{ country: "EP", docNumber: "14781946", kind: "A", date: "2014-09-04" }] };
+    const r = run(fam(wo, ...ep([pl, spcf]), lt));
+    const c = r.countries.find((q) => q.code === "LT")!;
+    expect(c.lines).toHaveLength(1);
+    expect(c.related).toHaveLength(0);
+    // First authorisation 26.04.2021 + 15 years, below the patent's term + 5 years.
+    expect(c.lines[0]).toMatchObject({ label: "Yürürlükte", spc: "SPC: 04.2036" });
+    expect(reportRows(r).find((q) => q.countries.includes("Litvanya"))!.date).toBe("04.09.2034\nSPC: 04.2036");
+    expect(overview([r]).find((q) => q.country === "Litvanya")!.cells[0]).toMatchObject({ spc: "SPC: 04.2036" });
+  });
+
+  it("Moldova before its EPC accession: covered when the validation fee was paid", () => {
+    const pending = (validation?: string[]) => run(fam(m("EP", "3043773", "A1", "2026-07-08", [], "2024-11-21", [{ country: "IN", docNumber: "2023", kind: "A", date: "2023-11-21" }])), { register: { code: "UNDER_EXAMINATION", epoText: null, title: null, applicant: null, validation } });
+    expect(line(pending(["MA", "MD"]), "MD")).toMatchObject({ state: "pending", label: "EP İncelemede" });
+    expect(line(pending(["MA"]), "MD")).toMatchObject({ state: "none" });
+  });
+
   it("describes a patent from its official title when no text was given", () => {
     expect(describeTitle("TREATMENT OF ALLERGIC RHINITIS IN PEDIATRIC SUBJECTS USING A COMBINATION OF MOMETASONE AND OLOPATADINE")).toBe("Combination for use in treating allergic rhinitis in pediatric subjects");
     expect(describeTitle("Dispensing device and pharmaceutical composition for the treatment of rhinitis")).toBe("Device and formulation for use in treating rhinitis");

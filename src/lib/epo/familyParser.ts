@@ -123,6 +123,11 @@ export interface LegalEvent {
   influence: string | null;
   /** Raw INPADOC lines, as published. */
   text: string[];
+  /**
+   * National event carried by an EP event (code REG, L500EP): the country, the office's own event
+   * code and the EPO's description of that code, e.g. SK / SPCF / "FILING OF AN SPC".
+   */
+  ref?: { country: string | null; code: string | null; description: string | null } | null;
 }
 
 export interface FamilyMember {
@@ -163,6 +168,15 @@ function docdb(ref: unknown): DocRef | null {
   };
 }
 
+function refEvent(v: unknown): Pick<LegalEvent, "ref"> {
+  const n = arr(v)[0];
+  const country = text(n?.L501EP);
+  const code = text(n?.L502EP);
+  const node = n?.L502EP as Node | undefined;
+  const description = node && typeof node === "object" ? ((node["@_descData"] as string | undefined)?.trim() || null) : null;
+  return country || code ? { ref: { country, code, description } } : {};
+}
+
 export class FamilyParseError extends Error {}
 
 export function parseFamilyXml(xml: string): PatentFamily {
@@ -187,6 +201,7 @@ export function parseFamilyXml(xml: string): PatentFamily {
       date: parseEpoDate(text(l.L007EP)),
       influence: String(l["@_infl"] ?? "").trim() || null,
       text: arr(l.pre).map((p) => text(p) ?? "").filter(Boolean),
+      ...refEvent(l.L500EP),
     })),
   }));
   return {

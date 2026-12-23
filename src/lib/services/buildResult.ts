@@ -207,6 +207,10 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     registerUrl: regUrl,
     documentListUrl: docListUrl,
     publications,
+    // Asked for but not paid for is no validation: only steps with a payment date count.
+    validationStates: raw.proceduralSteps
+      .filter((s) => s.code === "VAPT" && s.dates.some((d) => d.type === "DATE_OF_PAYMENT"))
+      .flatMap((s) => s.texts.filter((t) => /validation states/i.test(t.type ?? "")).flatMap((t) => t.text.match(/\b[A-Z]{2}\b/g) ?? [])),
   };
 
   if (!appNo) missing.push("Application Number");

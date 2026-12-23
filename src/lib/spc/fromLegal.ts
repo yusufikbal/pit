@@ -18,6 +18,7 @@ export interface SpcEvent {
 }
 
 export function isSpcEvent(e: LegalEvent): boolean {
+  if (/^(SPC|CTF[FG]$)/i.test(e.ref?.code ?? "") || SPC.test(e.ref?.description ?? "")) return true;
   return /^SPC/i.test(e.code) || SPC.test(e.description ?? "") || e.text.some((t) => SPC.test(t));
 }
 
@@ -28,16 +29,18 @@ export function spcEvents(family: PatentFamily): SpcEvent[] {
     for (const e of m.legal) {
       if (!isSpcEvent(e)) continue;
       // The EP record carries events for each designated state; the country of the event is in its raw text.
-      const country = e.country ?? /^([A-Z]{2})\s/.exec(e.text[0] ?? "")?.[1] ?? m.publication.country ?? "?";
-      const key = `${country}|${e.code}|${e.date}|${e.text.join(" ")}`;
+      // National SPC events on an EP come as REG with the office's country and event code inside.
+      const country = e.ref?.country ?? e.country ?? /^([A-Z]{2})\s/.exec(e.text[0] ?? "")?.[1] ?? m.publication.country ?? "?";
+      const code = e.ref?.code ?? e.code;
+      const key = `${country}|${code}|${e.date}|${e.text.join(" ")}`;
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
         country,
         publication: `${m.publication.country}${m.publication.docNumber}${m.publication.kind ?? ""}`,
         date: e.date,
-        code: e.code,
-        description: e.description,
+        code,
+        description: e.ref?.description ?? e.description,
         text: e.text.map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean),
       });
     }
@@ -64,6 +67,8 @@ export function spcStep(e: Pick<SpcEvent, "code" | "description">): SpcStepKind 
   const d = (e.description ?? "").toUpperCase();
   if (CODE_GRANTED.test(e.code)) return "granted";
   if (CODE_FILED.test(e.code)) return "filed";
+  // Only a granted certificate has a term to change (Regulation 469/2009 art. 18).
+  if (/CHANGE OF (THE )?VALIDITY TERM/.test(d)) return "granted";
   if (REFUSED.test(d)) return "refused";
   if (ENDED.test(d)) return "ended";
   if (GRANTED.test(d) && !FILED.test(d)) return "granted";
@@ -159,6 +164,22 @@ export function spcEnd(filing: string, firstAuth: string): string {
   const cap = addMonthsIso(term, 60);
   const end = byAuth < cap ? byAuth : cap;
   return end > term ? end : term;
+}
+
+/**
+ * First EEA marketing authorisation as the offices wrote it in the SPC events ("FIRST REGISTRATION:
+ * AT 140638 20210426"). Offices differ by days (decision or notification date): the most frequent
+ * date, the later one when equal.
+ */
+export function firstAuthorisation(events: SpcEvent[]): string | null {
+  const count = new Map<string, number>();
+  for (const e of events) {
+    const m = /\bFIRST\b[^:;]*:[^;]*?\b((?:19|20)\d{2})(\d{2})(\d{2})\b/i.exec(freeText(e));
+    if (!m || Number(m[2]) > 12 || Number(m[3]) > 31) continue;
+    const iso = `${m[1]}-${m[2]}-${m[3]}`;
+    count.set(iso, (count.get(iso) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
 }
 
 /** SPCs PIT counts (granted or applied for, not ended), and how to say so. */

@@ -20,7 +20,7 @@ export async function getFamilyWithLegal(num: { epodoc: string; type?: "publicat
   const hit = cache.get(key);
   if (hit) return hit;
   // Kept for 3 days across server instances and deployments (legal events change slowly); saves EPO quota.
-  const fam = await persistent(["ops-family-v1", kind, num.epodoc], 3 * 24 * 3600, () => fetchFamily(num, kind));
+  const fam = await persistent(["ops-family-v2", kind, num.epodoc], 3 * 24 * 3600, () => fetchFamily(num, kind));
   cache.set(key, fam);
   return fam;
 }

@@ -68,7 +68,7 @@ async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, 
     const unpublished: ReportInput["register"] = { code: /withdrawn/i.test(phase?.status ?? "") ? "APPLICATION_WITHDRAWN" : /refused/i.test(phase?.status ?? "") ? "APPLICATION_REFUSED" : "UNDER_EXAMINATION", epoText: phase?.status ?? null, title: null, applicant: null };
     const register = phase && !phase.docNumber ? unpublished : epDoc
       ? await patient(stopAt, () => getPatent(normalizePatentNumber(`EP${epDoc}`), `EP${epDoc}`)).then(
-          (r) => ({ code: r.status.code, epoText: r.status.epoStatusText, title: r.patent.title, applicant: r.patent.proprietors[0]?.name ?? null }),
+          (r) => ({ code: r.status.code, epoText: r.status.epoStatusText, title: r.patent.title, applicant: r.patent.proprietors[0]?.name ?? null, validation: r.patent.validationStates }),
           (e) => (console.warn("[PIT] report: register", epDoc, (e as Error).message), null),
         )
       : null;
@@ -78,7 +78,7 @@ async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, 
     for (const [i, doc] of docs.entries())
       familyEps.push({
         doc,
-        register: i >= MAX_FAMILY_EPS ? null : await patient(stopAt, () => getPatent(normalizePatentNumber(`EP${doc}`), `EP${doc}`)).then((r) => ({ code: r.status.code }), () => null),
+        register: i >= MAX_FAMILY_EPS ? null : await patient(stopAt, () => getPatent(normalizePatentNumber(`EP${doc}`), `EP${doc}`)).then((r) => ({ code: r.status.code, validation: r.patent.validationStates }), () => null),
       });
     const biblio = register?.title
       ? null

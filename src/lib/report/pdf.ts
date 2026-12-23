@@ -17,9 +17,9 @@ const M = 18;
 const BOTTOM = 297 - 20;
 const COLS = [
   { title: "Ülke", x: M, w: 60 },
-  { title: "Karşılık", x: M + 64, w: 46 },
-  { title: "Durum", x: M + 112, w: 39 },
-  { title: "Geçerlilik", x: M + 154, w: 20 },
+  { title: "Karşılık", x: M + 62, w: 48 },
+  { title: "Durum", x: M + 112, w: 37 },
+  { title: "Geçerlilik", x: M + 151, w: 23 },
 ];
 
 /** The counterparts of all patents in one plain PDF: number, status and end of term, then a table per patent. */
@@ -149,7 +149,7 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
   const grid = [
     {
       country: "EP / PCT",
-      cells: patents.map((p) => (p.error ? null : { status: p.epStatus.label.replace(/ \(.*\)$/, ""), state: ({ live: "granted", pending: "pending", ended: "ended", unknown: "pending" } as const)[p.epStatus.tone], date: p.expires ? formatDate(p.expires) : "—", family: false, alsoFamily: false })),
+      cells: patents.map((p) => (p.error ? null : { status: p.epStatus.label.replace(/ \(.*\)$/, ""), state: ({ live: "granted", pending: "pending", ended: "ended", unknown: "pending" } as const)[p.epStatus.tone], date: p.expires ? formatDate(p.expires) : "—", spc: null, family: false, alsoFamily: false })),
     },
     ...overview(patents),
   ];
@@ -167,15 +167,17 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
       style(8, TONE[c.state]);
       doc.setFontSize(fit(label, 8, cw - 4));
       doc.text(label, x(i), y + ROW / 2 - 0.5);
+      const date = [c.date, c.spc?.replace(":", "")].filter(Boolean).join(" · ");
       style(7, MUTE);
-      doc.text(c.date, x(i), y + ROW / 2 + 2.7);
+      doc.setFontSize(fit(date, 7, cw - 4));
+      doc.text(date, x(i), y + ROW / 2 + 2.7);
     });
     y += ROW;
     rule(LINE);
   }
   y += 2.5;
   para("—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   *  INPADOC family üyesi.   +  Ayrıca INPADOC family üyesi var.   EP İncelemede: EP başvurusu sürüyor, ülkede ancak tescilden sonra valide edilebilir.   Başvuru - incelemede: tescil veya ret kaydı olmayan ulusal başvuru.   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.", 7.5, MUTE);
-  para("Kaynak: EPO (INPADOC, European Patent Register). Bitiş: başvuru tarihi + 20 yıl. Ulusal siciller taranmadı.", 7.5, MUTE);
+  para("Kaynak: EPO (INPADOC, European Patent Register). Bitiş: başvuru tarihi + 20 yıl. SPC: ülke ofisinin EPO'ya bildirdiği belge veya belge başvurusu; bitişi hesaplama (ilk AEA ruhsatı + 15 yıl, en çok patent + 5 yıl). Ulusal siciller taranmadı.", 7.5, MUTE);
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
