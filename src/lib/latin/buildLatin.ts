@@ -20,7 +20,7 @@
  */
 import { addMonths, compareIso } from "../dates";
 import { EASTERN_EUROPE, LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
-import { pctKey } from "../epo/pctKey";
+import { pctOf } from "../epo/phases";
 import type { ISODate } from "../types";
 
 /** Regions PIT covers outside the EPO, each a set of patent authorities. */
@@ -136,7 +136,7 @@ const STATUS_RULES: { re: RegExp; code: LatinStatusCode }[] = [
   { re: /\bREFUS|\bREJECTED\b|\bDENIED\b|DENEGA|\bNEGAD/, code: "refused" },
   { re: /WITHDRAW|ABANDON|ARCHIV|SHELV|DISCONTINU|\bDEAD\b|DISMISS|DESIST/, code: "withdrawn" },
   { re: /\bLAPSE|EXPIR|EXTIN|CADUC|NON[- ]?PAYMENT|NOT PAID|CEASED/, code: "lapsed" },
-  { re: /\bGRANTED\b|\bCONCESI[OÓ]N\b|\bGRANT OF (THE )?PATENT\b|\bPATENT GRANTED\b/, code: "granted" },
+  { re: /\bGRANTED\b|\bCONCESI[OÓ]N\b|\bGRANT OF (THE )?PATENT\b|\bGRANT(ED)? IN NATIONAL OFFICE\b|\bPATENT GRANTED\b/, code: "granted" },
 ];
 
 const LABEL: Record<LatinStatusCode, { label: string; tone: LatinTone }> = {
@@ -224,7 +224,7 @@ function flagsOf(events: LegalEvent[]): LatinFlag[] {
 
 /** A PCT application among the priorities, written one way whatever the office's zero padding. */
 const pctPriority = (p: DocRef) => {
-  const k = p.country === "WO" && p.docNumber ? pctKey(p.docNumber) : null;
+  const k = pctOf(p);
   return k ? `WO:${k}` : null;
 };
 
@@ -237,7 +237,7 @@ function prioritySet(m: FamilyMember): Set<string> {
   }
   // A PCT publication is the PCT application its national phases claim.
   if (m.publication.country === "WO") {
-    const own = pctKey(`${m.application?.country ?? ""}${m.application?.docNumber ?? ""}`);
+    const own = pctOf(m.application, true);
     if (own) s.add(`WO:${own}`);
   }
   return s;
@@ -284,7 +284,7 @@ export function termReference(members: FamilyMember[], country: string): { date:
   const own = members.map((m) => m.application?.date).find(Boolean) ?? null;
   const pct = members
     .flatMap((m) => m.priorities)
-    .filter((p) => p.country === "WO" && p.date)
+    .filter((p) => (p.country === "WO" || p.kind === "W") && p.date)
     .map((p) => p.date!)
     .sort()[0];
   if (country === "US") {

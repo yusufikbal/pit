@@ -7,6 +7,7 @@
 import { addMonths, compareIso, formatDate } from "../dates";
 import { CENTRAL_AMERICA, EAPC_TARGETS, EASTERN_EUROPE, EPC_SINCE, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
 import { nationalStatus } from "../epo/nationalStatus";
+import { withReportedPhases } from "../epo/phases";
 import { EPO_REGION, jurisdiction } from "../jurisdictions/registry";
 import { buildLatinResult, deriveStatus, relationOf, termReference, type LatinApplication, type LatinStatusCode } from "../latin/buildLatin";
 import { grantedSpcs, spcEvents } from "../spc/fromLegal";
@@ -329,12 +330,15 @@ export function epDocOf(family: PatentFamily, anchor: { country: string; docNumb
 }
 
 export function buildPatentReport(x: ReportInput): PatentReport {
-  const { family: fam, anchor, today } = x;
-  const own = fam.members.filter((m) => m.publication.country === anchor.country && m.publication.docNumber === anchor.docNumber);
+  const { anchor, today } = x;
+  const own = x.family.members.filter((m) => m.publication.country === anchor.country && m.publication.docNumber === anchor.docNumber);
+  const woPhase = anchor.country === "WO" ? own : x.family.members.filter((m) => m.publication.country === "WO" && relationOf(m, own) === "direct");
+  // National phases WIPO reported for offices without a document in the family.
+  const fam = withReportedPhases(x.family, woPhase, ["CA", ...Object.keys(CENTRAL_AMERICA), ...Object.keys(EASTERN_EUROPE), "EA"], (m) => relationOf(m, own) === "direct");
   const priorities = own.flatMap((m) => m.priorities).filter((p) => p.date).map((p) => ({ date: p.date!, wo: p.country === "WO" }));
   const filed = termReference(own, anchor.country).date;
   const priority = priorities.filter((p) => !p.wo).map((p) => p.date).sort()[0] ?? priorities.map((p) => p.date).sort()[0] ?? filed;
-  const woMember = anchor.country === "WO" ? own[0] : fam.members.find((m) => m.publication.country === "WO" && relationOf(m, own) === "direct");
+  const woMember = woPhase[0];
   const wo = woMember && priority ? { number: `WO${woMember.publication.docNumber}`, priority, filed: woMember.application?.date ?? null } : null;
 
   const epDoc = epDocOf(fam, anchor);
@@ -392,7 +396,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     ep: anchor.country === "EP" ? null : (ep?.number ?? null),
     epStatus: ep
       ? { label: ep.label, tone: ep.tone, detail: x.register?.epoText ?? null }
-      : { label: "PCT başvurusu", tone: "unknown", detail: null },
+      : { label: woPhase.some((m) => m.legal.some((e) => /NON-ENTRY IN(TO)? (THE )?EUROPEAN PHASE/i.test(e.description ?? ""))) ? "EP'ye girilmedi" : "EP girişi bulunamadı", tone: "unknown", detail: null },
     pctNote: !limit
       ? null
       : limit.last >= today

@@ -100,6 +100,8 @@ Kimlik doğrulama tamamen sunucu tarafında yapılır (OAuth 2.0 client credenti
 
 ```
 GET https://ops.epo.org/3.2/rest-services/register/publication/epodoc/{EPnnnnnnn}/biblio,events,procedural-steps
+GET https://ops.epo.org/3.2/rest-services/register/application/epodoc/{EPyyyy0nnnnnn}/biblio   (WO → EP: WIPO'nun bildirdiği EP başvuru numarasıyla)
+GET https://ops.epo.org/3.2/rest-services/register/search?q=pn=WO…                              (WO → EP: ailede EP yoksa)
 ```
 
 - Register servisi yalnızca **epodoc** formatını kabul eder (`EP3689365`). Kind code (B1) kullanıcı arayüzünde gösterilir, sorguda kullanılmaz.

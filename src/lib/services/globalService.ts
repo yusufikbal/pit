@@ -3,7 +3,7 @@ import { EpoError } from "../epo/errors";
 import { buildLatinResult, type LatinResult } from "../latin/buildLatin";
 import { normalizePatentNumber, type PublicationNumber } from "../patentNumber";
 import type { ApiErrorBody, PatentResult } from "../types";
-import { epOfFamily, getFamilyWithLegal } from "./familyService";
+import { epFromRegister, epOfFamily, getFamilyWithLegal } from "./familyService";
 import { addOrangeBook, anchorOf } from "./latinService";
 import { getPatent } from "./patentService";
 
@@ -51,7 +51,7 @@ export async function getGlobal(num: PublicationNumber, regions: GlobalRegion[])
       )
     : undefined;
 
-  const ep = num.country === "EP" ? num.display : family?.ok ? epOfFamily(family.fam) : null;
+  const ep = num.country === "EP" ? num.display : family?.ok ? (epOfFamily(family.fam) ?? (want("europe") ? await epFromRegister(family.fam, num) : null)) : null;
   const europe: Promise<Part<PatentResult> | undefined> = !want("europe")
     ? Promise.resolve(undefined)
     : !ep

@@ -139,8 +139,12 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
     style(8.5, INK, "bold");
     doc.setFontSize(fit(p.number, 8.5, cw - 2));
     doc.text(p.number, x(i), y + 3);
+    if (!p.ep) return;
+    style(7.5, MUTE);
+    doc.setFontSize(fit(p.ep, 7.5, cw - 2));
+    doc.text(p.ep, x(i), y + 6.4);
   });
-  y += 5;
+  y += patents.some((p) => p.ep) ? 8.4 : 5;
   rule(INK, 0.25);
   const grid = [
     {

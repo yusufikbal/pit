@@ -5,7 +5,8 @@ import { opsGet } from "../epo/client";
 import { EpoError } from "../epo/errors";
 import { storageMode } from "../library/store";
 import { InvalidPatentNumberError, normalizeAnyNumber, normalizePatentNumber } from "../patentNumber";
-import { getFamilyWithLegal } from "../services/familyService";
+import { withEpPhase } from "../epo/phases";
+import { findEpPhase, getFamilyWithLegal } from "../services/familyService";
 import { anchorOf } from "../services/latinService";
 import { getPatent } from "../services/patentService";
 import { buildPatentReport, epDocOf, type PatentReport, type ReportInput } from "./counterparts";
@@ -56,10 +57,16 @@ async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, 
   });
   try {
     const num = normalizeAnyNumber(w.number);
-    const family = await patient(stopAt, () => getFamilyWithLegal(num));
+    let family = await patient(stopAt, () => getFamilyWithLegal(num));
     const anchor = anchorOf(num, family);
+    // A WO without an EP document in the family: the Register knows whether it entered the EP phase.
+    const wo = anchor.country === "WO" ? family.members.find((m) => m.publication.country === "WO" && m.publication.docNumber === anchor.docNumber) : undefined;
+    const phase = wo && !epDocOf(family, anchor) ? await findEpPhase(family, anchor.docNumber, (c) => patient(stopAt, c)) : null;
+    if (wo && phase) family = withEpPhase(family, wo, phase);
     const epDoc = epDocOf(family, anchor);
-    const register = epDoc
+    // Entered but not published by the EPO: no publication number to read the status with.
+    const unpublished: ReportInput["register"] = { code: /withdrawn/i.test(phase?.status ?? "") ? "APPLICATION_WITHDRAWN" : /refused/i.test(phase?.status ?? "") ? "APPLICATION_REFUSED" : "UNDER_EXAMINATION", epoText: phase?.status ?? null, title: null, applicant: null };
+    const register = phase && !phase.docNumber ? unpublished : epDoc
       ? await patient(stopAt, () => getPatent(normalizePatentNumber(`EP${epDoc}`), `EP${epDoc}`)).then(
           (r) => ({ code: r.status.code, epoText: r.status.epoStatusText, title: r.patent.title, applicant: r.patent.proprietors[0]?.name ?? null }),
           (e) => (console.warn("[PIT] report: register", epDoc, (e as Error).message), null),

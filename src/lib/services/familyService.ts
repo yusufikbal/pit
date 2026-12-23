@@ -4,6 +4,7 @@ import { opsGet } from "../epo/client";
 import { EpoError } from "../epo/errors";
 import { FamilyParseError, parseFamilyXml, type PatentFamily } from "../epo/familyParser";
 import { pctKey } from "../epo/pctKey";
+import { epApplicationEpodoc, epPhaseIn, pctOf, phaseEntries, type EpPhase } from "../epo/phases";
 import { persistent } from "../persistentCache";
 
 
@@ -70,6 +71,40 @@ async function convertPctNumber(original: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The EP regional phase of a WO publication when the family holds no EP document of it. Asks the
+ * European Patent Register: by the EP application number WIPO reported (INPADOC event on the WO),
+ * then by the WO publication number. Only a record that names this WO or PCT application counts.
+ */
+export async function findEpPhase(fam: PatentFamily, wo: string, run: <T>(call: () => Promise<T>) => Promise<T> = (c) => c()): Promise<EpPhase | null> {
+  const members = fam.members.filter((m) => m.publication.country === "WO" && m.publication.docNumber === wo);
+  const pct = members.map((m) => pctOf(m.application, true)).find(Boolean) ?? null;
+  const reported = phaseEntries(members).find((e) => e.country === "EP")?.number ?? null;
+  const application = reported ? epApplicationEpodoc(reported) : null;
+  const paths = [
+    ...(application ? [`/rest-services/register/application/epodoc/${application}/biblio`] : []),
+    `/rest-services/register/search?q=${encodeURIComponent(`pn=WO${wo}`)}`,
+  ];
+  for (const path of paths) {
+    try {
+      const ep = epPhaseIn((await run(() => opsGet(path, "application/register+xml, application/xml;q=0.9"))).body, wo, pct);
+      if (ep?.docNumber || ep?.application) return ep;
+      console.info("[PIT] EP phase: no matching Register record", path);
+    } catch (e) {
+      console.warn("[PIT] EP phase:", path, (e as Error).message);
+    }
+  }
+  // WIPO reported the entry, the Register record could not be read: the application number is known.
+  return application ? { docNumber: null, kind: null, date: null, application: `${application.slice(4, 6)}${application.slice(-6)}`, status: null } : null;
+}
+
+/** EP publication number of a WO's regional phase, from the Register (see findEpPhase). */
+export async function epFromRegister(fam: PatentFamily, num: { country: string; number: string; type?: string }): Promise<string | null> {
+  if (num.country !== "WO" || num.type === "application") return null;
+  const ep = await findEpPhase(fam, num.number);
+  return ep?.docNumber ? `EP${ep.docNumber}` : null;
 }
 
 /** The EP publication of a family (granted B publication first), e.g. for a WO or national number. */

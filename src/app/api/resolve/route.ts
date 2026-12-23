@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { EpoError, ERROR_HTTP_STATUS } from "@/lib/epo/errors";
 import { InvalidPatentNumberError, normalizeAnyNumber } from "@/lib/patentNumber";
-import { epOfFamily, getFamilyWithLegal } from "@/lib/services/familyService";
+import { epFromRegister, epOfFamily, getFamilyWithLegal } from "@/lib/services/familyService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +11,8 @@ export async function GET(req: NextRequest) {
   try {
     const num = normalizeAnyNumber(req.nextUrl.searchParams.get("number") ?? "");
     if (num.country === "EP") return NextResponse.json({ ok: true, data: { input: num.display, ep: num.display } });
-    const ep = epOfFamily(await getFamilyWithLegal(num));
+    const fam = await getFamilyWithLegal(num);
+    const ep = epOfFamily(fam) ?? (await epFromRegister(fam, num));
     if (!ep) {
       return NextResponse.json(
         { ok: false, error: { code: "PATENT_NOT_FOUND", message: `No European patent (EP) in the family of ${num.display}.` } },
