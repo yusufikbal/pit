@@ -171,6 +171,24 @@ describe("counterparts report", () => {
     expect(line(pending(["MA"]), "MD")).toMatchObject({ state: "none" });
   });
 
+  it("family members name the EP they go with; the last table gives all their dates", () => {
+    const p = (docNumber: string, date: string) => ({ country: "IB", docNumber, kind: "W", date });
+    const A = p("2017000001", "2017-06-01");
+    const B = p("2018000001", "2018-06-01");
+    const div: FamilyMember = { ...m("EP", "3888888", "A1", "2020-01-01", [], "2014-09-04"), priorities: [...ep([])[0].priorities, { country: "EP", docNumber: "14781946", kind: "A", date: "2014-09-04" }] };
+    const epA = ep([]).map((e) => ({ ...e, application: { country: "EP", docNumber: "14781946", kind: "A", date: "2014-09-04" } }));
+    const f = fam(
+      wo, ...epA, div,
+      m("EP", "3999999", "B1", "2020-01-01", [], "2017-06-01", [A]), m("EP", "3777777", "B1", "2021-01-01", [], "2018-06-01", [B]),
+      m("EA", "201892321", "A1", "2020-04-09", [], "2017-06-01", [A]), m("EA", "202091744", "A1", "2021-01-15", [], "2018-06-01", [B]),
+    );
+    const r = run(f, { familyEps: [{ doc: "3888888", register: { code: "UNDER_EXAMINATION" } }] });
+    const by = Object.fromEntries(reportRows(r).map((q) => [q.number, q.origin]));
+    expect(by).toMatchObject({ EA201892321A1: "EP3999999 karşılığı", EA202091744A1: "EP3777777 karşılığı", EP3888888A1: "EP3043773 bölünmüş başvurusu" });
+    expect(reportRows(r).filter((q) => !q.family).every((q) => q.origin === null)).toBe(true);
+    expect(overview([r]).find((q) => q.country === "Belarus")!.cells[0]).toMatchObject({ family: true, status: "Başvuru - incelemede", date: "01.06.2037 · 01.06.2038" });
+  });
+
   it("describes a patent from its official title when no text was given", () => {
     expect(describeTitle("TREATMENT OF ALLERGIC RHINITIS IN PEDIATRIC SUBJECTS USING A COMBINATION OF MOMETASONE AND OLOPATADINE")).toBe("Combination for use in treating allergic rhinitis in pediatric subjects");
     expect(describeTitle("Dispensing device and pharmaceutical composition for the treatment of rhinitis")).toBe("Device and formulation for use in treating rhinitis");

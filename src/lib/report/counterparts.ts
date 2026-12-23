@@ -30,6 +30,8 @@ export interface RightLine {
   endedOn: ISODate | null;
   fee: { date: ISODate | null; year: number | null } | null;
   spc: string | null;
+  /** INPADOC family members: which EP of the family they belong to ("EP3468532 karşılığı"). */
+  origin?: string | null;
   notes: string[];
 }
 
@@ -336,6 +338,29 @@ function epBasis(fam: PatentFamily, doc: string, register: { code: LegalStatusCo
   };
 }
 
+/**
+ * Which EP of the family a member goes with: its counterpart, a divisional of it, or — for a separate
+ * national filing — the same priority. Terms differ within an INPADOC family because each filing has its own.
+ */
+function originOf(fam: PatentFamily, members: FamilyMember[]): string | null {
+  const own = new Set(members.map((m) => `${m.publication.country}${m.publication.docNumber}`));
+  const docs = [...new Set(fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber).map((m) => m.publication.docNumber!))]
+    .filter((doc) => !own.has(`EP${doc}`))
+    .map((doc) => ({ doc, eps: fam.members.filter((m) => m.publication.country === "EP" && m.publication.docNumber === doc) }));
+  const claimed = members.flatMap((m) => m.priorities);
+  const claims = (eps: FamilyMember[]) => claimed.some((p) => p.country === "EP" && eps.some((e) => e.application?.docNumber === p.docNumber));
+  if (members.every((m) => m.publication.country === "EP")) {
+    const parent = docs.find((x) => claims(x.eps));
+    if (parent) return `EP${parent.doc} bölünmüş başvurusu`;
+  }
+  // A divisional EP has the same priorities as its parent: the parent is named.
+  const parents = docs.filter((x) => !x.eps.some((e) => e.priorities.some((p) => p.country === "EP")));
+  const direct = [...parents, ...docs].find((x) => members.some((m) => relationOf(m, x.eps) === "direct"));
+  if (direct) return `EP${direct.doc} karşılığı`;
+  const shared = parents.find((x) => x.eps.some((e) => e.priorities.some((p) => p.docNumber && claimed.some((q) => q.country === p.country && q.docNumber === p.docNumber))));
+  return shared ? `EP${shared.doc} ile ortak rüçhan` : null;
+}
+
 /** The EP publication number (digits) behind the EP-based rights: the EP itself, or the WO's regional phase. */
 export function epDocOf(family: PatentFamily, anchor: { country: string; docNumber: string }): string | null {
   if (anchor.country === "EP") return anchor.docNumber;
@@ -367,11 +392,14 @@ export function buildPatentReport(x: ReportInput): PatentReport {
   // SPC publications (kind I) belong to the EP line of their country.
   const apps = national.filter((a) => !a.publications.every((p) => /^T/.test(p.kind ?? "") || isSpcPublication({ country: a.country, kind: p.kind })));
 
+  const origin = (a: LatinApplication) =>
+    a.relation === "direct" ? null : originOf(fam, fam.members.filter((m) => a.publications.some((p) => p.number === pubNo(m))));
+
   const one = (cc: string, name: string, group: CountryReport["group"]): CountryReport => {
     const lines: RightLine[] = [];
     const related: RightLine[] = [];
     for (const a of apps.filter((q) => q.country === cc)) {
-      const line = nationalLine(a, "Ulusal", today);
+      const line = { ...nationalLine(a, "Ulusal", today), origin: origin(a) };
       if (cc === "CA")
         for (const p of a.publications) {
           const hc = x.hcListed?.get(p.number.replace(/\D/g, "").slice(0, 7));
@@ -379,7 +407,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
         }
       (a.relation === "direct" ? lines : related).push(line);
     }
-    if (EAPC_TARGETS.includes(cc)) for (const a of apps.filter((q) => q.country === "EA")) (a.relation === "direct" ? lines : related).push(eurasianLine(a, cc, name, today));
+    if (EAPC_TARGETS.includes(cc)) for (const a of apps.filter((q) => q.country === "EA")) (a.relation === "direct" ? lines : related).push({ ...eurasianLine(a, cc, name, today), origin: origin(a) });
     if (EPC_SINCE[cc] && ep) {
       const l = epLine(fam, ep, cc, name, today);
       if (l && !(l.state === "none" && lines.length)) lines.push(l);
@@ -387,7 +415,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     if (EPC_SINCE[cc])
       for (const o of others) {
         const l = o.basis && o.basis.tone !== "unknown" ? epLine(fam, o.basis, cc, name, today) : null;
-        if (l && l.state !== "none") related.push(l);
+        if (l && l.state !== "none") related.push({ ...l, origin: originOf(fam, o.basis!.members) });
       }
     if (!lines.length) lines.push(missingLine(cc, name, wo, today, !!EPC_SINCE[cc] && cc !== "MD"));
     const rank = (l: RightLine) => ORDER.indexOf(l.state);
@@ -429,6 +457,8 @@ export interface Row {
   number: string;
   /** A member of the INPADOC family that is not the same filing. */
   family: boolean;
+  /** Family members: the EP they go with. */
+  origin: string | null;
   status: string;
   state: RightState;
   /** End of term for live rights, date of the end for ended ones. */
@@ -462,7 +492,7 @@ export function reportRows(p: PatentReport): Row[] {
       const key = [number, family, l.label, l.state, date].join("|");
       const row = rows.get(key);
       if (row) row.countries.push(c.name);
-      else rows.set(key, { group: GROUPS.indexOf(c.group), countries: [c.name], number, family, status: l.label, state: l.state, date });
+      else rows.set(key, { group: GROUPS.indexOf(c.group), countries: [c.name], number, family, origin: family ? (l.origin ?? null) : null, status: l.label, state: l.state, date });
     }
   return [...rows.values()].sort((a, b) => a.group - b.group || Number(a.family) - Number(b.family));
 }
@@ -494,7 +524,9 @@ export function overview(patents: PatentReport[]): { country: string; cells: (Ce
       const rel = family.find((k) => k.state !== "ended") ?? family[0];
       const useFamily = !!rel && (!own || (own.state === "ended" && rel.state !== "ended"));
       const l = useFamily ? rel : own;
-      return l ? { status: l.label, state: l.state, date: lineDate(l), spc: l.state === "ended" ? null : l.spc, family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended" } : null;
+      // Several family members with the same status: all their dates, as each is a filing of its own.
+      const dates = l && useFamily ? [...new Set(family.filter((k) => k.label === l.label).map(lineDate))].slice(0, 3).join(" · ") : l ? lineDate(l) : "";
+      return l ? { status: l.label, state: l.state, date: dates, spc: l.state === "ended" ? null : l.spc, family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended" } : null;
     }),
   }));
 }

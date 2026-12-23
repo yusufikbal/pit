@@ -74,8 +74,13 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
     style(9.5);
     const rows = reportRows(p).map((r) => {
       const cells = [r.countries.join(", "), r.number, r.status, r.date].map((t, i) => wrap(t, COLS[i].w));
-      const lines = Math.max(cells[0].length, cells[1].length + (r.family ? 0.85 : 0), cells[2].length, cells[3].length);
-      return { ...r, cells, h: lines * height(9.5) + 2.4 };
+      const label = "INPADOC family";
+      style(7.5);
+      const full = r.origin ? `${label} · ${r.origin}` : label;
+      const tag = !r.family ? [] : doc.getTextWidth(full) <= COLS[1].w ? [full] : [label, r.origin!];
+      style(9.5);
+      const lines = Math.max(cells[0].length, cells[1].length + tag.length * 0.85, cells[2].length, cells[3].length);
+      return { ...r, cells, tag, h: lines * height(9.5) + 2.4 };
     });
     y += 7;
     // A patent stays on one page when it fits on one.
@@ -117,7 +122,7 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
       });
       if (r.family) {
         style(7.5, ORANGE);
-        doc.text("INPADOC family", COLS[1].x, base + r.cells[1].length * height(9.5) - 0.3);
+        doc.text(r.tag, COLS[1].x, base + r.cells[1].length * height(9.5) - 0.3, { lineHeightFactor: 1.3 });
       }
       y += r.h;
       rule(LINE);
@@ -128,7 +133,7 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
   page();
   para("Ülke tablosu", 14, INK, "bold");
   y += 2;
-  const FIRST = 27;
+  const FIRST = 25;
   const cw = (W - 2 * M - FIRST) / patents.length;
   const x = (i: number) => M + FIRST + i * cw;
   const fit = (text: string, size: number, w: number) => {
@@ -153,8 +158,18 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
     },
     ...overview(patents),
   ];
-  const ROW = Math.min(9.2, (BOTTOM - y - 16) / grid.length);
+  const legend = [
+    "—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   Ortak rüçhan - INPADOC family: patentin o ülkede kendi karşılığı yok; aynı ailedeki, rüçhanı doğrudan veya dolaylı ortak başka bir başvurunun kaydı var. Bitişi o başvurunun kendi tarihinden hesaplandığı için farklıdır.   +  Kendi karşılığının yanında INPADOC family üyesi de var. Listedeki diğer EP'ler kendi sütunlarındadır.",
+    "EP İncelemede: EP başvurusu sürüyor, ülkede ancak tescilden sonra valide edilebilir.   Başvuru - incelemede: EPO'da tescil veya ret kaydı olmayan ulusal başvuru; sonuçlanmış ama bildirilmemiş olabilir.   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.",
+    "Kaynak: EPO (INPADOC, European Patent Register). Bitiş: başvuru tarihi + 20 yıl. SPC: ülke ofisinin EPO'ya bildirdiği belge veya belge başvurusu; bitişi hesaplama (ilk AEA ruhsatı + 15 yıl, en çok patent + 5 yıl). Ulusal siciller taranmadı.",
+  ];
+  style(7);
+  const legendHeight = legend.reduce((n, t) => n + wrap(t, W - 2 * M).length, 0) * height(7);
+  // Empty rows are low, rows with a family member's three lines high; all on this page.
+  const natural = (g: (typeof grid)[number]) => (g.cells.every((c) => !c) ? 6.2 : g.cells.some((c) => c?.family) ? 11 : 8.8);
+  const scale = Math.min(1, (BOTTOM - y - 3.5 - legendHeight) / grid.reduce((n, g) => n + natural(g), 0));
   for (const g of grid) {
+    const ROW = natural(g) * scale;
     style(8.5, INK, "bold");
     doc.text(g.country, M, y + ROW / 2 + 1);
     g.cells.forEach((c, i) => {
@@ -163,7 +178,19 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
         doc.text(patents[i].error ? "veri yok" : "—", x(i), y + ROW / 2 + 1);
         return;
       }
-      const label = `${c.status}${c.family ? " *" : c.alsoFamily ? " +" : ""}`;
+      // Not the patent's own counterpart: said in the cell, before the status and the dates.
+      if (c.family) {
+        const line = (text: string, size: number, color: Rgb, dy: number) => {
+          style(size, color);
+          doc.setFontSize(fit(text, size, cw - 1.5));
+          doc.text(text, x(i), y + ROW / 2 + dy);
+        };
+        line("Ortak rüçhan - INPADOC family", 6.5, ORANGE, -2.2);
+        line(c.status, 7.5, TONE[c.state], 1.1);
+        line(c.date, 7, MUTE, 4.1);
+        return;
+      }
+      const label = `${c.status}${c.alsoFamily ? " +" : ""}`;
       style(8, TONE[c.state]);
       doc.setFontSize(fit(label, 8, cw - 4));
       doc.text(label, x(i), y + ROW / 2 - 0.5);
@@ -176,8 +203,7 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
     rule(LINE);
   }
   y += 2.5;
-  para("—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   *  INPADOC family üyesi.   +  Ayrıca INPADOC family üyesi var.   EP İncelemede: EP başvurusu sürüyor, ülkede ancak tescilden sonra valide edilebilir.   Başvuru - incelemede: tescil veya ret kaydı olmayan ulusal başvuru.   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.", 7.5, MUTE);
-  para("Kaynak: EPO (INPADOC, European Patent Register). Bitiş: başvuru tarihi + 20 yıl. SPC: ülke ofisinin EPO'ya bildirdiği belge veya belge başvurusu; bitişi hesaplama (ilk AEA ruhsatı + 15 yıl, en çok patent + 5 yıl). Ulusal siciller taranmadı.", 7.5, MUTE);
+  for (const t of legend) para(t, 7, MUTE);
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
