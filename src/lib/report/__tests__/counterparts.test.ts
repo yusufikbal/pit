@@ -78,9 +78,14 @@ describe("counterparts report", () => {
   });
 
   it("revoked EP ends every EP-based right; pending EP is pending", () => {
-    const reg = (code: "FINALLY_REVOKED" | "UNDER_EXAMINATION") => ({ register: { code, epoText: null, title: null, applicant: null } });
+    const reg = (code: "FINALLY_REVOKED" | "UNDER_EXAMINATION" | "APPEAL_PENDING" | "OPPOSITION_PERIOD_OPEN") => ({ register: { code, epoText: null, title: null, applicant: null } });
     expect(line(run(fam(wo, ...ep([PGFP("PL", "20260820", 13)])), reg("FINALLY_REVOKED")), "PL")).toMatchObject({ state: "ended", label: "İptal edildi" });
-    expect(line(run(fam(wo, ep([])[0]), reg("UNDER_EXAMINATION")), "PL")).toMatchObject({ state: "pending" });
+    expect(line(run(fam(wo, ep([])[0]), reg("UNDER_EXAMINATION")), "PL")).toMatchObject({ state: "pending", label: "EP İncelemede" });
+    // Refused and under appeal: the EP procedure still runs. After the grant an appeal is one in opposition.
+    expect(line(run(fam(wo, ep([])[0]), reg("APPEAL_PENDING")), "PL")).toMatchObject({ state: "pending", label: "EP İncelemede" });
+    expect(run(fam(wo, ...ep([])), reg("APPEAL_PENDING")).epStatus).toMatchObject({ tone: "live", label: "Tescilli (temyiz sürüyor)" });
+    // Just granted: the B publication is not in the family data yet.
+    expect(line(run(fam(wo, ep([])[0]), reg("OPPOSITION_PERIOD_OPEN")), "PL")).toMatchObject({ state: "unconfirmed", label: "Teyit edilmedi" });
   });
 
   it("WO without a regional phase: national-phase deadlines from the registry", () => {
@@ -131,8 +136,15 @@ describe("counterparts report", () => {
     const both = overview([run(granted, { familyEps: [{ doc: "3999999", register: { code: "NO_OPPOSITION_FILED" } }] })]);
     expect(both.find((q) => q.country === "Polonya")!.cells[0]).toMatchObject({ family: false, alsoFamily: true, status: "Yürürlükte" });
     const pending = run(f, { familyEps: [{ doc: "3999999", register: { code: "UNDER_EXAMINATION" } }] });
-    expect(reportRows(pending)).toEqual(rows);
-    expect(pending.familyEps).toEqual([{ number: "EP3999999A1", label: "Başvuru - incelemede" }]);
+    // A pending one: one row for all EPC states, and the state of countries where the patent itself was never validated.
+    const added = reportRows(pending).filter((q) => q.number === "EP3999999A1");
+    expect(added).toMatchObject([{ family: true, status: "EP İncelemede", state: "pending", date: "01.06.2037" }]);
+    expect(added[0].countries).toContain("Bulgaristan");
+    expect(added[0].countries).not.toContain("Ukrayna");
+    expect(reportRows(pending)).toHaveLength(rows.length + 1);
+    const at = (name: string) => overview([pending]).find((q) => q.country === name)!.cells[0];
+    expect(at("Bulgaristan")).toMatchObject({ status: "EP İncelemede", family: true });
+    expect(at("Polonya")).toMatchObject({ status: "Yürürlükte", family: false, alsoFamily: true });
     expect(reportRows(run(f, { familyEps: [{ doc: "3999999", register: { code: "APPLICATION_WITHDRAWN" } }] }))).toEqual(rows);
   });
 

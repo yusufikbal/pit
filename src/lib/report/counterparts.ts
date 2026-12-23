@@ -57,8 +57,6 @@ export interface PatentReport {
   /** EP publication the EP-based rights are read from (the regional phase for a WO number). */
   ep: string | null;
   epStatus: { label: string; tone: "live" | "pending" | "ended" | "unknown"; detail: string | null };
-  /** Other EP patents / applications of the INPADOC family, with their status when it was read. */
-  familyEps: { number: string; label: string | null }[];
   /** The PCT national-phase time limits are open or ended less than 18 months ago: entries may not be published yet. */
   pctNote: string | null;
   countries: CountryReport[];
@@ -82,6 +80,8 @@ const EAPC_STATES = ["AM", "AZ", "BY", "KG", "KZ", "MD", "RU", "TJ", "TM"];
 
 /** An application without a grant, refusal or withdrawal in the EPO data (the report explains the wording). */
 const IN_EXAMINATION = "Başvuru - incelemede";
+/** The EP procedure is still running: what every EPC state shows until the grant. */
+const EP_IN_EXAMINATION = "EP İncelemede";
 
 const EP_LABEL: Partial<Record<LegalStatusCode, { label: string; tone: PatentReport["epStatus"]["tone"] }>> = {
   NO_OPPOSITION_FILED: { label: "Tescilli", tone: "live" },
@@ -96,9 +96,9 @@ const EP_LABEL: Partial<Record<LegalStatusCode, { label: string; tone: PatentRep
   APPEAL_DISMISSED: { label: "Tescilli", tone: "live" },
   REMITTED_TO_OPPOSITION_DIVISION: { label: "Tescilli (itiraz sürüyor)", tone: "live" },
   FINALLY_REVOKED: { label: "İptal edildi", tone: "ended" },
-  UNDER_EXAMINATION: { label: IN_EXAMINATION, tone: "pending" },
-  GRANT_INTENDED: { label: "Başvuru - tescil aşamasında", tone: "pending" },
-  APPLICATION_PUBLISHED: { label: IN_EXAMINATION, tone: "pending" },
+  UNDER_EXAMINATION: { label: EP_IN_EXAMINATION, tone: "pending" },
+  GRANT_INTENDED: { label: EP_IN_EXAMINATION, tone: "pending" },
+  APPLICATION_PUBLISHED: { label: EP_IN_EXAMINATION, tone: "pending" },
   APPLICATION_REFUSED: { label: "Reddedildi", tone: "ended" },
   APPLICATION_WITHDRAWN: { label: "Geri çekildi", tone: "ended" },
 };
@@ -224,6 +224,8 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
 
   if (!ep.granted) {
     if (ep.tone === "unknown") return { ...base, label: "EP durumu alınamadı", notes: ["EP Register durumu okunamadı."] };
+    // Granted by the Register, the B publication not yet in the family data.
+    if (ep.tone === "live") return { ...base, label: "Teyit edilmedi", notes: ["EP yeni tescil edildi; ulusal bildirimler henüz EPO verisinde yok."] };
     return { ...base, state: "pending", label: ep.label, notes: [`EP tescil edilirse ${name} için validasyon yapılabilir. Süre: EP başvuru tarihi + 20 yıl.`] };
   }
   if (base.expires && base.expires < today) return { ...base, state: "ended", label: "Süresi doldu", endedOn: base.expires, expires: null };
@@ -302,7 +304,9 @@ function epBasis(fam: PatentFamily, doc: string, register: { code: LegalStatusCo
     .sort((a, b) => compareIso(a.date, b.date));
   const grant = members.filter((m) => /^B/.test(m.publication.kind ?? "")).sort((a, b) => compareIso(a.publication.date, b.publication.date));
   const filed = termReference(members, "EP").date;
-  const st = register ? EP_LABEL[register.code] : undefined;
+  // An appeal before the grant is one against the Examining Division: the application is still pending.
+  const code = register?.code === "APPEAL_PENDING" && !grant.length ? "UNDER_EXAMINATION" : register?.code;
+  const st = code ? EP_LABEL[code] : undefined;
   return {
     doc,
     number: `EP${doc}${grant.at(-1)?.publication.kind ?? members.at(-1)?.publication.kind ?? ""}`,
@@ -364,8 +368,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     if (EPC_SINCE[cc])
       for (const o of others) {
         const l = o.basis && o.basis.tone !== "unknown" ? epLine(fam, o.basis, cc, name, today) : null;
-        // A pending family EP says the same for every state: it is named once, in the heading.
-        if (l && l.state !== "none" && l.state !== "pending") related.push(l);
+        if (l && l.state !== "none") related.push(l);
       }
     if (!lines.length) lines.push(missingLine(cc, name, wo, today, !!EPC_SINCE[cc] && cc !== "MD"));
     const rank = (l: RightLine) => ORDER.indexOf(l.state);
@@ -390,7 +393,6 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     epStatus: ep
       ? { label: ep.label, tone: ep.tone, detail: x.register?.epoText ?? null }
       : { label: "PCT başvurusu", tone: "unknown", detail: null },
-    familyEps: others.map((o) => ({ number: o.basis?.number ?? `EP${o.doc}`, label: o.basis?.label ?? null })),
     pctNote: !limit
       ? null
       : limit.last >= today
@@ -414,6 +416,8 @@ export interface Row {
   date: string;
 }
 
+const GROUPS: CountryReport["group"][] = ["CA", "CAM", "EEU"];
+
 /** Lines worth showing: not a missing member, not an EP never validated there, not a state of an EP that itself ended. */
 const shown = (l: RightLine) =>
   l.state !== "none" && l.state !== "window" && l.label !== NEVER_VALIDATED && !(l.state === "ended" && l.route === EP_ROUTE && !l.endedOn);
@@ -424,10 +428,11 @@ const lineDate = (l: RightLine) => {
 
 /**
  * The rows of one patent: INPADOC family members counted together with the direct counterparts,
- * countries with the same right, status and date in one row.
+ * countries with the same right, status and date in one row. Within a country group the patent's
+ * own counterparts come first.
  */
 export function reportRows(p: PatentReport): Row[] {
-  const rows = new Map<string, Row>();
+  const rows = new Map<string, Row & { group: number }>();
   for (const c of p.countries)
     for (const [l, family] of [...c.lines.filter(shown).map((l) => [l, false] as const), ...c.related.filter(shown).map((l) => [l, true] as const)]) {
       const own = l.numbers.filter((n) => !n.number.startsWith("EP"));
@@ -438,9 +443,9 @@ export function reportRows(p: PatentReport): Row[] {
       const key = [number, family, l.label, l.state, date].join("|");
       const row = rows.get(key);
       if (row) row.countries.push(c.name);
-      else rows.set(key, { countries: [c.name], number, family, status: l.label, state: l.state, date });
+      else rows.set(key, { group: GROUPS.indexOf(c.group), countries: [c.name], number, family, status: l.label, state: l.state, date });
     }
-  return [...rows.values()];
+  return [...rows.values()].sort((a, b) => a.group - b.group || Number(a.family) - Number(b.family));
 }
 
 export interface Cell {

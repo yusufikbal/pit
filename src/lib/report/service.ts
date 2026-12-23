@@ -52,7 +52,7 @@ const MAX_FAMILY_EPS = 4;
 async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, stopAt: number, listed: Set<string>): Promise<PatentReport> {
   const failed = (error: string): PatentReport => ({
     input: w.number, note: w.note, givenYear: w.year, number: w.number, title: null, applicant: null, priority: null, filed: null, granted: null, expires: null, wo: null, ep: null,
-    epStatus: { label: "", tone: "unknown", detail: null }, familyEps: [], pctNote: null, countries: [], error,
+    epStatus: { label: "", tone: "unknown", detail: null }, pctNote: null, countries: [], error,
   });
   try {
     const num = normalizeAnyNumber(w.number);

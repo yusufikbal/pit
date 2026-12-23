@@ -71,10 +71,16 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
   para(formatDate(today), 9, MUTE);
 
   for (const p of patents) {
-    const rows = reportRows(p);
+    style(9.5);
+    const rows = reportRows(p).map((r) => {
+      const cells = [r.countries.join(", "), r.number, r.status, r.date].map((t, i) => wrap(t, COLS[i].w));
+      const lines = Math.max(cells[0].length, cells[1].length + (r.family ? 0.85 : 0), cells[2].length, cells[3].length);
+      return { ...r, cells, h: lines * height(9.5) + 2.4 };
+    });
     y += 7;
-    // Heading and the first rows stay together.
-    if (y + 40 > BOTTOM) page();
+    // A patent stays on one page when it fits on one.
+    const block = 24 + rows.reduce((n, r) => n + r.h, 0);
+    if (y + (block <= BOTTOM - M ? block : 40) > BOTTOM) page();
     para(`${p.number}${p.note ? ` — ${p.note}` : ""}`, 12, INK, "bold");
     y += 0.8;
     if (p.error) {
@@ -95,31 +101,25 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
       9,
       MUTE,
     );
-    const open = p.familyEps.filter((e) => e.label?.startsWith("Başvuru"));
-    if (open.length) para(`INPADOC family EP başvurusu: ${open.map((e) => e.number).join(", ")}`, 9, MUTE);
     if (p.pctNote) para(p.pctNote, 9, MUTE);
     if (!rows.length) continue;
     y += 2;
     tableHead();
     for (const r of rows) {
-      style(9.5);
-      const cells = [r.countries.join(", "), r.number, r.status, r.date].map((t, i) => wrap(t, COLS[i].w));
-      const lines = Math.max(cells[0].length, cells[1].length + (r.family ? 0.85 : 0), cells[2].length, cells[3].length);
-      const h = lines * height(9.5) + 2.4;
-      if (y + h > BOTTOM) {
+      if (y + r.h > BOTTOM) {
         page();
         tableHead();
       }
       const base = y + 1.2 + height(9.5) * 0.8;
-      cells.forEach((c, i) => {
+      r.cells.forEach((c, i) => {
         style(9.5, i === 2 ? TONE[r.state] : INK);
         doc.text(c, COLS[i].x, base, { lineHeightFactor: 1.3 });
       });
       if (r.family) {
         style(7.5, ORANGE);
-        doc.text("INPADOC family", COLS[1].x, base + cells[1].length * height(9.5) - 0.3);
+        doc.text("INPADOC family", COLS[1].x, base + r.cells[1].length * height(9.5) - 0.3);
       }
-      y += h;
+      y += r.h;
       rule(LINE);
     }
   }
@@ -170,7 +170,7 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
     rule(LINE);
   }
   y += 2.5;
-  para("—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   *  INPADOC family üyesi.   +  Ayrıca INPADOC family üyesi var.   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.   Başvuru - incelemede: tescil veya ret kaydı olmayan başvuru.", 7.5, MUTE);
+  para("—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   *  INPADOC family üyesi.   +  Ayrıca INPADOC family üyesi var.   EP İncelemede: EP başvurusu sürüyor, ülkede ancak tescilden sonra valide edilebilir.   Başvuru - incelemede: tescil veya ret kaydı olmayan ulusal başvuru.   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.", 7.5, MUTE);
   para("Kaynak: EPO (INPADOC, European Patent Register). Bitiş: başvuru tarihi + 20 yıl. Ulusal siciller taranmadı.", 7.5, MUTE);
 
   const pages = doc.getNumberOfPages();
