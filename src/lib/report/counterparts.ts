@@ -43,7 +43,7 @@ export interface CountryReport {
 
 export interface PatentReport {
   input: string;
-  /** Text and year the requester gave for the patent. */
+  /** What the patent is: the requester's text, else from the official title. With the year they gave. */
   note: string | null;
   givenYear: string | null;
   number: string;
@@ -80,36 +80,39 @@ const UP_STATES = ["AT", "BE", "BG", "DE", "DK", "EE", "FI", "FR", "IT", "LT", "
 const UP_SINCE: Record<string, ISODate> = { BG: "2023-06-01", EE: "2023-06-01", LV: "2023-06-01", LT: "2023-06-01", SI: "2023-06-01", RO: "2024-09-01" };
 const EAPC_STATES = ["AM", "AZ", "BY", "KG", "KZ", "MD", "RU", "TJ", "TM"];
 
+/** An application without a grant, refusal or withdrawal in the EPO data (the report explains the wording). */
+const IN_EXAMINATION = "Başvuru - incelemede";
+
 const EP_LABEL: Partial<Record<LegalStatusCode, { label: string; tone: PatentReport["epStatus"]["tone"] }>> = {
-  NO_OPPOSITION_FILED: { label: "Tescilli — itiraz yok", tone: "live" },
-  OPPOSITION_PERIOD_OPEN: { label: "Tescilli — itiraz süresi açık", tone: "live" },
-  OPPOSITION_PENDING: { label: "Tescilli — itiraz sürüyor", tone: "live" },
-  OPPOSITION_REJECTED: { label: "Tescilli — itiraz reddedildi", tone: "live" },
-  MAINTAINED_AS_GRANTED: { label: "Tescilli — itiraz sonrası aynen korundu", tone: "live" },
-  MAINTAINED_AS_AMENDED: { label: "Tescilli — itiraz sonrası değiştirilerek korundu", tone: "live" },
-  REVOKED_APPEAL_PERIOD_OPEN: { label: "İptal edildi — temyiz süresi açık", tone: "live" },
-  APPEAL_PENDING: { label: "Tescilli — temyiz sürüyor", tone: "live" },
-  APPEAL_WITHDRAWN: { label: "Tescilli — temyiz geri çekildi", tone: "live" },
-  APPEAL_DISMISSED: { label: "Tescilli — temyiz reddedildi", tone: "live" },
-  REMITTED_TO_OPPOSITION_DIVISION: { label: "Tescilli — itiraz birimine geri gönderildi", tone: "live" },
-  FINALLY_REVOKED: { label: "Kesin olarak iptal edildi", tone: "ended" },
-  UNDER_EXAMINATION: { label: "Başvuru incelemede", tone: "pending" },
-  GRANT_INTENDED: { label: "Tescil edilmek üzere", tone: "pending" },
-  APPLICATION_PUBLISHED: { label: "Başvuru yayımlandı", tone: "pending" },
-  APPLICATION_REFUSED: { label: "Başvuru reddedildi", tone: "ended" },
-  APPLICATION_WITHDRAWN: { label: "Başvuru geri çekildi", tone: "ended" },
+  NO_OPPOSITION_FILED: { label: "Tescilli", tone: "live" },
+  OPPOSITION_PERIOD_OPEN: { label: "Tescilli (itiraz süresi açık)", tone: "live" },
+  OPPOSITION_PENDING: { label: "Tescilli (itiraz sürüyor)", tone: "live" },
+  OPPOSITION_REJECTED: { label: "Tescilli", tone: "live" },
+  MAINTAINED_AS_GRANTED: { label: "Tescilli", tone: "live" },
+  MAINTAINED_AS_AMENDED: { label: "Tescilli", tone: "live" },
+  REVOKED_APPEAL_PERIOD_OPEN: { label: "İptal edildi (temyiz süresi açık)", tone: "live" },
+  APPEAL_PENDING: { label: "Tescilli (temyiz sürüyor)", tone: "live" },
+  APPEAL_WITHDRAWN: { label: "Tescilli", tone: "live" },
+  APPEAL_DISMISSED: { label: "Tescilli", tone: "live" },
+  REMITTED_TO_OPPOSITION_DIVISION: { label: "Tescilli (itiraz sürüyor)", tone: "live" },
+  FINALLY_REVOKED: { label: "İptal edildi", tone: "ended" },
+  UNDER_EXAMINATION: { label: IN_EXAMINATION, tone: "pending" },
+  GRANT_INTENDED: { label: "Başvuru - tescil aşamasında", tone: "pending" },
+  APPLICATION_PUBLISHED: { label: IN_EXAMINATION, tone: "pending" },
+  APPLICATION_REFUSED: { label: "Reddedildi", tone: "ended" },
+  APPLICATION_WITHDRAWN: { label: "Geri çekildi", tone: "ended" },
 };
 
 const NATIONAL: Record<LatinStatusCode, { state: RightState; label: string }> = {
   granted: { state: "granted", label: "Tescilli" },
-  "grant-intended": { state: "pending", label: "Tescil edilmek üzere" },
+  "grant-intended": { state: "pending", label: "Başvuru - tescil aşamasında" },
   refused: { state: "ended", label: "Reddedildi" },
-  "refusal-appealed": { state: "pending", label: "Reddedildi — itirazda" },
-  withdrawn: { state: "ended", label: "Geri çekildi / terk edildi" },
+  "refusal-appealed": { state: "pending", label: "Başvuru - ret itirazı" },
+  withdrawn: { state: "ended", label: "Geri çekildi" },
   lapsed: { state: "ended", label: "Düştü" },
-  "grant-cancelled": { state: "ended", label: "Tescili iptal edildi" },
-  undetermined: { state: "unconfirmed", label: "Başvuru (belirsiz)" },
-  published: { state: "unconfirmed", label: "Başvuru (belirsiz)" },
+  "grant-cancelled": { state: "ended", label: "İptal edildi" },
+  undetermined: { state: "pending", label: IN_EXAMINATION },
+  published: { state: "pending", label: IN_EXAMINATION },
 };
 
 const NEVER_VALIDATED = "Valide edilmedi";
@@ -159,7 +162,7 @@ function nationalLine(a: LatinApplication, route: string, today: ISODate): Right
   const eff = /Effective DATE\s+(\d{4})(\d{2})(\d{2})/i.exec(a.lastEvent?.text.join(" ") ?? "");
   const notes: string[] = [];
   if (st.state === "granted" && live) notes.push("EPO verisinde düşme kaydı yok. Yıllık ücretlerin ödendiği ulusal sicilden teyit edilmeli.");
-  if (st.state === "unconfirmed") notes.push("EPO verisinde bu başvurunun sonucunu bildiren bir kayıt yok; ulusal sicilden bakılmalı.");
+  if (a.status.code === "undetermined" || a.status.code === "published") notes.push("EPO verisinde bu başvurunun sonucunu bildiren bir kayıt yok; ulusal sicilden bakılmalı.");
   if (utility) notes.push("Faydalı model: 20 yıllık süre uygulanmaz.");
   for (const f of a.flags) notes.push(f.kind === "nullity" ? `Hükümsüzlük davası kaydı (${d(f.date)}).` : `Dava kaydı (${d(f.date)}).`);
   return {
@@ -189,7 +192,7 @@ function eurasianLine(a: LatinApplication, cc: string, name: string, today: ISOD
   const here = lapses.filter((e) => statesIn(e, EAPC_STATES).includes(cc)).at(-1);
   const silent = lapses.filter((e) => !statesIn(e, EAPC_STATES).length).at(-1);
   if (here) return { ...line, state: "ended", label: "Düştü", endedOn: here.date, expires: null, notes: [`Avrasya patenti ${name} için yıllık ücret ödenmediğinden düşmüş.`] };
-  if (silent) return { ...line, state: "unconfirmed", label: "Düşme kaydı var — ülke belirsiz", notes: [`Avrasya patentinde ${d(silent.date)} tarihli bir düşme kaydı var; kayıtta hangi ülkeler için olduğu yazmıyor.`] };
+  if (silent) return { ...line, state: "unconfirmed", label: "Teyit edilmedi", notes: [`Avrasya patentinde ${d(silent.date)} tarihli bir düşme kaydı var; kayıtta hangi ülkeler için olduğu yazmıyor.`] };
   if (lapses.length && line.state === "granted") line.notes.unshift(`Patent başka Avrasya ülkelerinde düşmüş (${[...new Set(lapses.flatMap((e) => statesIn(e, EAPC_STATES)))].join(", ")}); ${name} için düşme kaydı yok.`);
   return line;
 }
@@ -221,7 +224,7 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
 
   if (!ep.granted) {
     if (ep.tone === "unknown") return { ...base, label: "EP durumu alınamadı", notes: ["EP Register durumu okunamadı."] };
-    return { ...base, state: "pending", label: "Başvuru (EP)", notes: [`EP tescil edilirse ${name} için validasyon yapılabilir. Süre: EP başvuru tarihi + 20 yıl.`] };
+    return { ...base, state: "pending", label: ep.label, notes: [`EP tescil edilirse ${name} için validasyon yapılabilir. Süre: EP başvuru tarihi + 20 yıl.`] };
   }
   if (base.expires && base.expires < today) return { ...base, state: "ended", label: "Süresi doldu", endedOn: base.expires, expires: null };
 
@@ -232,9 +235,9 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
   const up = ep.unitary;
   const covered = !!up && (up.states.length ? up.states.includes(cc) : !!UP_SINCE[cc] && !!up.registeredOn && up.registeredOn >= UP_SINCE[cc]);
   if (up && covered && up.endedOn)
-    return { ...base, state: "ended", label: "Üniter patent sona erdi", route: "Üniter patent (UP)", endedOn: up.endedOn, expires: null };
+    return { ...base, state: "ended", label: "Düştü", route: "Üniter patent (UP)", endedOn: up.endedOn, expires: null };
   if (up && covered)
-    return { ...base, state: "in-force", label: "Yürürlükte (UP)", route: "Üniter patent (UP)", notes: [`Üniter etki ${d(up.registeredOn)} tarihinde tescil edildi ve ${name} ülkesini kapsıyor. Yıllık ücretler EPO'ya merkezi olarak ödenir.`] };
+    return { ...base, state: "in-force", label: "Yürürlükte", route: "Üniter patent (UP)", notes: [`Üniter etki ${d(up.registeredOn)} tarihinde tescil edildi ve ${name} ülkesini kapsıyor. Yıllık ücretler EPO'ya merkezi olarak ödenir.`] };
 
   const st = nationalStatus(fam, ep.doc, cc, ep.granted);
   const docs = fam.members.filter((m) => m.publication.country === cc && /^T/.test(m.publication.kind ?? "") && relationOf(m, ep.members) === "direct");
@@ -245,7 +248,7 @@ function epLine(fam: PatentFamily, ep: EpBasis, cc: string, name: string, today:
       : { ...base, state: "ended", label: "Düştü", endedOn: st.date, expires: null, notes: ["Ulusal ofis, patentin düştüğünü EPO'ya bildirmiş."] };
   if (st.state === "in-force")
     return { ...base, state: "in-force", label: "Yürürlükte", fee: { date: st.date, year: st.feeYear }, notes: ["Ulusal ofis, yıllık ücretin ödendiğini EPO'ya bildirmiş."] };
-  if (docs.length) return { ...base, state: "granted", label: "Valide edildi", notes: ["EP'nin ulusal çevirisi yayımlanmış. Yıllık ücret veya düşme kaydı EPO verisinde yok."] };
+  if (docs.length) return { ...base, state: "granted", label: "Tescilli", notes: ["EP'nin ulusal çevirisi yayımlanmış. Yıllık ücret veya düşme kaydı EPO verisinde yok."] };
   const recent = addMonths(ep.granted, 18) > today;
   return {
     ...base,
@@ -373,7 +376,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
   const limit = wo ? { first: addMonths(wo.priority, 30), last: addMonths(wo.priority, 31) } : null;
   return {
     input: x.input,
-    note: x.note,
+    note: x.note ?? describeTitle(x.register?.title ?? x.biblio?.title ?? null),
     givenYear: x.givenYear,
     number: anchor.country === "EP" ? (ep?.number ?? x.input) : own[0] ? pubNo(own[0]) : x.input,
     title: x.register?.title ?? x.biblio?.title ?? null,
@@ -386,7 +389,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
     ep: anchor.country === "EP" ? null : (ep?.number ?? null),
     epStatus: ep
       ? { label: ep.label, tone: ep.tone, detail: x.register?.epoText ?? null }
-      : { label: "EP bölgesel aşama kaydı yok", tone: "unknown", detail: null },
+      : { label: "PCT başvurusu", tone: "unknown", detail: null },
     familyEps: others.map((o) => ({ number: o.basis?.number ?? `EP${o.doc}`, label: o.basis?.label ?? null })),
     pctNote: !limit
       ? null
@@ -401,7 +404,7 @@ export function buildPatentReport(x: ReportInput): PatentReport {
 }
 
 export interface Row {
-  country: string;
+  countries: string[];
   number: string;
   /** A member of the INPADOC family that is not the same filing. */
   family: boolean;
@@ -411,26 +414,83 @@ export interface Row {
   date: string;
 }
 
+/** Lines worth showing: not a missing member, not an EP never validated there, not a state of an EP that itself ended. */
+const shown = (l: RightLine) =>
+  l.state !== "none" && l.state !== "window" && l.label !== NEVER_VALIDATED && !(l.state === "ended" && l.route === EP_ROUTE && !l.endedOn);
+const lineDate = (l: RightLine) => {
+  const x = l.state === "ended" ? l.endedOn : l.expires;
+  return x ? d(x) : "—";
+};
+
 /**
- * The rows people read: one per right, the INPADOC family members counted together with the direct
- * counterparts. Left out: countries without a member, EPs never validated there, and EP rows of an
- * EP that itself ended (its status is in the heading).
+ * The rows of one patent: INPADOC family members counted together with the direct counterparts,
+ * countries with the same right, status and date in one row.
  */
 export function reportRows(p: PatentReport): Row[] {
-  const row = (c: CountryReport, l: RightLine, family: boolean): Row => {
-    const own = l.numbers.filter((n) => !n.number.startsWith("EP"));
-    const eps = l.numbers.filter((n) => n.number.startsWith("EP"));
-    const grant = own.filter((n) => /[BC]\d?$/.test(n.number)).at(-1) ?? own.at(-1);
-    return {
-      country: c.name,
-      number: [eps.at(-1)?.number, grant?.number].filter(Boolean).join(" / "),
-      family,
-      status: l.label,
-      state: l.state,
-      date: l.state === "ended" ? (l.endedOn ? d(l.endedOn) : "—") : `${l.expires ? d(l.expires) : "—"}${l.spc ? ` · ${l.spc}` : ""}`,
-    };
-  };
-  const shown = (l: RightLine) =>
-    l.state !== "none" && l.state !== "window" && l.label !== NEVER_VALIDATED && !(l.state === "ended" && l.route === EP_ROUTE && !l.endedOn);
-  return p.countries.flatMap((c) => [...c.lines.filter(shown).map((l) => row(c, l, false)), ...c.related.filter(shown).map((l) => row(c, l, true))]);
+  const rows = new Map<string, Row>();
+  for (const c of p.countries)
+    for (const [l, family] of [...c.lines.filter(shown).map((l) => [l, false] as const), ...c.related.filter(shown).map((l) => [l, true] as const)]) {
+      const own = l.numbers.filter((n) => !n.number.startsWith("EP"));
+      const grant = own.filter((n) => /[BC]\d?$/.test(n.number)).at(-1) ?? own.at(-1);
+      const ep = l.numbers.filter((n) => n.number.startsWith("EP")).at(-1);
+      const number = [ep?.number, grant?.number].filter(Boolean).join(" / ");
+      const date = `${lineDate(l)}${l.spc && l.state !== "ended" ? ` · ${l.spc}` : ""}`;
+      const key = [number, family, l.label, l.state, date].join("|");
+      const row = rows.get(key);
+      if (row) row.countries.push(c.name);
+      else rows.set(key, { countries: [c.name], number, family, status: l.label, state: l.state, date });
+    }
+  return [...rows.values()];
+}
+
+export interface Cell {
+  status: string;
+  state: RightState;
+  date: string;
+  /** The cell is an INPADOC family member, not the patent's own counterpart. */
+  family: boolean;
+  /** Next to the patent's own counterpart there is also a live INPADOC family member. */
+  alsoFamily: boolean;
+}
+
+/**
+ * All countries against all patents: the patent's own counterpart, or — when there is none in
+ * force or pending — a live INPADOC family member. Null: no counterpart found.
+ */
+export function overview(patents: PatentReport[]): { country: string; cells: (Cell | null)[] }[] {
+  const ref = patents.find((p) => p.countries.length)?.countries ?? [];
+  return ref.map((c) => ({
+    country: c.name,
+    cells: patents.map((p) => {
+      const at = p.countries.find((k) => k.code === c.code);
+      const own = at?.lines.filter(shown)[0];
+      const family = at?.related.filter(shown) ?? [];
+      const rel = family.find((k) => k.state !== "ended") ?? family[0];
+      const useFamily = !!rel && (!own || (own.state === "ended" && rel.state !== "ended"));
+      const l = useFamily ? rel : own;
+      return l ? { status: l.label, state: l.state, date: lineDate(l), family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended" } : null;
+    }),
+  }));
+}
+
+/**
+ * What the patent is about, in a few words, from its official English title — for patents the
+ * requester gave no text for: "Combination for use in treating allergic rhinitis in pediatric
+ * subjects". A title that fits no pattern is returned as it is (sentence case).
+ */
+export function describeTitle(title: string | null): string | null {
+  if (!title?.trim()) return null;
+  const t = title.replace(/\s+/g, " ").trim();
+  const plain = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
+  const has = (re: RegExp) => re.test(t);
+  const target = /\btreat(?:ment of|ing)\s+(.+?)(?=\s+(?:using|with|by|comprising|containing|and methods?)\b|[,;.]|$)/i.exec(plain)?.[1]?.toLowerCase();
+  const treating = target ? ` for use in treating ${target}` : "";
+  const composition = has(/\b(composition|formulation|dosage form|suspension|solution|tablet|capsule|spray)s?\b/i);
+  if (has(/\b(device|dispens\w+|inhaler|applicator|pump)s?\b/i)) return `${composition ? "Device and formulation" : "Device"}${treating}`;
+  if (has(/\b(process(es)?|synthesis|manufactur\w+)\b|\bpreparation of\b|\bmethods? (of|for) (preparing|making|producing)\b/i)) return `Process: ${plain}`;
+  if (has(/\b(crystal\w*|polymorph\w*|solvates?|co-?crystals?)\b/i)) return `Polymorph: ${plain}`;
+  if (target && has(/\bcombinations?\b/i)) return `Combination${treating}`;
+  if (composition) return `Formulation${treating}`;
+  if (target) return `Treatment of ${target}`;
+  return plain;
 }

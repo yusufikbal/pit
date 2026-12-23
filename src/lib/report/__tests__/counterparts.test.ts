@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FamilyMember, LegalEvent, PatentFamily } from "../../epo/familyParser";
-import { buildPatentReport, reportRows, type ReportInput } from "../counterparts";
+import { buildPatentReport, describeTitle, overview, reportRows, type ReportInput } from "../counterparts";
 
 const ev = (code: string, description: string, date: string, ...text: string[]): LegalEvent => ({
   code, country: "EP", description, date, influence: null, text: text.map((t) => `XX    1A  ${date}${code} ${description} ${t}`),
@@ -44,7 +44,7 @@ describe("counterparts report", () => {
     expect(line(r, "PL")).toMatchObject({ state: "in-force", expires: "2034-09-04", fee: { date: "2026-08-20", year: 13 } });
     expect(line(r, "BG")).toMatchObject({ state: "ended", label: "Valide edilmedi", expires: null });
     expect(line(r, "CZ")).toMatchObject({ state: "ended", label: "Düştü", endedOn: "2024-09-04" });
-    expect(line(r, "LT")).toMatchObject({ state: "granted", label: "Valide edildi" });
+    expect(line(r, "LT")).toMatchObject({ state: "granted", label: "Tescilli" });
     expect(line(r, "HU")).toMatchObject({ state: "unconfirmed" });
     // Filed in 2014: before the Moldovan validation agreement and the EPC accession.
     expect(line(r, "MD").state).toBe("none");
@@ -70,7 +70,7 @@ describe("counterparts report", () => {
       fam(wo, ...ep([]), m("UA", "116793", "C2", "2018-05-10"), m("GT", "201600050", "A", "2018-01-01"), m("CA", "3000000", "A1", "2018-01-01", [], "2017-06-01", [other])),
     );
     expect(line(r, "UA")).toMatchObject({ state: "granted", expires: "2034-09-04" });
-    expect(line(r, "GT")).toMatchObject({ state: "unconfirmed" });
+    expect(line(r, "GT")).toMatchObject({ state: "pending", label: "Başvuru - incelemede" });
     const ca = r.countries.find((c) => c.code === "CA")!;
     expect(ca.lines[0].state).toBe("none");
     expect(ca.lines[0].notes[0]).toMatch(/13\.03\.2016/); // priority + 30 months
@@ -79,7 +79,7 @@ describe("counterparts report", () => {
 
   it("revoked EP ends every EP-based right; pending EP is pending", () => {
     const reg = (code: "FINALLY_REVOKED" | "UNDER_EXAMINATION") => ({ register: { code, epoText: null, title: null, applicant: null } });
-    expect(line(run(fam(wo, ...ep([PGFP("PL", "20260820", 13)])), reg("FINALLY_REVOKED")), "PL")).toMatchObject({ state: "ended", label: "Kesin olarak iptal edildi" });
+    expect(line(run(fam(wo, ...ep([PGFP("PL", "20260820", 13)])), reg("FINALLY_REVOKED")), "PL")).toMatchObject({ state: "ended", label: "İptal edildi" });
     expect(line(run(fam(wo, ep([])[0]), reg("UNDER_EXAMINATION")), "PL")).toMatchObject({ state: "pending" });
   });
 
@@ -106,21 +106,42 @@ describe("counterparts report", () => {
       wo, ...ep([PGFP("PL", "20260820", 13), PG25("BG", "20210930")]), m("UA", "116793", "A", "2017-01-01"), m("UA", "116793", "C2", "2018-05-10"),
       m("CA", "3000000", "A1", "2018-01-01", [], "2017-06-01", [other]), m("EP", "3999999", "A1", "2018-01-01", [], "2017-06-01", [other]),
     );
-    const rows = reportRows(run(f));
-    const names = rows.map((r) => r.country);
-    for (const gone of ["Guatemala", "Belize", "Panama", "Bulgaristan", "Belarus"]) expect(names).not.toContain(gone);
-    expect(rows.find((r) => r.country === "Kanada")).toMatchObject({ number: "CA3000000A1", family: true });
-    expect(rows.find((r) => r.country === "Ukrayna")).toMatchObject({ number: "UA116793C2", family: false, status: "Tescilli", date: "04.09.2034" });
+    const r = run(f);
+    const rows = reportRows(r);
+    const has = (list: typeof rows, name: string) => list.filter((q) => q.countries.includes(name));
+    for (const gone of ["Guatemala", "Belize", "Panama", "Bulgaristan", "Belarus"]) expect(has(rows, gone)).toHaveLength(0);
+    expect(has(rows, "Kanada")).toMatchObject([{ number: "CA3000000A1", family: true, status: "Başvuru - incelemede" }]);
+    expect(has(rows, "Ukrayna")).toMatchObject([{ number: "UA116793C2", family: false, status: "Tescilli", date: "04.09.2034" }]);
+    // Countries with the same right, status and date share a row.
+    expect(has(rows, "Çekya")[0].countries).toEqual(["Çekya", "Slovakya", "Macaristan", "Romanya", "Hırvatistan", "Slovenya", "Estonya", "Letonya", "Litvanya"]);
+
+    // The last table has every country; "—" (null) where nothing was found.
+    const table = overview([r, { ...r, error: "x", countries: [] }]);
+    expect(table).toHaveLength(23);
+    const cell = (name: string) => table.find((q) => q.country === name)!.cells;
+    expect(cell("Guatemala")).toEqual([null, null]);
+    expect(cell("Bulgaristan")[0]).toBeNull();
+    expect(cell("Kanada")[0]).toMatchObject({ family: true, alsoFamily: false, date: "01.06.2037" });
+    expect(cell("Polonya")[0]).toMatchObject({ status: "Yürürlükte", family: false });
+
     // A granted EP of the family gets rows from its own Register status; ended ones get none.
     const granted = fam(...f.members, m("EP", "3999999", "B1", "2020-01-01", [], "2017-06-01", [other]));
     const live = reportRows(run(granted, { familyEps: [{ doc: "3999999", register: { code: "NO_OPPOSITION_FILED" } }] }));
-    expect(live.filter((r) => r.country === "Polonya")).toMatchObject([{ family: false, status: "Yürürlükte" }, { family: true, number: "EP3999999B1", status: "Teyit edilmedi", date: "01.06.2037" }]);
-    // A pending one is named in the heading only.
+    expect(has(live, "Polonya")).toMatchObject([{ family: false, status: "Yürürlükte" }, { family: true, number: "EP3999999B1", status: "Teyit edilmedi", date: "01.06.2037" }]);
+    const both = overview([run(granted, { familyEps: [{ doc: "3999999", register: { code: "NO_OPPOSITION_FILED" } }] })]);
+    expect(both.find((q) => q.country === "Polonya")!.cells[0]).toMatchObject({ family: false, alsoFamily: true, status: "Yürürlükte" });
     const pending = run(f, { familyEps: [{ doc: "3999999", register: { code: "UNDER_EXAMINATION" } }] });
-    expect(reportRows(pending)).toHaveLength(rows.length);
-    expect(pending.familyEps[0].label).toBe("Başvuru incelemede");
-    const dead = run(f, { familyEps: [{ doc: "3999999", register: { code: "APPLICATION_WITHDRAWN" } }] });
-    expect(reportRows(dead)).toHaveLength(rows.length);
-    expect(dead.familyEps).toEqual([{ number: "EP3999999A1", label: "Başvuru geri çekildi" }]);
+    expect(reportRows(pending)).toEqual(rows);
+    expect(pending.familyEps).toEqual([{ number: "EP3999999A1", label: "Başvuru - incelemede" }]);
+    expect(reportRows(run(f, { familyEps: [{ doc: "3999999", register: { code: "APPLICATION_WITHDRAWN" } }] }))).toEqual(rows);
+  });
+
+  it("describes a patent from its official title when no text was given", () => {
+    expect(describeTitle("TREATMENT OF ALLERGIC RHINITIS IN PEDIATRIC SUBJECTS USING A COMBINATION OF MOMETASONE AND OLOPATADINE")).toBe("Combination for use in treating allergic rhinitis in pediatric subjects");
+    expect(describeTitle("Dispensing device and pharmaceutical composition for the treatment of rhinitis")).toBe("Device and formulation for use in treating rhinitis");
+    expect(describeTitle("STABLE FIXED DOSE PHARMACEUTICAL COMPOSITION COMPRISING MOMETASONE AND OLOPATADINE")).toBe("Formulation");
+    expect(describeTitle("SOMETHING ELSE ENTIRELY")).toBe("Something else entirely");
+    expect(describeTitle(null)).toBeNull();
+    expect(run(fam(wo, ...ep([])), { note: null, register: { code: "NO_OPPOSITION_FILED", epoText: null, title: "Nasal spray", applicant: null } }).note).toBe("Formulation");
   });
 });

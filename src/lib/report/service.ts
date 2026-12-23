@@ -27,8 +27,8 @@ const decode = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").r
 
 /** Title and first applicant from a biblio reply (English title when there is one). */
 export function readBiblio(xml: string): { title: string | null; applicant: string | null } {
-  const titles = [...xml.matchAll(/<invention-title[^>]*?(?:lang="(\w+)")?[^>]*>([\s\S]*?)<\/invention-title>/g)];
-  const title = titles.find((t) => t[1] === "en") ?? titles[0];
+  const titles = [...xml.matchAll(/<invention-title([^>]*)>([\s\S]*?)<\/invention-title>/g)];
+  const title = titles.find((t) => /lang="en"/.test(t[1])) ?? titles[0];
   const applicant = /<applicant\b[^>]*data-format="epodoc"[^>]*>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(xml);
   return { title: title ? decode(title[2]) || null : null, applicant: applicant ? decode(applicant[1]).replace(/\s*\[[A-Z]{2}\]$/, "") || null : null };
 }
