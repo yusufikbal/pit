@@ -29,7 +29,7 @@ export interface BrProduct {
   reference?: string;
 }
 
-/** scripts/anvisa-registrations.py: registration → [reference product, dosage-form codes]. */
+/** From TA_CONSULTA_MEDICAMENTOS.CSV: active registration → [reference product, dosage-form codes]. */
 export interface BrRegistrations {
   asOf: string | null;
   regs: Record<string, [string, string]>;
@@ -155,6 +155,30 @@ const keysOf = (p: BrProduct) => {
   if (k === undefined) productKeys.set(p, (k = brKeys(p.inn).join("|")));
   return k;
 };
+
+/** Reference product and form codes of the active registrations, from TA_CONSULTA_MEDICAMENTOS.CSV (header row first). */
+export function registrationsCollector() {
+  const out: BrRegistrations = { asOf: null, regs: {} };
+  let col: Record<string, number> | null = null;
+  return {
+    out,
+    row(r: string[]) {
+      if (!col) {
+        col = Object.fromEntries(r.map((h, i) => [h.replace(/^\uFEFF/, "").trim().toUpperCase(), i]));
+        const missing = ["NU_REGISTRO_PRODUTO", "DS_REFERENCIA", "CO_FORMA_FISICA", "VALIDADE_SITUACAO", "TIPO_AUTORIZACAO"].filter((k) => !(k in col!));
+        if (missing.length) throw new Error(`ANVISA columns changed: ${missing.join(", ")}`);
+        return;
+      }
+      const get = (k: string) => (r[col![k]] ?? "").trim();
+      if (get("VALIDADE_SITUACAO") !== "Ativo" || get("TIPO_AUTORIZACAO") !== "REGISTRADO") return;
+      const ref = get("DS_REFERENCIA").replace(/\s+/g, " ").slice(0, 80);
+      const form = (get("CO_FORMA_FISICA").match(/\d+/g) ?? []).join(",");
+      const day = brDate(get("DATA_ULTIMA_ATUALIZACAO"));
+      if (day && day > (out.asOf ?? "")) out.asOf = day;
+      if (ref || form) out.regs[registrationKey(get("NU_REGISTRO_PRODUTO"))] = [ref, form];
+    },
+  };
+}
 
 /** Registrations with exactly the record's active ingredients (salts and hydrates of one substance count once). */
 export function brProductsFor(ingredients: string[], list: BrProduct[]): BrProduct[] {

@@ -28,10 +28,6 @@ jobs:
       - name: Read new issues
         id: read
         run: python3 -I scripts/inpi-gazette.py update data
-      # Reference product and dosage-form code of ANVISA's active registrations (115 MB open-data file).
-      - name: Read ANVISA registrations
-        continue-on-error: true
-        run: python3 -I scripts/anvisa-registrations.py data
       - name: Commit the index
         # Also after a partial run: the issues read before a failure are complete.
         if: always() && steps.read.outcome != 'skipped'

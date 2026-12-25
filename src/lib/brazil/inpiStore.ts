@@ -3,7 +3,6 @@ import type { PatentFamily } from "../epo/familyParser";
 import { withReportedPhases } from "../epo/phases";
 import { relationOf } from "../latin/buildLatin";
 import { readRaw, writeRaw } from "../library/store";
-import type { BrRegistrations } from "./anvisa";
 import { inpiWanted, withInpiRecords, type InpiData, type InpiMeta, type InpiRecord } from "./inpi";
 
 /**
@@ -21,7 +20,7 @@ let meta: { at: number; value: InpiMeta } | null = null;
 let failedAt = 0;
 const files = new Map<string, { last: number; body: string }>();
 
-async function download(path: string): Promise<string> {
+export async function download(path: string): Promise<string> {
   const res = await fetch(`${BASE}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
   return res.text();
@@ -78,18 +77,6 @@ async function file(path: string, last: number): Promise<string | null> {
     console.warn("[PIT] INPI index:", (e as Error).message, body ? "(copy used)" : "");
     return body;
   }
-}
-
-let regs: { last: number; value: BrRegistrations } | null = null;
-/** ANVISA's reference products and form codes (scripts/anvisa-registrations.py, same weekly job). */
-export async function getBrRegistrations(): Promise<BrRegistrations | null> {
-  const m = await getInpiMeta();
-  if (!m) return null;
-  if (regs?.last === m.last) return regs.value;
-  const body = await file("anvisa/registrations.json", m.last);
-  if (!body) return null;
-  regs = { last: m.last, value: JSON.parse(body) as BrRegistrations };
-  return regs.value;
 }
 
 /** Each entry of a file is one line, `"KEY":{…},` — found without parsing the whole file. */

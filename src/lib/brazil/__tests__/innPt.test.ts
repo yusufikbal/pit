@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AnvisaDecoder, formCodes, withCmed, type BrProduct } from "../anvisa";
+import { AnvisaDecoder, formCodes, registrationsCollector, withCmed, type BrProduct } from "../anvisa";
 import type { CmedIndex } from "../cmed";
 import { brInnKey, sameIngredients } from "../innPt";
 
@@ -34,6 +34,17 @@ describe("ANVISA files", () => {
     };
     expect(read("utf8")).toBe("REGISTRO;Biológico;SOLUÇÃO");
     expect(read("latin1")).toBe("REGISTRO;Biológico;SOLUÇÃO");
+  });
+
+  it("registrations: active registered medicines only; changed columns stop the run", () => {
+    const c = registrationsCollector();
+    c.row(["\uFEFFNU_REGISTRO_PRODUTO", "DS_REFERENCIA", "CO_FORMA_FISICA", "VALIDADE_SITUACAO", "TIPO_AUTORIZACAO", "DATA_ULTIMA_ATUALIZACAO"]);
+    c.row(["100330114", "ELOCOM", "87", "Ativo", "REGISTRADO", "24/12/2026 03:10:00"]);
+    c.row(["29005", "", "76, 356", "Ativo", "REGISTRADO", "23/12/2026"]);
+    c.row(["100330115", "ELOCOM", "87", "Inativo", "REGISTRADO", ""]);
+    c.row(["100330116", "ELOCOM", "87", "Ativo", "NOTIFICADO", ""]);
+    expect(c.out).toEqual({ asOf: "2026-12-24", regs: { "100330114": ["ELOCOM", "87"], "000029005": ["", "76,356"] } });
+    expect(() => registrationsCollector().row(["A", "B"])).toThrow(/columns changed/);
   });
 
   it("form of a registration without a price: from ANVISA's form code, learned from priced ones", () => {

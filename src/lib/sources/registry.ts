@@ -331,7 +331,7 @@ export const SOURCES: SourceDef[] = [
     access: "bulk-file",
     auth: "none",
     automation: "scheduled",
-    implementation: "scripts/anvisa-registrations.py, src/lib/brazil/anvisa.ts",
+    implementation: "src/lib/brazil/anvisa.ts, src/lib/brazil/fetch.ts",
     limitations: "ANVISA publishes no list of its form codes: PIT learns each code's route from registrations with a priced presentation (95% agreement needed), otherwise the form stays unknown.",
     check: { url: "https://dados.anvisa.gov.br/dados/CONSULTAS/PRODUTOS/", expect: /TA_CONSULTA_MEDICAMENTOS\.CSV/i },
   },

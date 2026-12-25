@@ -6,7 +6,7 @@
 | Stored copies | Vercel Blob | refreshed when older than 3 days (TİTCK), 7 days (ANVISA) | large official files parsed once, copy kept; the copy is used when the source fails |
 | Health | Vercel cron `/api/cron/source-health` | daily 05:17 UTC | real check of every source, snapshot with last success |
 | Official PDF lists | GitHub Actions `.github/workflows/official-lists.yml` | weekly (Mon 06:23 UTC) + manual | finds the newest INVIMA edition on its page, probes SRS addresses; checksum; parse; diff; commit → Vercel redeploys |
-| INPI gazette | GitHub Actions `.github/workflows/inpi-gazette.yml` | Tue and Thu 11:41 UTC + manual | reads the new issues of Brazil's patent gazette and ANVISA's registration file into the data branch `inpi-data`; the site reads that branch file by file (copy in the store), no redeploy |
+| INPI gazette | GitHub Actions `.github/workflows/inpi-gazette.yml` | Tue and Thu 11:41 UTC + manual | reads the new issues of Brazil's patent gazette into the data branch `inpi-data`; the site reads that branch file by file (copy in the store), no redeploy |
 
 ## Why this split
 
