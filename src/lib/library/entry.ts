@@ -585,7 +585,7 @@ export interface EntryInputs {
 }
 
 /** Pending: may still be granted. "undetermined" is not pending: its status is unknown. */
-const PENDING = new Set(["published", "grant-intended", "refusal-appealed"]);
+const PENDING = new Set(["published", "examination", "grant-intended", "refusal-appealed"]);
 /** A national application that blocks, may still block, or whose status is unknown (not ended). */
 const alive = (a: LatinApplication) => a.status.code === "granted" || PENDING.has(a.status.code) || a.status.code === "undetermined";
 const appLabel = (a: LatinApplication) =>
@@ -601,13 +601,15 @@ function counterpartFact(apps: LatinApplication[], what = "Molecule patent"): Fa
   if (!direct.length) return null;
   const live = latest(direct.filter((a) => alive(a) && a.termEnd).map((a) => ({ date: a.termEnd!, a })));
   if (live) return fact(live.date, `${appLabel(live.a)} (EPO family)`);
-  const a = direct[direct.length - 1];
+  // A patent that was granted and ended says more than a divisional that was never granted.
+  const a = direct.filter((x) => x.status.code === "lapsed" || x.status.code === "grant-cancelled").at(-1) ?? direct[direct.length - 1];
+  const court = a.flags.find((x) => x.kind === "litigation" && !!x.date && !!a.status.date && x.date >= a.status.date);
   const eff = /Effective DATE\s+(\d{4})(\d{2})(\d{2})/.exec(a.lastEvent?.text.join(" ") ?? "");
   const when = eff ? `${eff[1]}-${eff[2]}-${eff[3]}` : (a.status.date ?? null);
   return {
     state: "ended",
     date: when,
-    source: `${a.applicationNumber} · ${what.toLowerCase()} ${a.status.label.toLowerCase()}${when ? ` ${formatDate(when)}` : ""}: not in force (EPO family, ${a.status.basis ?? "INPADOC"})`,
+    source: `${a.applicationNumber} · ${what.toLowerCase()} ${a.status.label.toLowerCase()}${when ? ` ${formatDate(when)}` : ""}: not in force (${a.national ? "" : "EPO family, "}${a.status.basis ?? "INPADOC"})${court ? ` · court action recorded ${formatDate(court.date)}, outcome not in the gazette` : ""}`,
   };
 }
 

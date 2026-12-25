@@ -66,7 +66,7 @@ export interface FutureRisk {
 
 /** Ordinary PCT reporting: national entries can take months to appear in the EPO family data. */
 const REPORTING_DELAY_MONTHS = 18;
-const PENDING = new Set(["published", "grant-intended", "refusal-appealed", "undetermined"]);
+const PENDING = new Set(["published", "examination", "grant-intended", "refusal-appealed", "undetermined"]);
 
 function membersIn(f: DrugRegionPatents, country: string): LatinApplication[] {
   return [...f.us, ...f.canada, ...f.latin].filter((a) => a.country === country);

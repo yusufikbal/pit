@@ -57,9 +57,9 @@ describe("buildLatinResult", () => {
     const br = r.direct[0];
     expect(br.status).toMatchObject({ code: "granted", date: "2023-01-10", verified: true });
     expect(br.status.basis).toMatch(/B16A/);
-    expect(br.flags).toEqual([
-      { kind: "nullity", label: "Nullity proceedings recorded", date: "2023-07-18" },
-      { kind: "litigation", label: "Legal action recorded", date: "2024-10-15" },
+    expect(br.flags).toMatchObject([
+      { kind: "nullity", label: "Administrative nullity requested", date: "2023-07-18" },
+      { kind: "litigation", label: "Court action recorded", date: "2024-10-15" },
     ]);
     expect(br.termEnd).toBe("2034-09-04");
     expect(br.office?.name).toBe("INPI Brasil");

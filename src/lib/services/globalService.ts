@@ -1,5 +1,6 @@
 import "server-only";
 import { EpoError } from "../epo/errors";
+import { withBrazil } from "../brazil/inpiStore";
 import { buildLatinResult, type LatinResult } from "../latin/buildLatin";
 import { normalizePatentNumber, type PublicationNumber } from "../patentNumber";
 import type { ApiErrorBody, PatentResult } from "../types";
@@ -65,7 +66,8 @@ export async function getGlobal(num: PublicationNumber, regions: GlobalRegion[])
   const region = async (r: "turkey" | "us" | "canada" | "latin" | "saudi" | "east"): Promise<Part<LatinResult> | undefined> => {
     if (!want(r) || !family) return undefined;
     if (!family.ok) return { ok: false, error: family.error };
-    const data = buildLatinResult(family.fam, num.display, anchorOf(num, family.fam), now, r);
+    const fam = r === "latin" ? await withBrazil(family.fam) : family.fam;
+    const data = buildLatinResult(fam, num.display, anchorOf(num, family.fam), now, r);
     if (r === "us") await addOrangeBook(data);
     return { ok: true, data };
   };

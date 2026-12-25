@@ -10,7 +10,7 @@
 | 4 EU SPC / MRP-DCP | Partial | INPADOC SPC events; EMA; MRI by upload (kept in calculations) — national SPC registers not connected |
 | 5 US | Partial | Orange Book, Drugs@FDA BLAs, BPCIA rule, continuation term fix, USPTO connector (needs key), Purple Book monthly file (official biologic exclusivity dates, biosimilars) |
 | 6 Canada | Partial | DPD, registers, official data-protection end, CA 2601784 / CSP conflict shown as CONFLICTING — CIPO not connected |
-| 7 Brazil | Partial | ANVISA products + CMED dosage form / product type — INPI / RPI not connected |
+| 7 Brazil | Done | INPI gazette (weekly index on the branch `inpi-data`), ANVISA products + CMED + ANVISA form code / reference product; Brazil in the counterparts report |
 | 8 Colombia | Done (data protection, products) | INVIMA CUM; protected-entities list refreshed weekly with diff — SIC not connected |
 | 9 Mexico | Not started (beyond rules) | PATMED not automatable (client-side bot detection; Gaceta behind reCAPTCHA); import not built |
 | 10 AR / CL / PE | Not started (beyond rules) | DIGEMID blocked (Cloudflare on minsa.gob.pe, repository too) |

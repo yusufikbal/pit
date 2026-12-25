@@ -55,4 +55,12 @@ describe("focus cells", () => {
   it("EU product: no EMA or MRI authorisation → not found", () => {
     expect(productCell(base).main).toBe("Not found");
   });
+
+  it("Brazil: no term extension; products with validity, reference and form", () => {
+    expect(extensionCell({ ...base, key: "LA-BR" }).main).toBe("None");
+    const product = { name: "MOMATE", category: "Similar", registration: "1", date: "2010-08-02", holder: "X", active: true, inn: ["furoato de mometasona"], expires: "2030-08", reference: "NASONEX", groups: ["nasal" as const], formBasis: "code" as const };
+    const c = productCell({ ...base, key: "LA-BR", br: { data: { asOf: "2026-12-24", source: "live", products: [product], cmed: { asOf: null, source: "live" }, form: "nasal", excluded: [] }, failed: false } });
+    expect(c.main).toBe("Registered 02.08.2010");
+    expect(c.detail.find(([k]) => k === "First registered")![1]).toContain("registration valid to 08.2030 · reference: NASONEX · nasal (ANVISA form code)");
+  });
 });

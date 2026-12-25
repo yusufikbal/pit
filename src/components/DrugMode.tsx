@@ -472,7 +472,10 @@ function RecordPage({
         if (fam) checked.push(fam);
         if (row.key === "LA-BR" && brProducts.data) checked.push("ANVISA registered medicines");
         if (row.key === "LA-CO" && coProducts.data) checked.push("INVIMA registered medicines");
-        missing.push("National patent register", ...(row.key === "LA-BR" || row.key === "LA-CO" ? [] : ["National medicines register"]));
+        const inpi = row.key === "LA-BR" ? family.data?.find((f) => f.inpi)?.inpi : null;
+        if (inpi) checked.push(`INPI patent gazette since 2007, up to issue ${inpi.issue} (${formatDate(inpi.asOf)})`);
+        else missing.push("National patent register");
+        if (row.key !== "LA-BR" && row.key !== "LA-CO") missing.push("National medicines register");
         label = "Limited coverage";
       }
       if (famFailed) label = "Source unavailable";

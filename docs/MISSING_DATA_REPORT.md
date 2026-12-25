@@ -9,7 +9,8 @@
 | 5 | Mexico linkage patents | MX | PATMED detects and throttles automated clients; the Gaceta list (SIGA) is behind reCAPTCHA | PATMED Excel export → Import Center | owner + PIT |
 | 6 | Products / approval dates | MX, AR, CL, PE, AE, other LA (SA: products now from SFDA open data, no dates) | no open data; DIGEMID (whole minsa.gob.pe, incl. its document repository) behind a Cloudflare block; UAE paid | official files uploaded by the owner (Import Center) | owner |
 | 7 | Originator / generic / biosimilar classification | TR | TİTCK list has no flag (US: closed 17.12.2026 by the Purple Book; BR: CMED product type) | TİTCK reference lists | PIT |
-| 8 | Dosage form | BR (registrations without a regulated price only) | not in ANVISA CSV — closed for priced medicines by the CMED list (17.12.2026) | — | — |
+| 8 | Dosage form | BR (about 670 of 9 400 active registrations) | closed for priced medicines by the CMED list (17.12.2026) and for most others by ANVISA's form code (25.12.2026); the rest have no code or one that covers several routes | — | — |
+| 8a | Outcome of court cases | BR | INPI's gazette publishes the action, often not its outcome | court record by process number (manual) | user |
 | 9 | Data-protection product dates | MX, CL, PE, SA, AE, CAFTA states | approval date not available | approval dates from the national product sources | PIT / owner |
 | 10 | Official text of UAE data-protection rule | AE | not read | UAE Legislation Portal | PIT |
 | 11 | CA 2601784 / CSP 900005 conflict | CA | INPADOC lapse vs CSP "Issued" | CIPO record of the patent and the CSP | owner (CIPO check) |

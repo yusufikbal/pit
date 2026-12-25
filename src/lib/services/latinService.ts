@@ -4,6 +4,7 @@ import type { PublicationNumber } from "../patentNumber";
 import { getOrangeBookListings } from "../us/fetch";
 import { getFamilyWithLegal, woOfPct } from "./familyService";
 import type { PatentFamily } from "../epo/familyParser";
+import { withBrazil } from "../brazil/inpiStore";
 
 /** The searched publication inside its family (anchor for direct / related counterparts); a PCT application: its WO publication. */
 export function anchorOf(num: Pick<PublicationNumber, "country" | "number" | "type">, fam?: PatentFamily) {
@@ -13,7 +14,8 @@ export function anchorOf(num: Pick<PublicationNumber, "country" | "number" | "ty
 
 /** PIT Latin / Canada / US: a publication's family members in a region, with their INPADOC legal status. */
 export async function getRegion(num: PublicationNumber, region: RegionId = "latin"): Promise<LatinResult> {
-  const fam = await getFamilyWithLegal(num);
+  const read = await getFamilyWithLegal(num);
+  const fam = region === "latin" ? await withBrazil(read) : read;
   const result = buildLatinResult(fam, num.display, anchorOf(num, fam), new Date(), region);
   if (region === "us") await addOrangeBook(result);
   return result;

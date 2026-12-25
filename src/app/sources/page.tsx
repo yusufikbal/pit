@@ -74,10 +74,11 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   },
   {
     country: "Brazil",
-    patents: [EPO_FAMILY, { name: "INPI Brazil register", href: "https://busca.inpi.gov.br/", kind: "none" }],
+    patents: [EPO_FAMILY, { name: "INPI gazette (RPI): status, divisionals, nullity, court cases", href: "https://revistas.inpi.gov.br/rpi/", kind: "auto", note: "weekly" }],
     products: [
       { name: "ANVISA open data (registered medicines)", href: ANVISA_MEDICINES_CSV, kind: "auto", note: "weekly" },
       { name: "CMED price list (dosage form, product type)", href: "https://dados.anvisa.gov.br/dados/TA_PRECO_MEDICAMENTO.csv", kind: "auto", note: "weekly" },
+      { name: "ANVISA registrations (reference product, form code)", href: "https://dados.anvisa.gov.br/dados/CONSULTAS/PRODUTOS/", kind: "auto", note: "weekly" },
     ],
     protection: [{ name: "None for human medicines", kind: "rule", note: "Law 10.603/2002" }],
     extension: [{ name: "No term extension", kind: "rule" }],

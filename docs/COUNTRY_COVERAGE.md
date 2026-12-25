@@ -6,7 +6,7 @@
 | EU | EMA; EPO register; INPADOC SPC events | verification status on values | national SPC registers; MRP / DCP only by upload |
 | US | Orange Book; family terms | Drugs@FDA BLAs; Purple Book (351(a) / 351(k), FDA reference product exclusivity dates, interchangeable and orphan exclusivity); BPCIA 12 years when FDA publishes no date; continuation term fix; USPTO connector (key-gated) | USPTO key; terminal disclaimers |
 | Canada | HC registers; EPO family | DPD products; molecule patent incl. lapsed (CA 2601784); official data-protection end date; CSP / lapse conflict flagged | CIPO register (status of applications not reported to the EPO) |
-| Brazil | EPO family | ANVISA registrations with category; dosage form and product type from the CMED price list (registrations matched to the record's form); data-protection rule (none) | INPI / RPI; form of unpriced registrations |
+| Brazil | EPO family + INPI's weekly gazette (RPI, issues from 02.01.2007): status, appeals, nullity, court notices, divisionals and national phases the EPO lacks | ANVISA registrations with category, validity and reference product; dosage form from the CMED price list or ANVISA's form code; data-protection rule (none) | outcome of court cases INPI does not publish; paid annual fees; non-pharmaceutical classes |
 | Colombia | EPO family | INVIMA CUM products; INVIMA protected-entities list (official end dates, weekly refresh) | SIC register |
 | Mexico | EPO family | data-protection rule (secondary) | PATMED (import), COFEPRIS, approval dates |
 | Argentina, Chile, Peru | EPO family | rules (AR none; CL, PE 5 y, secondary) | registers, products (DIGEMID: Cloudflare block on minsa.gob.pe) |

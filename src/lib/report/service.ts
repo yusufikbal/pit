@@ -1,4 +1,5 @@
 import "server-only";
+import { getInpiMeta, withBrazil } from "../brazil/inpiStore";
 import { loadPatentRegister } from "../canada/patentRegisterStore";
 import { todayIso } from "../dates";
 import { opsGet } from "../epo/client";
@@ -53,7 +54,7 @@ const MAX_FAMILY_EPS = 4;
 async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, stopAt: number, listed: Set<string>): Promise<PatentReport> {
   const failed = (error: string): PatentReport => ({
     input: w.number, note: w.note, givenYear: w.year, number: w.number, title: null, applicant: null, priority: null, filed: null, granted: null, expires: null, wo: null, ep: null,
-    epStatus: { label: "", tone: "unknown", detail: null }, pctNote: null, countries: [], error,
+    epStatus: { label: "", tone: "unknown", detail: null }, pctNote: null, countries: [], remarks: [], inpi: null, error,
   });
   try {
     const num = normalizeAnyNumber(w.number);
@@ -63,6 +64,8 @@ async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, 
     const wo = anchor.country === "WO" ? family.members.find((m) => m.publication.country === "WO" && m.publication.docNumber === anchor.docNumber) : undefined;
     const phase = wo && !epDocOf(family, anchor) ? await findEpPhase(family, anchor.docNumber, (c) => patient(stopAt, c)) : null;
     if (wo && phase) family = withEpPhase(family, wo, phase);
+    family = await withBrazil(family);
+    const inpi = await getInpiMeta();
     const epDoc = epDocOf(family, anchor);
     // Entered but not published by the EPO: no publication number to read the status with.
     const unpublished: ReportInput["register"] = { code: /withdrawn/i.test(phase?.status ?? "") ? "APPLICATION_WITHDRAWN" : /refused/i.test(phase?.status ?? "") ? "APPLICATION_REFUSED" : "UNDER_EXAMINATION", epoText: phase?.status ?? null, title: null, applicant: null };
@@ -83,7 +86,7 @@ async function one(w: Wanted, hcListed: ReportInput["hcListed"], today: string, 
     const biblio = register?.title
       ? null
       : await patient(stopAt, () => opsGet(`/rest-services/published-data/publication/epodoc/${encodeURIComponent(num.epodoc)}/biblio`, "application/xml")).then((r) => readBiblio(r.body), () => null);
-    return buildPatentReport({ input: num.display, note: w.note, givenYear: w.year, anchor, family, register, biblio, familyEps, hcListed, today });
+    return buildPatentReport({ input: num.display, note: w.note, givenYear: w.year, anchor, family, register, biblio, familyEps, hcListed, inpi: inpi ? { issue: inpi.last, asOf: inpi.lastDate } : null, today });
   } catch (e) {
     if (e instanceof InvalidPatentNumberError) return failed("Patent numarası okunamadı.");
     if (e instanceof EpoError) return failed(e.code === "PATENT_NOT_FOUND" ? "Bu numara EPO aile verisinde bulunamadı." : e.code === "RATE_LIMIT_EXCEEDED" || e.code === "TIMEOUT" ? "EPO şu an yoğun. Bir dakika sonra dosyayı yeniden indirin." : e.message);

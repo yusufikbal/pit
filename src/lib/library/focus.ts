@@ -185,6 +185,10 @@ export function extensionCell(x: FocusInput): FocusCell {
     return cell("Not in PIT's sources", "mute", [
       ["Basis", "UAE / GCC patents reach PIT only through the EPO family data (incomplete for these offices). The UAE patent register (Ministry of Economy) has no automated access."],
     ]);
+  if (x.key === "LA-BR")
+    return cell("None", "mute", [
+      ["Basis", "Brazil has no supplementary certificate or patent term extension: the term is 20 years from filing. The former minimum of 10 years from grant (LPI art. 40, sole paragraph) was declared void by the Supreme Court (ADI 5529, 12.05.2021), for medicines retroactively."],
+    ]);
   if (x.key === "SA")
     return cell("Possible, not in PIT's sources", "mute", [
       ["Basis", "Saudi Patent Law and its implementing regulations allow a term extension for regulatory approval delay (SFDA approval required)."],
@@ -358,9 +362,12 @@ export function productCell(x: FocusInput): FocusCell {
     const d = x.br.data;
     const src: [string, string] = [
       "Source",
-      `ANVISA open data (registered medicines)${d.asOf ? ` of ${show(d.asOf)}` : ""}${d.source === "copy" ? " (PIT copy; live file unavailable)" : ""}; dosage form from the CMED price list${d.cmed?.asOf ? ` of ${show(d.cmed.asOf)}` : ""}${d.cmed ? (d.form ? `, matched to the ${d.form} form (registrations not priced in CMED are kept: form unknown)` : "") : " (not available: all forms listed)"}`,
+      `ANVISA open data (registered medicines)${d.asOf ? ` of ${show(d.asOf)}` : ""}${d.source === "copy" ? " (PIT copy; live file unavailable)" : ""}; dosage form from the CMED price list${d.cmed?.asOf ? ` of ${show(d.cmed.asOf)}` : ""}${d.cmed ? (d.form ? `, matched to the ${d.form} form (where no price is listed: ANVISA form code or reference product; registrations with an unknown form are kept)` : "") : " (not available: all forms listed)"}`,
     ];
-    const form = (p: BrProduct) => (p.presentations?.length ? ` · ${p.presentations[0]}${p.presentations.length > 1 ? ` (+${p.presentations.length - 1})` : ""}` : d.cmed ? " · form not in CMED" : "");
+    const month = (s: string) => `${s.slice(5)}.${s.slice(0, 4)}`;
+    const valid = (p: BrProduct) => (p.expires ? ` · registration valid to ${month(p.expires)}` : "");
+    const reference = (p: BrProduct) => (p.reference === "self" ? " · reference product" : p.reference ? ` · reference: ${p.reference}` : "");
+    const form = (p: BrProduct) => (p.presentations?.length ? ` · ${p.presentations[0]}${p.presentations.length > 1 ? ` (+${p.presentations.length - 1})` : ""}` : p.groups?.length ? ` · ${p.groups.join(", ")} (${p.formBasis === "reference" ? "form of the reference product" : "ANVISA form code"})` : d.cmed ? " · form not stated" : "");
     const kind = (p: BrProduct) => p.category || p.cmedType || "category not stated";
     const excluded: [string, string][] = d.excluded?.length ? [["Other forms left out", d.excluded.join("\n")]] : [];
     const list = [...d.products].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
@@ -373,8 +380,8 @@ export function productCell(x: FocusInput): FocusCell {
       "ink",
       [
         src,
-        ["First registered", `${first.name} · ${first.holder ?? "holder not stated"} · ANVISA category: ${kind(first)}${first.date ? ` · ${show(first.date)}` : ""}${form(first)}`],
-        ["Registered products", active.map((p) => `${p.name} (${p.holder ?? "holder not stated"}) · ${kind(p)}${p.date ? ` · ${show(p.date)}` : ""}${form(p)}`).join("\n")],
+        ["First registered", `${first.name} · ${first.holder ?? "holder not stated"} · ANVISA category: ${kind(first)}${first.date ? ` · ${show(first.date)}` : ""}${valid(first)}${reference(first)}${form(first)}`],
+        ["Registered products", active.map((p) => `${p.name} (${p.holder ?? "holder not stated"}) · ${kind(p)}${p.date ? ` · ${show(p.date)}` : ""}${valid(p)}${reference(p)}${form(p)}`).join("\n")],
         ...excluded,
       ],
       [...new Set(active.map((p) => p.name))].slice(0, 3).join(", ") + (active.length > 3 ? ` +${new Set(active.map((p) => p.name)).size - 3}` : ""),

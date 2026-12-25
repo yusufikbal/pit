@@ -1,0 +1,45 @@
+# Weekly refresh of PIT's index of INPI Brazil's patent gazette (Revista da Propriedade Industrial).
+# INPI publishes an issue every Tuesday. The job reads the new issues, updates the index on the
+# branch "inpi-data" and commits it there; the site reads that branch, so no redeploy is needed.
+# A failed run keeps the previous index and the next run continues at the missing issue.
+name: INPI gazette
+
+on:
+  schedule:
+    - cron: "41 11 * * 2"
+    - cron: "41 11 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: inpi-gazette
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: inpi-data
+          path: data
+      - name: Read new issues
+        id: read
+        run: python3 -I scripts/inpi-gazette.py update data
+      # Reference product and dosage-form code of ANVISA's active registrations (115 MB open-data file).
+      - name: Read ANVISA registrations
+        continue-on-error: true
+        run: python3 -I scripts/anvisa-registrations.py data
+      - name: Commit the index
+        # Also after a partial run: the issues read before a failure are complete.
+        if: always() && steps.read.outcome != 'skipped'
+        working-directory: data
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git config user.name "pit-bot"
+          git config user.email "pit-bot@users.noreply.github.com"
+          git commit -q -m "INPI gazette: up to issue $(python3 -I -c "import json; m = json.load(open('meta.json')); print(m['last'], 'of', m['lastDate'])")"
+          git push -q

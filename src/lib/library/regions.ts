@@ -28,6 +28,8 @@ export interface DrugRegionPatents {
   epGrant?: string | null;
   /** Status of the granted EP patent in designated countries PIT follows (TR), from INPADOC PGFP / PG25. */
   national?: Record<string, NationalStatus>;
+  /** Last issue of INPI Brazil's gazette in PIT's index; null when the index could not be read. */
+  inpi?: { issue: number; asOf: string } | null;
   /** Countries with a granted SPC (INPADOC legal events). */
   spc: SpcCountry[];
   error: string | null;

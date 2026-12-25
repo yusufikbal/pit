@@ -18,8 +18,9 @@
  *   status is "not available from the EPO data". "In force" is never stated:
  *   renewal fees are not covered.
  */
-import { addMonths, compareIso } from "../dates";
-import { EASTERN_EUROPE, LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
+import { brazilTerm, brOf, readDispatches } from "../brazil/inpi";
+import { addMonths, compareIso, formatDate } from "../dates";
+import { EASTERN_EUROPE, LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type NationalRecord, type PatentFamily } from "../epo/familyParser";
 import { pctOf } from "../epo/phases";
 import type { ISODate } from "../types";
 
@@ -46,6 +47,7 @@ const isGrantKind = (country: string, kind: string | null) => !!kind && (GRANT_K
 export type LatinStatusCode =
   | "granted"
   | "grant-intended"
+  | "examination"
   | "refused"
   | "refusal-appealed"
   | "withdrawn"
@@ -71,6 +73,10 @@ export interface LatinFlag {
   kind: "nullity" | "litigation";
   label: string;
   date: ISODate | null;
+  /** Parties or INPI's text, where the source states them. */
+  detail?: string;
+  /** Decided or closed: no longer a threat to the patent. */
+  resolved?: boolean;
 }
 
 export interface LatinApplication {
@@ -93,6 +99,8 @@ export interface LatinApplication {
   espacenetUrl: string;
   /** US only: approved products that list this patent in the FDA Orange Book. */
   orangeBook?: { brand: string; application: string; expires: string | null }[];
+  /** Brazil: INPI's own record, when PIT's gazette index has the application. */
+  national?: NationalRecord;
 }
 
 export interface LatinResult {
@@ -142,6 +150,7 @@ const STATUS_RULES: { re: RegExp; code: LatinStatusCode }[] = [
 const LABEL: Record<LatinStatusCode, { label: string; tone: LatinTone }> = {
   granted: { label: "Granted", tone: "positive" },
   "grant-intended": { label: "Intention to grant", tone: "pending" },
+  examination: { label: "Under examination", tone: "pending" },
   refused: { label: "Refused", tone: "negative" },
   "refusal-appealed": { label: "Refused — appeal pending", tone: "pending" },
   withdrawn: { label: "Withdrawn / abandoned", tone: "negative" },
@@ -304,6 +313,8 @@ export function termReference(members: FamilyMember[], country: string): { date:
   return { date: own, basis: own ? "filing date + 20 years" : null };
 }
 
+const twentyYears = (r: { date: ISODate | null; basis: string | null }) => ({ end: r.date ? addMonths(r.date, 240) : null, basis: r.basis });
+
 function displayApplication(d: DocRef | null, fallback: string): string {
   return d?.country && d.docNumber ? `${d.country} ${d.docNumber}` : fallback;
 }
@@ -325,7 +336,8 @@ export function buildLatinResult(
   for (const m of fam.members) {
     const c = m.publication.country;
     if (!c || !(c in countries)) continue;
-    const k = key(m.application) ?? key(m.publication) ?? `${c}?${groups.size}`;
+    // Brazil: "0014722" and "PI0014722" are the same application.
+    const k = brOf(m) ?? key(m.application) ?? key(m.publication) ?? `${c}?${groups.size}`;
     groups.set(k, [...(groups.get(k) ?? []), m]);
   }
 
@@ -349,10 +361,15 @@ export function buildLatinResult(
         return true;
       })
       .sort((a, b) => compareIso(a.date, b.date));
-    const status = deriveStatus(events, publications, country);
-    const filingDate = members.map((m) => m.application?.date).find(Boolean) ?? null;
+    const national = members.map((m) => m.national).find(Boolean);
+    const br = country === "BR" ? readDispatches(events) : null;
+    let status = br?.status ?? deriveStatus(br ? [] : events, publications, country);
+    const filingDate = national?.filed ?? members.map((m) => m.application?.date).find(Boolean) ?? null;
+    const ref = br ? brazilTerm(brOf(first), termReference(members, country).date, events) : null;
+    if (br && ref?.end && compareIso(ref.end, now.toISOString().slice(0, 10)) < 0 && !["refused", "withdrawn", "grant-cancelled", "lapsed"].includes(status.code))
+      status = { code: "lapsed", label: "Term ended", tone: "negative", date: ref.end, basis: ref.basis ?? "end of term", verified: true };
     const ended = ["refused", "withdrawn", "grant-cancelled", "lapsed"].includes(status.code);
-    const ref = termReference(members, country);
+    const term = ref ?? twentyYears(termReference(members, country));
     const relation = members.some((m) => relationOf(m, epMembers) === "direct") ? "direct" : "related";
     return {
       country,
@@ -362,13 +379,14 @@ export function buildLatinResult(
       publications,
       relation,
       status,
-      flags: flagsOf(events),
+      flags: br ? br.flags : flagsOf(events),
       lastEvent: events.at(-1) ?? null,
       events,
-      termEnd: ref.date && !ended ? addMonths(ref.date, 240) : null,
-      termBasis: ref.date && !ended ? ref.basis : null,
+      termEnd: ended ? null : term.end,
+      termBasis: ended ? null : term.basis,
       office: officeLink(country),
       espacenetUrl: `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(publications.at(-1)?.number ?? "")}`,
+      ...(national ? { national } : {}),
     };
   });
 
@@ -384,4 +402,13 @@ export function buildLatinResult(
     retrievedAt: now.toISOString(),
     dataSource: "epo-ops",
   };
+}
+
+/** What a national office's own record adds to the status: divisional of, nullity and court proceedings. */
+export function nationalNotes(a: LatinApplication): string[] {
+  if (!a.national) return [];
+  return [
+    ...(a.national.divisionalOf ? [`Divisional of ${a.national.divisionalOf}`] : []),
+    ...a.flags.map((f) => `${f.label}${f.date ? ` ${formatDate(f.date)}` : ""}`),
+  ];
 }

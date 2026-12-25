@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { jsPDF } from "jspdf";
 import { formatDate } from "../dates";
-import { overview, reportRows, type PatentReport, type RightState } from "./counterparts";
+import { overview, reportRows, type Cell, type PatentReport, type RightState } from "./counterparts";
 
 type Rgb = [number, number, number];
 const INK: Rgb = [23, 26, 32];
@@ -84,7 +84,7 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
     });
     y += 7;
     // A patent stays on one page when it fits on one.
-    const block = 24 + rows.reduce((n, r) => n + r.h, 0);
+    const block = 24 + rows.reduce((n, r) => n + r.h, 0) + p.remarks.length * 8;
     if (y + (block <= BOTTOM - M ? block : 40) > BOTTOM) page();
     para(`${p.number}${p.note ? ` — ${p.note}` : ""}`, 12, INK, "bold");
     y += 0.8;
@@ -127,6 +127,8 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
       y += r.h;
       rule(LINE);
     }
+    if (p.remarks.length) y += 1.5;
+    for (const r of p.remarks) para(r, 8.5, MUTE);
   }
 
   // Last page: every country against every patent.
@@ -151,17 +153,18 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
   });
   y += patents.some((p) => p.ep) ? 8.4 : 5;
   rule(INK, 0.25);
-  const grid = [
+  const grid: { country: string; cells: (Cell | null)[] }[] = [
     {
       country: "EP / PCT",
       cells: patents.map((p) => (p.error ? null : { status: p.epStatus.label.replace(/ \(.*\)$/, ""), state: ({ live: "granted", pending: "pending", ended: "ended", unknown: "pending" } as const)[p.epStatus.tone], date: p.expires ? formatDate(p.expires) : "—", spc: null, family: false, alsoFamily: false })),
     },
     ...overview(patents),
   ];
+  const inpi = patents.find((p) => p.inpi)?.inpi;
   const legend = [
-    "—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   Ortak rüçhan - INPADOC family: patentin o ülkede kendi karşılığı yok; aynı ailedeki, rüçhanı doğrudan veya dolaylı ortak başka bir başvurunun kaydı var. Bitişi o başvurunun kendi tarihinden hesaplandığı için farklıdır.   +  Kendi karşılığının yanında INPADOC family üyesi de var. Listedeki diğer EP'ler kendi sütunlarındadır.",
-    "EP İncelemede: EP başvurusu sürüyor, ülkede ancak tescilden sonra valide edilebilir.   Başvuru - incelemede: EPO'da tescil veya ret kaydı olmayan ulusal başvuru; sonuçlanmış ama bildirilmemiş olabilir.   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.",
-    "Kaynak: EPO (INPADOC, European Patent Register). Bitiş: başvuru tarihi + 20 yıl. SPC: ülke ofisinin EPO'ya bildirdiği belge veya belge başvurusu; bitişi hesaplama (ilk AEA ruhsatı + 15 yıl, en çok patent + 5 yıl). Ulusal siciller taranmadı.",
+    "—  Karşılık yok (EPO'da kayıt yok veya EP o ülkede valide edilmemiş).   Ortak rüçhan - INPADOC family: patentin o ülkede geçerli kendi karşılığı yok (sona ermişse üstte yazar); aynı ailedeki, rüçhanı doğrudan veya dolaylı ortak başka bir başvurunun kaydı var. Bitişi o başvurunun kendi tarihinden hesaplandığı için farklıdır.   +  Kendi karşılığının yanında INPADOC family üyesi de var. Listedeki diğer EP'ler kendi sütunlarındadır.",
+    "EP İncelemede: EP başvurusu sürüyor, ülkede ancak tescilden sonra valide edilebilir.   Başvuru - incelemede: EPO'da tescil veya ret kaydı olmayan ulusal başvuru; sonuçlanmış ama bildirilmemiş olabilir (Brezilya hariç: INPI kaydı).   Teyit edilmedi: EP tescilli, ülkeden bildirim yok.",
+    `Kaynak: EPO (INPADOC, European Patent Register)${inpi ? `; Brezilya: INPI resmî gazetesi, sayı ${inpi.issue} (${formatDate(inpi.asOf)}) dahil` : ""}. Bitiş: başvuru tarihi + 20 yıl. SPC: ülke ofisinin EPO'ya bildirdiği belge veya belge başvurusu; bitişi hesaplama (ilk AEA ruhsatı + 15 yıl, en çok patent + 5 yıl). ${inpi ? "Diğer ulusal" : "Ulusal"} siciller taranmadı.`,
   ];
   style(7);
   const legendHeight = legend.reduce((n, t) => n + wrap(t, W - 2 * M).length, 0) * height(7);
@@ -182,9 +185,16 @@ export async function reportPdf(patents: PatentReport[], today: string): Promise
       if (c.family) {
         const line = (text: string, size: number, color: Rgb, dy: number) => {
           style(size, color);
-          doc.setFontSize(fit(text, size, cw - 1.5));
+          doc.setFontSize(fit(text, size, cw - 2.5));
           doc.text(text, x(i), y + ROW / 2 + dy);
         };
+        // Its own counterpart ended there: that comes first.
+        if (c.ended) {
+          line(`${c.ended.status} · ${c.ended.date}`, 7.5, TONE.ended, -2.2);
+          line("Ortak rüçhan - INPADOC family", 6.5, ORANGE, 1);
+          line(`${c.status} · ${c.date}`, 7, TONE[c.state], 4.1);
+          return;
+        }
         line("Ortak rüçhan - INPADOC family", 6.5, ORANGE, -2.2);
         line(c.status, 7.5, TONE[c.state], 1.1);
         line(c.date, 7, MUTE, 4.1);

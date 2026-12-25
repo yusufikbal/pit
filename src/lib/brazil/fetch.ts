@@ -1,16 +1,16 @@
 import "server-only";
 import { readRaw, writeRaw } from "../library/store";
-import { anvisaCollector, CsvStream, type BrProducts } from "./anvisa";
+import { anvisaCollector, AnvisaDecoder, CsvStream, type BrProducts } from "./anvisa";
 
 export const ANVISA_MEDICINES_CSV = "https://dados.anvisa.gov.br/dados/DADOS_ABERTOS_MEDICAMENTOS.csv";
-const COPY = "anvisa-products.json";
+const COPY = "anvisa-products-2.json";
 const FRESH = 7 * 24 * 3600 * 1000;
 const MEMORY = 12 * 3600 * 1000;
 
 let cache: { at: number; data: BrProducts } | null = null;
 let inflight: Promise<BrProducts | null> | null = null;
 
-/** Streams the ANVISA file (Latin-1, ~45 MB) and keeps only what PIT needs. */
+/** Streams the ANVISA file (~45 MB) and keeps only what PIT needs. */
 async function live(): Promise<BrProducts> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 55_000);
@@ -20,12 +20,12 @@ async function live(): Promise<BrProducts> {
     const modified = res.headers.get("last-modified");
     const collect = anvisaCollector();
     const csv = new CsvStream((r) => collect.row(r));
-    const decoder = new TextDecoder("latin1");
+    const decoder = new AnvisaDecoder();
     const reader = res.body.getReader();
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      csv.push(decoder.decode(value, { stream: true }));
+      csv.push(decoder.decode(value));
     }
     csv.push(decoder.decode());
     csv.end();

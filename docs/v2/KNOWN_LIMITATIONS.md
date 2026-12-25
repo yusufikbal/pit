@@ -14,7 +14,9 @@ PIT is a research aid. It does not give legal certainty or a complete patent sea
   its date shown.
 - **EMA**: centrally authorised medicines only; national / DCP / MRP authorisations come from MRI
   exports uploaded by the user.
-- **No automated access** to INPI (Brazil), TÜRKPATENT, IMPI, CIPO, USPTO PTA/PTE data or WIPO
+- **INPI (Brazil)**: status comes from the weekly gazette (pharmaceutical classes, issues since
+  02.01.2007). Court cases appear when INPI is notified; their outcome is often not published.
+- **No automated access** to TÜRKPATENT, IMPI, CIPO, USPTO PTA/PTE data or WIPO
   PATENTSCOPE national phase data in this version.
 
 ## Calculations

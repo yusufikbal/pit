@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { brProductsFor, withCmed } from "@/lib/brazil/anvisa";
 import { getCmed } from "@/lib/brazil/cmedFetch";
 import { getBrProducts } from "@/lib/brazil/fetch";
+import { getBrRegistrations } from "@/lib/brazil/inpiStore";
 import type { RouteGroup } from "@/lib/library/productForm";
 
 export const runtime = "nodejs";
@@ -12,15 +13,16 @@ const GROUPS = new Set(["oral", "injectable", "topical", "inhalation", "ophthalm
 
 /**
  * GET /api/br-products?ingredients=a,b&form=… — medicines registered in Brazil (ANVISA open data),
- * with the dosage form from the CMED price list where the registration is priced.
+ * with the dosage form from the CMED price list where the registration is priced, else from ANVISA's
+ * form code, and the reference product ANVISA names.
  */
 export async function GET(req: NextRequest) {
   const ingredients = (req.nextUrl.searchParams.get("ingredients") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const form = req.nextUrl.searchParams.get("form");
   const group = form && GROUPS.has(form) ? (form as RouteGroup) : null;
-  const [list, cmed] = await Promise.all([getBrProducts(), getCmed().catch(() => null)]);
+  const [list, cmed, regs] = await Promise.all([getBrProducts(), getCmed().catch(() => null), getBrRegistrations().catch(() => null)]);
   if (!list) return NextResponse.json({ ok: false, error: { message: "The ANVISA medicines list could not be read." } }, { status: 502 });
-  const { products, excluded } = withCmed(ingredients.length ? brProductsFor(ingredients, list.products) : [], cmed?.index ?? null, group);
+  const { products, excluded } = withCmed(ingredients.length ? brProductsFor(ingredients, list.products) : [], cmed?.index ?? null, group, regs);
   return NextResponse.json(
     {
       ok: true,
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
         products,
         cmed: cmed ? { asOf: cmed.asOf, source: cmed.source } : null,
         form: group,
-        excluded: excluded.map((p) => `${p.name} (${(p.presentations ?? []).slice(0, 1).join("")})`),
+        excluded: excluded.map((p) => `${p.name} (${p.presentations?.[0] ?? (p.groups ?? []).join(", ")})`),
       },
     },
     { headers: { "Cache-Control": "private, max-age=3600" } },

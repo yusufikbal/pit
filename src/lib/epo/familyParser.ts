@@ -130,12 +130,25 @@ export interface LegalEvent {
   ref?: { country: string | null; code: string | null; description: string | null } | null;
 }
 
+/** What a national office's own publication says about the application (Brazil: INPI's gazette). */
+export interface NationalRecord {
+  source: string;
+  /** Last gazette issue read, and its date. */
+  issue: number;
+  asOf: ISODate;
+  title: string | null;
+  holder: string | null;
+  divisionalOf: string | null;
+  filed: ISODate | null;
+}
+
 export interface FamilyMember {
   familyId: string | null;
   publication: DocRef;
   application: DocRef | null;
   priorities: DocRef[];
   legal: LegalEvent[];
+  national?: NationalRecord;
 }
 
 export interface PatentFamily {

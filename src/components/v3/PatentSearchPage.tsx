@@ -7,7 +7,7 @@ import { addMonths, formatDate } from "@/lib/dates";
 import { historyKey, saveManualCase } from "@/lib/history";
 import { resultToManualCase } from "@/lib/manual/fromResult";
 import { CENTRAL_AMERICA, EASTERN_EUROPE, LATIN_AMERICA } from "@/lib/epo/familyParser";
-import type { LatinApplication, LatinResult } from "@/lib/latin/buildLatin";
+import { nationalNotes, type LatinApplication, type LatinResult } from "@/lib/latin/buildLatin";
 import type { LibraryRecord } from "@/lib/library/model";
 import type { DrugRegionPatents } from "@/lib/library/regions";
 import { patentTrLabel } from "@/lib/library/status";
@@ -27,7 +27,7 @@ import { PdfButton } from "./PdfButton";
 
 const SHOWN_KEY = "pit.patent.countries.v1";
 const REGION_OF: Record<Target, GlobalRegion> = { TR: "turkey", EU: "europe", US: "us", CA: "canada", LA: "latin", SA: "saudi", AE: "saudi", CAM: "latin", EEU: "east" };
-const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, published: 3, undetermined: 4, lapsed: 5, withdrawn: 6, refused: 7, "grant-cancelled": 8 };
+const STATUS_RANK: Record<string, number> = { granted: 0, "grant-intended": 1, "refusal-appealed": 2, examination: 2.5, published: 3, undetermined: 4, lapsed: 5, withdrawn: 6, refused: 7, "grant-cancelled": 8 };
 const TONE: Record<string, string> = { positive: "text-[#256B42]", negative: "text-[#A12F2F]", pending: "text-orange-text", neutral: "text-mute" };
 
 type State = { phase: "loading" } | { phase: "ready"; data: GlobalResult } | { phase: "error"; error: ApiErrorBody };
@@ -69,11 +69,11 @@ function rowsFor(
       kind,
       country: name,
       patent: `${a.applicationNumber}${extraCount ? ` (+${extraCount})` : ""}`,
-      status: a.status.label,
+      status: `${a.status.label}${a.national && a.status.date ? ` · ${formatDate(a.status.date)}` : ""}`,
       tone: TONE[a.status.tone] ?? "text-ink",
       term: a.termEnd ? formatDate(a.termEnd) : "—",
-      extra: ob?.length ? `Orange Book: ${[...new Set(ob.map((o) => formatDate(o.expires)))].join(", ")}` : (a.termBasis ?? ""),
-      source,
+      extra: ob?.length ? `Orange Book: ${[...new Set(ob.map((o) => formatDate(o.expires)))].join(", ")}` : [a.termBasis, ...nationalNotes(a)].filter(Boolean).join(" · "),
+      source: a.national ? `${a.national.source} up to issue ${a.national.issue} (${formatDate(a.national.asOf)})` : source,
       related: 0,
     };
   };
@@ -84,8 +84,13 @@ function rowsFor(
       none.push(name);
       continue;
     }
-    const a = best(direct);
-    if (a) rows.push(line(a, "direct", name, direct.length - 1));
+    // Brazil: every application of the family is known from INPI's gazette, divisionals included — one row each.
+    if (direct.some((a) => a.national))
+      for (const a of [...direct].sort((x, y) => (STATUS_RANK[x.status.code] ?? 9) - (STATUS_RANK[y.status.code] ?? 9))) rows.push(line(a, "direct", name));
+    else {
+      const a = best(direct);
+      if (a) rows.push(line(a, "direct", name, direct.length - 1));
+    }
     // INPADOC family members (other applications of the family): listed right after, one row each.
     const seen = new Set<string>();
     for (const f of [...family].sort((x, y) => (y.termEnd ?? "").localeCompare(x.termEnd ?? ""))) {

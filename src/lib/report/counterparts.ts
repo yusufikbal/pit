@@ -4,6 +4,7 @@
  * and the EP Register status; nothing is assumed where the data is silent (state "unconfirmed" or
  * "none", with the reason).
  */
+import { inpiCode } from "../brazil/inpi";
 import { addMonths, compareIso, formatDate } from "../dates";
 import { CENTRAL_AMERICA, EAPC_TARGETS, EASTERN_EUROPE, EPC_SINCE, type FamilyMember, type LegalEvent, type PatentFamily } from "../epo/familyParser";
 import { nationalStatus } from "../epo/nationalStatus";
@@ -38,7 +39,7 @@ export interface RightLine {
 export interface CountryReport {
   code: string;
   name: string;
-  group: "CA" | "CAM" | "EEU";
+  group: "CA" | "BR" | "CAM" | "EEU";
   lines: RightLine[];
   /** Other members of the INPADOC family: not the same filing (may cover other subject-matter). */
   related: RightLine[];
@@ -63,11 +64,15 @@ export interface PatentReport {
   /** The PCT national-phase time limits are open or ended less than 18 months ago: entries may not be published yet. */
   pctNote: string | null;
   countries: CountryReport[];
+  /** What the status word alone does not tell about the patent's own counterparts (Brazil: INPI's annulment, appeals, court cases). */
+  remarks: string[];
+  /** INPI gazette issue the Brazilian data goes up to (null: EPO data only). */
+  inpi: { issue: number; asOf: ISODate } | null;
   error: string | null;
 }
 
 export const COUNTRY_TR: Record<string, string> = {
-  CA: "Kanada",
+  CA: "Kanada", BR: "Brezilya",
   GT: "Guatemala", BZ: "Belize", HN: "Honduras", SV: "El Salvador", NI: "Nikaragua", CR: "Kosta Rika", PA: "Panama",
   PL: "Polonya", CZ: "Çekya", SK: "Slovakya", HU: "Macaristan", RO: "Romanya", BG: "Bulgaristan", HR: "Hırvatistan", SI: "Slovenya",
   EE: "Estonya", LV: "Letonya", LT: "Litvanya", UA: "Ukrayna", MD: "Moldova", BY: "Belarus", RU: "Rusya",
@@ -109,6 +114,7 @@ const EP_LABEL: Partial<Record<LegalStatusCode, { label: string; tone: PatentRep
 const NATIONAL: Record<LatinStatusCode, { state: RightState; label: string }> = {
   granted: { state: "granted", label: "Tescilli" },
   "grant-intended": { state: "pending", label: "Başvuru - tescil aşamasında" },
+  examination: { state: "pending", label: IN_EXAMINATION },
   refused: { state: "ended", label: "Reddedildi" },
   "refusal-appealed": { state: "pending", label: "Başvuru - ret itirazı" },
   withdrawn: { state: "ended", label: "Geri çekildi" },
@@ -117,6 +123,9 @@ const NATIONAL: Record<LatinStatusCode, { state: RightState; label: string }> = 
   undetermined: { state: "pending", label: IN_EXAMINATION },
   published: { state: "pending", label: IN_EXAMINATION },
 };
+
+/** INPI archives an application (unpaid fee, no reply); only the applicant withdraws one. */
+const nationalLabel = (a: LatinApplication) => (a.country === "BR" && /^Archived/.test(a.status.label) ? "Arşivlendi" : NATIONAL[a.status.code].label);
 
 const NEVER_VALIDATED = "Valide edilmedi";
 const EP_ROUTE = "Avrupa patenti (EP)";
@@ -166,13 +175,14 @@ function nationalLine(a: LatinApplication, route: string, today: ISODate): Right
   const live = st.state !== "ended" && !expired;
   const eff = /Effective DATE\s+(\d{4})(\d{2})(\d{2})/i.exec(a.lastEvent?.text.join(" ") ?? "");
   const notes: string[] = [];
-  if (st.state === "granted" && live) notes.push("EPO verisinde düşme kaydı yok. Yıllık ücretlerin ödendiği ulusal sicilden teyit edilmeli.");
+  if (a.national && st.state === "granted" && live) notes.push(`INPI gazetesinde (RPI ${a.national.issue} dahil) düşme kaydı yok.`);
+  else if (st.state === "granted" && live) notes.push("EPO verisinde düşme kaydı yok. Yıllık ücretlerin ödendiği ulusal sicilden teyit edilmeli.");
   if (a.status.code === "undetermined" || a.status.code === "published") notes.push("EPO verisinde bu başvurunun sonucunu bildiren bir kayıt yok; ulusal sicilden bakılmalı.");
   if (utility) notes.push("Faydalı model: 20 yıllık süre uygulanmaz.");
-  for (const f of a.flags) notes.push(f.kind === "nullity" ? `Hükümsüzlük davası kaydı (${d(f.date)}).` : `Dava kaydı (${d(f.date)}).`);
+  for (const f of a.flags) if (!f.resolved) notes.push(f.kind === "nullity" ? `Hükümsüzlük ${a.national ? "talebi" : "davası"} kaydı (${d(f.date)}).` : `Dava kaydı (${d(f.date)}).`);
   return {
     state: expired && st.state !== "ended" ? "ended" : st.state,
-    label: expired && st.state !== "ended" ? "Süresi doldu" : st.label,
+    label: expired && st.state !== "ended" ? "Süresi doldu" : nationalLabel(a),
     route,
     numbers: a.publications.map((p) => ({ number: p.number, date: p.date })),
     application: a.applicationNumber,
@@ -184,6 +194,26 @@ function nationalLine(a: LatinApplication, route: string, today: ISODate): Right
     spc: null,
     notes,
   };
+}
+
+/**
+ * One sentence on a Brazilian application when INPI's gazette says more than its status: what was
+ * decided on appeal, a nullity request, court cases and whether their outcome is published.
+ */
+function brazilRemark(a: LatinApplication): string | null {
+  if (!a.national) return null;
+  const said: string[] = [];
+  const open = a.flags.find((f) => f.kind === "nullity" && !f.resolved);
+  const refused = a.events.filter((e) => inpiCode(e) === "9.2").at(-1)?.date;
+  const word = (a.national.holder ?? "").toUpperCase().split(/[^A-ZÀ-Ý]+/).find((w) => w.length > 3);
+  if (a.status.code === "grant-cancelled") said.push(`patent ${d(a.status.date)} tarihinde ${/court/i.test(a.status.label) ? "mahkeme kararıyla" : "INPI tarafından"} iptal edildi`);
+  else if (a.status.code === "refusal-appealed" && refused) said.push(`${d(refused)} tarihinde reddedildi; ${d(a.status.date)} tarihli itiraz sonuçlanmadı`);
+  else if (/appeal dismissed/i.test(a.status.label)) said.push(`${a.status.code === "refused" ? "ret" : "arşivleme"} kararına itiraz ${d(a.status.date)} tarihinde reddedildi`);
+  if (open) said.push(`${d(open.date)} tarihli hükümsüzlük talebi sonuçlanmadı`);
+  const court = a.flags.find((f) => f.kind === "litigation" && !f.resolved);
+  if (court && (a.status.code === "granted" || (court.date ?? "") >= (a.status.date ?? "")))
+    said.push(`${word && court.detail?.toUpperCase().includes(`CLAIMANT: `) && court.detail.toUpperCase().split("·")[0].includes(word) ? "patent sahibinin açtığı dava" : "dava"} kaydı var (${d(court.date)}), sonucu gazetede yok`);
+  return said.length ? `Brezilya ${a.applicationNumber.replace(/\s+/g, "")}: ${said.join("; ")}.` : null;
 }
 
 /** A Eurasian patent in one country: lapses are recorded per state, so they are read per state. */
@@ -305,6 +335,7 @@ export interface ReportInput {
   familyEps?: { doc: string; register: { code: LegalStatusCode; validation?: string[] } | null }[];
   /** Canadian patent number → expiry in the Health Canada Patent Register. */
   hcListed?: Map<string, { expires: string | null; brands: string[] }>;
+  inpi?: PatentReport["inpi"];
   today: ISODate;
 }
 
@@ -447,7 +478,9 @@ export function buildPatentReport(x: ReportInput): PatentReport {
         : addMonths(limit.last, 18) > today
           ? `PCT ulusal aşama süreleri ${d(limit.first)} – ${d(limit.last)} tarihlerinde doldu; son girişler henüz yayımlanmamış olabilir.`
           : null,
-    countries: [...list(["CA"], "CA"), ...list(Object.keys(CENTRAL_AMERICA), "CAM"), ...list(Object.keys(EASTERN_EUROPE), "EEU")],
+    countries: [...list(["CA"], "CA"), ...list(["BR"], "BR"), ...list(Object.keys(CENTRAL_AMERICA), "CAM"), ...list(Object.keys(EASTERN_EUROPE), "EEU")],
+    remarks: apps.filter((a) => a.country === "BR" && a.relation === "direct").map(brazilRemark).filter((r): r is string => !!r),
+    inpi: x.inpi ?? null,
     error: null,
   };
 }
@@ -465,7 +498,7 @@ export interface Row {
   date: string;
 }
 
-const GROUPS: CountryReport["group"][] = ["CA", "CAM", "EEU"];
+const GROUPS: CountryReport["group"][] = ["CA", "BR", "CAM", "EEU"];
 
 /** Lines worth showing: not a missing member, not an EP never validated there, not a state of an EP that itself ended. */
 const shown = (l: RightLine) =>
@@ -507,11 +540,14 @@ export interface Cell {
   family: boolean;
   /** Next to the patent's own counterpart there is also a live INPADOC family member. */
   alsoFamily: boolean;
+  /** A family cell where the patent's own counterpart existed and ended (refused, annulled, lapsed …). */
+  ended?: { status: string; date: string } | null;
 }
 
 /**
  * All countries against all patents: the patent's own counterpart, or — when there is none in
- * force or pending — a live INPADOC family member. Null: no counterpart found.
+ * force or pending — a live INPADOC family member, with how the own counterpart ended when there
+ * was one. Null: no counterpart found.
  */
 export function overview(patents: PatentReport[]): { country: string; cells: (Cell | null)[] }[] {
   const ref = patents.find((p) => p.countries.length)?.countries ?? [];
@@ -526,7 +562,7 @@ export function overview(patents: PatentReport[]): { country: string; cells: (Ce
       const l = useFamily ? rel : own;
       // Several family members with the same status: all their dates, as each is a filing of its own.
       const dates = l && useFamily ? [...new Set(family.filter((k) => k.label === l.label).map(lineDate))].slice(0, 3).join(" · ") : l ? lineDate(l) : "";
-      return l ? { status: l.label, state: l.state, date: dates, spc: l.state === "ended" ? null : l.spc, family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended" } : null;
+      return l ? { status: l.label, state: l.state, date: dates, spc: l.state === "ended" ? null : l.spc, family: useFamily, alsoFamily: !useFamily && !!rel && rel.state !== "ended", ended: useFamily && own ? { status: own.label, date: lineDate(own) } : null } : null;
     }),
   }));
 }

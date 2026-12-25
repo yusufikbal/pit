@@ -27,9 +27,9 @@ describe("counterparts report", () => {
   const wo: FamilyMember = { ...m("WO", "2015036902", "A1", "2015-03-19", [], "2014-09-04", [IN]), application: { country: "IB", docNumber: "2014064233", kind: "W", date: "2014-09-04" } };
   const ep = (legal: LegalEvent[]) => [m("EP", "3043773", "A1", "2016-07-20", legal), m("EP", "3043773", "B1", "2021-06-30", legal)];
 
-  it("covers the 23 countries in the order asked", () => {
+  it("covers the 24 countries in the order asked", () => {
     const r = run(fam(wo, ...ep([])));
-    expect(r.countries.map((c) => c.code).join(" ")).toBe("CA GT BZ HN SV NI CR PA PL CZ SK HU RO BG HR SI EE LV LT UA MD BY RU");
+    expect(r.countries.map((c) => c.code).join(" ")).toBe("CA BR GT BZ HN SV NI CR PA PL CZ SK HU RO BG HR SI EE LV LT UA MD BY RU");
     expect(r.expires).toBe("2034-09-04");
   });
 
@@ -122,7 +122,7 @@ describe("counterparts report", () => {
 
     // The last table has every country; "—" (null) where nothing was found.
     const table = overview([r, { ...r, error: "x", countries: [] }]);
-    expect(table).toHaveLength(23);
+    expect(table).toHaveLength(24);
     const cell = (name: string) => table.find((q) => q.country === name)!.cells;
     expect(cell("Guatemala")).toEqual([null, null]);
     expect(cell("Bulgaristan")[0]).toBeNull();

@@ -3,9 +3,9 @@
  * regulatory category ANVISA gives each registration (Novo = new medicine, Genérico, Similar,
  * Biológico, Específico …). The file has no dosage form, so products are matched by ingredient.
  */
-import { innKey } from "../inn";
 import type { RouteGroup } from "../library/productForm";
 import type { CmedIndex } from "./cmed";
+import { brKeys } from "./innPt";
 
 export interface BrProduct {
   name: string;
@@ -21,6 +21,18 @@ export interface BrProduct {
   presentations?: string[];
   groups?: RouteGroup[];
   cmedType?: string;
+  /** End of the registration's validity (YYYY-MM). */
+  expires?: string | null;
+  /** Where the form comes from when no priced presentation states it: ANVISA's form code, or the reference product. */
+  formBasis?: "code" | "reference";
+  /** Reference product ANVISA names for this registration; "self" when it is a reference product. */
+  reference?: string;
+}
+
+/** scripts/anvisa-registrations.py: registration → [reference product, dosage-form codes]. */
+export interface BrRegistrations {
+  asOf: string | null;
+  regs: Record<string, [string, string]>;
 }
 
 export interface BrProducts {
@@ -75,6 +87,27 @@ export class CsvStream {
   }
 }
 
+/**
+ * ANVISA has switched files from Latin-1 to UTF-8 without notice: the encoding is taken from the
+ * first bytes that are not plain ASCII.
+ */
+export class AnvisaDecoder {
+  private decoder: TextDecoder | null = null;
+  decode(bytes?: Uint8Array): string {
+    if (!bytes) return this.decoder?.decode() ?? "";
+    if (!this.decoder) {
+      if (bytes.every((b) => b < 0x80)) return new TextDecoder().decode(bytes);
+      try {
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+        this.decoder = new TextDecoder("utf-8");
+      } catch {
+        this.decoder = new TextDecoder("latin1");
+      }
+    }
+    return this.decoder.decode(bytes, { stream: true });
+  }
+}
+
 const brDate = (s: string) => {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s.trim());
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
@@ -110,18 +143,50 @@ export function anvisaCollector() {
         holder: holder ? holder.replace(/^\d{8,14}\s*-\s*/, "") : null,
         active: /^ativo$/i.test(get("SITUACAO_REGISTRO")),
         inn: inn.split(/\s*(?:,|\+|;)\s*/).filter(Boolean),
+        expires: /^(0[1-9]|1[0-2])(\d{4})$/.exec(get("DATA_VENCIMENTO_REGISTRO"))?.slice(1).reverse().join("-") ?? null,
       });
     },
   };
 }
 
-/** Registrations with exactly the record's active ingredients. */
+const productKeys = new WeakMap<BrProduct, string>();
+const keysOf = (p: BrProduct) => {
+  let k = productKeys.get(p);
+  if (k === undefined) productKeys.set(p, (k = brKeys(p.inn).join("|")));
+  return k;
+};
+
+/** Registrations with exactly the record's active ingredients (salts and hydrates of one substance count once). */
 export function brProductsFor(ingredients: string[], list: BrProduct[]): BrProduct[] {
-  const want = ingredients.map(innKey);
-  return list.filter((p) => {
-    const have = p.inn.map(innKey);
-    return have.length === want.length && want.every((w) => have.includes(w));
-  });
+  const want = brKeys(ingredients).join("|");
+  return want ? list.filter((p) => keysOf(p) === want) : [];
+}
+
+const registrationKey = (s: string) => s.replace(/\D/g, "").padStart(9, "0").slice(0, 9);
+
+const learned = new WeakMap<BrRegistrations, { index: CmedIndex; codes: Map<string, RouteGroup> }>();
+/**
+ * ANVISA publishes no list of its dosage-form codes. Their route is learned from the registrations
+ * that have a priced presentation: a code counts when at least 95% of them (three or more) agree.
+ */
+export function formCodes(regs: BrRegistrations, index: CmedIndex): Map<string, RouteGroup> {
+  const known = learned.get(regs);
+  if (known?.index === index) return known.codes;
+  const seen = new Map<string, Map<RouteGroup, number>>();
+  for (const [reg, [, form]] of Object.entries(regs.regs)) {
+    const groups = index[reg]?.groups;
+    if (!form || form.includes(",") || groups?.length !== 1) continue;
+    const n = seen.get(form) ?? seen.set(form, new Map()).get(form)!;
+    n.set(groups[0], (n.get(groups[0]) ?? 0) + 1);
+  }
+  const codes = new Map<string, RouteGroup>();
+  for (const [code, n] of seen) {
+    const total = [...n.values()].reduce((a, b) => a + b, 0);
+    const [group, top] = [...n].sort((a, b) => b[1] - a[1])[0];
+    if (total >= 3 && top / total >= 0.95) codes.set(code, group);
+  }
+  learned.set(regs, { index, codes });
+  return codes;
 }
 
 /** ANVISA's category for a new medicine (reference) vs. a copy. */
@@ -132,11 +197,32 @@ export const BR_REFERENCE = /^(novo|biol[oó]gico|espec[ií]fico)$/i;
  * form, leaves out registrations whose priced presentations are all of another route group.
  * Registrations not in the price list are kept: their form is unknown.
  */
-export function withCmed(products: BrProduct[], index: CmedIndex | null, group: RouteGroup | null): { products: BrProduct[]; excluded: BrProduct[] } {
-  const enriched = products.map((p) => {
-    const e = index?.[p.registration.replace(/\D/g, "").padStart(9, "0").slice(0, 9)];
-    return e ? { ...p, presentations: e.presentations, groups: e.groups, cmedType: e.type } : p;
+export function withCmed(
+  products: BrProduct[],
+  index: CmedIndex | null,
+  group: RouteGroup | null,
+  regs: BrRegistrations | null = null,
+): { products: BrProduct[]; excluded: BrProduct[] } {
+  const codes = index && regs ? formCodes(regs, index) : null;
+  const enriched = products.map((p): BrProduct => {
+    const reg = registrationKey(p.registration);
+    const e = index?.[reg];
+    const [ref, form] = regs?.regs[reg] ?? ["", ""];
+    const reference = /^MEDICAMENTO DE REFER/i.test(ref) ? "self" : ref || undefined;
+    const out: BrProduct = reference ? { ...p, reference } : p;
+    if (e) return { ...out, presentations: e.presentations, groups: e.groups, cmedType: e.type };
+    const groups = codes && form ? form.split(",").map((c) => codes.get(c)) : [];
+    // Every form of the registration must be known, else a form could be left out unseen.
+    if (!groups.length || groups.some((g) => !g)) return out;
+    return { ...out, groups: [...new Set(groups as RouteGroup[])], formBasis: "code" };
   });
+  // A copy has the pharmaceutical form of its reference product (Law 9.787/1999).
+  const formOf = new Map<string, Set<RouteGroup>>();
+  for (const p of enriched) for (const g of p.groups ?? []) (formOf.get(p.name.toUpperCase()) ?? formOf.set(p.name.toUpperCase(), new Set()).get(p.name.toUpperCase())!).add(g);
+  for (const [i, p] of enriched.entries()) {
+    const ref = !p.groups?.length && p.reference ? formOf.get(p.reference.toUpperCase()) : undefined;
+    if (ref?.size === 1) enriched[i] = { ...p, groups: [...ref], formBasis: "reference" };
+  }
   if (!group || !index) return { products: enriched, excluded: [] };
   const keep = enriched.filter((p) => !p.groups?.length || p.groups.includes(group));
   return { products: keep, excluded: enriched.filter((p) => !keep.includes(p)) };

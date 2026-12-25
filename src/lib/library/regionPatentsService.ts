@@ -1,4 +1,5 @@
 import "server-only";
+import { getInpiMeta, withBrazil } from "../brazil/inpiStore";
 import { addMonths } from "../dates";
 import { EpoError } from "../epo/errors";
 import type { PatentFamily } from "../epo/familyParser";
@@ -39,7 +40,8 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
         .filter((d): d is string => !!d)
         .sort()[0] ?? null;
     const ca = buildLatinResult(fam, num.display, num.number, now, "canada");
-    const la = buildLatinResult(fam, num.display, num.number, now, "latin");
+    const la = buildLatinResult(await withBrazil(fam), num.display, num.number, now, "latin");
+    const inpi = await getInpiMeta();
     const us = buildLatinResult(fam, num.display, num.number, now, "us");
     const sa = buildLatinResult(fam, num.display, num.number, now, "saudi");
     const east = buildLatinResult(fam, num.display, num.number, now, "east");
@@ -51,6 +53,7 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
       saudi: [...sa.direct, ...sa.related],
       east: [...east.direct, ...east.related],
       pct: pctOf(fam),
+      inpi: inpi ? { issue: inpi.last, asOf: inpi.lastDate } : null,
       epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
       epGrant,
       // Türkiye: validation and annual fees reported by TÜRKPATENT to the EPO (only for a granted EP).
