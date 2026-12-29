@@ -149,7 +149,30 @@ function appealIsPending(a: Appeal) {
   return a.status === "pending";
 }
 
+/** Codes that already say what a revocation means for the patent (final, or not final yet). */
+const REVOCATION_HANDLED: LegalStatusCode[] = ["FINALLY_REVOKED", "APPEAL_PENDING", "REVOKED_APPEAL_PERIOD_OPEN", "REMITTED_TO_OPPOSITION_DIVISION"];
+
+/**
+ * The Register sets its status to "Patent revoked" once a revocation has taken effect. The decision
+ * itself is not always recorded as an outcome, so without this step such a patent would still be shown
+ * as "Opposition Pending" or as maintained.
+ */
 export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
+  const status = classifyFromProceedings(input);
+  const { grantDate, epoStatusText } = input;
+  if (!grantDate || input.mode === "manual" || !epoSaysRevoked(epoStatusText)) return status;
+  if (REVOCATION_HANDLED.includes(status.code) || input.appeals.some(appealIsPending)) return status;
+  const byProprietor = /by (the )?proprietor/i.test(epoStatusText!);
+  return make(
+    "FINALLY_REVOKED",
+    true,
+    [`Register status: "${epoStatusText}"${input.revocationDate ? ` (date of revocation ${input.revocationDate})` : ""}; no appeal is pending.`],
+    epoStatusText,
+    byProprietor ? "Revoked at the request of the proprietor (Art. 105a EPC)" : null,
+  );
+}
+
+function classifyFromProceedings(input: ClassificationInput): LegalStatus {
   const { today, grantDate, oppositionDeadline, epoStatusText } = input;
   const reasoning: string[] = [];
 
@@ -262,6 +285,17 @@ export function classifyLegalStatus(input: ClassificationInput): LegalStatus {
         epoStatusText,
         "Decision under appeal not available",
         { oppositionOutcome: OPPOSITION_OUTCOME_LABEL.unknown, decisionDate: null, appealStatus: APPEAL_ONGOING },
+      );
+    }
+    if (input.oppositionClosedWithoutDecision && /has been granted/i.test(epoStatusText ?? "")) {
+      return make(
+        "MAINTAINED_AS_GRANTED",
+        true,
+        [
+          `Opposition proceedings terminated${input.oppositionClosedWithoutDecision.date ? ` on ${input.oppositionClosedWithoutDecision.date}` : ""} without a decision on the patent; Register status: "${epoStatusText}".`,
+        ],
+        epoStatusText,
+        "Opposition proceedings terminated without a decision on the merits",
       );
     }
     if (input.oppositionClosedWithoutDecision) {

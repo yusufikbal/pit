@@ -55,6 +55,28 @@ describe("classifyLegalStatus", () => {
     expect(classifyLegalStatus({ ...base, grantDate: null }).code).toBe("UNKNOWN");
   });
 
+  it("Register says revoked, no decision outcome recorded → finally revoked, not pending", () => {
+    const s = classifyLegalStatus({ ...base, epoStatusText: "Patent revoked", revocationDate: "2026-10-14" });
+    expect(s.code).toBe("FINALLY_REVOKED");
+    expect(s.verified).toBe(true);
+    expect(s.reasoning[0]).toContain("2026-10-14");
+  });
+
+  it("Register says revoked while an appeal is pending → not final", () => {
+    expect(classifyLegalStatus({ ...base, epoStatusText: "Patent revoked", appeals: [appeal({})] }).code).toBe("APPEAL_PENDING");
+  });
+
+  it("revoked by the proprietor after the opposition was rejected → finally revoked", () => {
+    const s = classifyLegalStatus({ ...base, epoStatusText: "Patent revoked by proprietor", odDecisions: [{ ...revokedOD, outcome: "rejected" }] });
+    expect(s.code).toBe("FINALLY_REVOKED");
+    expect(s.detail).toMatch(/proprietor/);
+  });
+
+  it("opposition terminated without a decision, patent still granted → maintained as granted", () => {
+    const s = classifyLegalStatus({ ...base, epoStatusText: "The patent has been granted", oppositionClosedWithoutDecision: { date: "2023-03-10", text: "Opposition procedure terminated" } });
+    expect(s.code).toBe("MAINTAINED_AS_GRANTED");
+  });
+
   it("opposition pending without decision", () => {
     expect(classifyLegalStatus(base).code).toBe("OPPOSITION_PENDING");
   });

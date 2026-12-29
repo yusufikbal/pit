@@ -1028,6 +1028,8 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
         : null;
 
   const epoStatusText = raw.statuses[0]?.text ?? null;
+  // The Bulletin event is the evidence when the biblio has no "date-terminated" field.
+  const terminated = raw.oppositionTerminatedDate ?? raw.events.find((e) => /^opposition procedure terminated/i.test(e.text ?? ""))?.date ?? null;
   const status = classifyLegalStatus({
     today,
     grantDate,
@@ -1037,8 +1039,8 @@ export function buildPatentResult(raw: RawRegister, num: NormalizedPatentNumber,
     odDecisions,
     appeals: oppositionAppeals,
     examinationAppeals: appeals.filter((a) => a.phase === "examination"),
-    oppositionClosedWithoutDecision: raw.oppositionTerminatedDate
-      ? { date: raw.oppositionTerminatedDate, text: "Opposition procedure terminated" }
+    oppositionClosedWithoutDecision: terminated
+      ? { date: terminated, text: "Opposition procedure terminated" }
       : null,
     epoStatusText,
     revocationDate: raw.revocationDate,
