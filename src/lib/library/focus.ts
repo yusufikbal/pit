@@ -183,7 +183,7 @@ export function extensionCell(x: FocusInput): FocusCell {
   }
   if (x.key === "AE")
     return cell("Not in PIT's sources", "mute", [
-      ["Basis", "UAE / GCC patents reach PIT only through the EPO family data (incomplete for these offices). The UAE patent register (Ministry of Economy) has no automated access."],
+      ["Basis", "EPO family data (incomplete for these offices), the UAE patent register (Ministry of Economy), asked for the family's PCT applications, and the few GCC patents PIT knows of. The GCC Patent Office has no automated access: its patents must be checked by hand."],
     ]);
   if (x.key === "LA-BR")
     return cell("None", "mute", [

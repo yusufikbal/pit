@@ -1,6 +1,7 @@
 import "server-only";
 import { EpoError } from "../epo/errors";
 import { withBrazil } from "../brazil/inpiStore";
+import { withUae } from "../gulf/ipdlStore";
 import { buildLatinResult, type LatinResult } from "../latin/buildLatin";
 import { normalizePatentNumber, type PublicationNumber } from "../patentNumber";
 import type { ApiErrorBody, PatentResult } from "../types";
@@ -10,6 +11,9 @@ import { getPatent } from "./patentService";
 
 export type GlobalRegion = "turkey" | "europe" | "us" | "canada" | "latin" | "saudi" | "east";
 export const GLOBAL_REGIONS: GlobalRegion[] = ["turkey", "europe", "us", "canada", "latin", "saudi", "east"];
+
+/** Time a search may spend on the UAE patent register. */
+const UAE_BUDGET = 20_000;
 
 type Part<T> = { ok: true; data: T } | { ok: false; error: ApiErrorBody };
 
@@ -66,8 +70,11 @@ export async function getGlobal(num: PublicationNumber, regions: GlobalRegion[])
   const region = async (r: "turkey" | "us" | "canada" | "latin" | "saudi" | "east"): Promise<Part<LatinResult> | undefined> => {
     if (!want(r) || !family) return undefined;
     if (!family.ok) return { ok: false, error: family.error };
-    const fam = r === "latin" ? await withBrazil(family.fam) : family.fam;
-    const data = buildLatinResult(fam, num.display, anchorOf(num, family.fam), now, r);
+    const anchor = anchorOf(num, family.fam);
+    const uae = r === "saudi" ? await withUae(family.fam, anchor, Date.now() + UAE_BUDGET) : null;
+    const fam = r === "latin" ? await withBrazil(family.fam) : (uae?.fam ?? family.fam);
+    const data = buildLatinResult(fam, num.display, anchor, now, r);
+    if (uae) data.uae = uae.check;
     if (r === "us") await addOrangeBook(data);
     return { ok: true, data };
   };

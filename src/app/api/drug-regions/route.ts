@@ -3,6 +3,7 @@ import { regionPatentsMany } from "@/lib/library/regionPatentsService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const MAX = 20;
 
@@ -12,6 +13,6 @@ const MAX = 20;
  */
 export async function GET(req: NextRequest) {
   const eps = [...new Set((req.nextUrl.searchParams.get("eps") ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, MAX);
-  const out = await regionPatentsMany(eps);
+  const out = await regionPatentsMany(eps, true);
   return NextResponse.json({ ok: true, data: out }, { headers: { "Cache-Control": "private, max-age=600" } });
 }

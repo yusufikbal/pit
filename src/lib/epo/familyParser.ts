@@ -130,16 +130,18 @@ export interface LegalEvent {
   ref?: { country: string | null; code: string | null; description: string | null } | null;
 }
 
-/** What a national office's own publication says about the application (Brazil: INPI's gazette). */
+/** What a national office's own publication says about the application (Brazil: INPI's gazette; UAE: patent register). */
 export interface NationalRecord {
   source: string;
-  /** Last gazette issue read, and its date. */
-  issue: number;
+  /** Last gazette issue read; null for a register looked up on `asOf`. */
+  issue: number | null;
   asOf: ISODate;
   title: string | null;
   holder: string | null;
   divisionalOf: string | null;
   filed: ISODate | null;
+  /** Status the office's register states itself (UAE). */
+  status?: { code: "granted" | "examination" | "refused" | "withdrawn" | "lapsed" | "undetermined"; date: ISODate | null; basis: string; verified?: boolean };
 }
 
 export interface FamilyMember {

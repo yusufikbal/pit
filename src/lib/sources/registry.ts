@@ -453,6 +453,34 @@ export const SOURCES: SourceDef[] = [
       "robots.txt disallows automated access to /drugdirectory/: no crawling or automated export. The user downloads the site's Excel / CSV export and imports it in Data sources (preview, history, drop guard). 'Registered On' is the record's registration date — never assumed to be the originator's first UAE authorisation.",
   },
   {
+    id: "ae-ipdl",
+    country: "AE",
+    authority: "UAE Ministry of Economy and Tourism",
+    name: "Patent register (IPDL public search), asked by PCT application number",
+    url: "https://eservices.moec.gov.ae/patent/IPDLListingPatent?Domain=36",
+    dataTypes: ["patent-family", "patent-status"],
+    access: "html",
+    auth: "none",
+    automation: "auto",
+    implementation: "src/lib/gulf/ipdl.ts, ipdlStore.ts",
+    limitations:
+      "National UAE filings only. The search page's own request is used (no documented API): it can change without notice; an answer in another shape counts as a failure, never as 'no record'. Answers are kept 30 days (7 days while an application is pending). The site allows personal, non-commercial use of its content. Divisionals and national filings without a PCT number may be missed.",
+  },
+  {
+    id: "gcc-gazette",
+    country: "AE",
+    authority: "GCC Patent Office",
+    name: "GCC patents (filed until 6 January 2021, valid in the UAE and Saudi Arabia)",
+    url: "https://www.gccpo.org/CustomersService/Adv_SearchEn",
+    dataTypes: ["patent-family"],
+    access: "none",
+    auth: "none",
+    automation: "none",
+    implementation: "src/lib/gulf/gcc.ts (a few patents found as public search-result excerpts)",
+    limitations:
+      "gccpo.org refuses automated access. PIT holds only the entries listed in gcc.ts, to be confirmed at the office; for every other family a GCC patent cannot be excluded.",
+  },
+  {
     id: "ae-ede",
     country: "AE",
     authority: "Emirates Drug Establishment / MOHAP",
@@ -478,7 +506,7 @@ export const SOURCES: SourceDef[] = [
     automation: "rule",
     implementation: "src/lib/library/entry.ts (UAE row)",
     limitations:
-      "Art. 62(2): test data protected up to 5 years from submission. Ministerial Decree 321 of 2020 (8 years from UAE approval) could not be read: uaelegislation.gov.ae blocks automated access (Cloudflare).",
+      "Art. 62(2): test data protected up to 5 years from submission. Ministerial Decree 321 of 2020 (8 years from the UAE approval of a new active ingredient; evidence of no UAE patent in force required from every generic) read in the scan published by Dubai Healthcare City.",
     check: { url: "https://www.wipo.int/wipolex/en/text/589520", expect: /Undisclosed Information/ },
   },
 ];

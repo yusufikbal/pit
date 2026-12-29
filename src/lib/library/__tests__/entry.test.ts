@@ -575,7 +575,10 @@ describe("Gulf rows without EPO family data", () => {
     const withEde = genericEntry({ record, today: "2026-12-17", regions: ["AE"], family: [] as never, aeProducts: { count: 2, earliest: { name: "OZEMPIC", date: "2019-05-01" }, datasetDate: "2026-12-20" } })[0];
     expect(withEde.dataProtection.state).toBe("unknown");
     expect(withEde.dataProtection.source).toMatch(/not assumed to be the originator's first UAE authorisation/);
-    expect(withEde.estimates?.find((e) => e.what === "Data protection")).toMatchObject({ date: "2027-05-01" });
+    // Registered before Decree 321/2020 (about October 2020): outside its 8 years (art. 6).
+    expect(withEde.estimates?.find((e) => e.what === "Data protection")).toBeUndefined();
+    const later = genericEntry({ record, today: "2026-12-17", regions: ["AE"], family: [] as never, aeProducts: { count: 1, earliest: { name: "NEW", date: "2023-05-01" }, datasetDate: "2026-12-20" } })[0];
+    expect(later.estimates?.find((e) => e.what === "Data protection")).toMatchObject({ date: "2031-05-01" });
     expect(withEde.launch?.status).toBe("open");
     expect(rows.find((x) => x.key === "SA")).toBeTruthy();
   });

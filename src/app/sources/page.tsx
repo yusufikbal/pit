@@ -132,7 +132,7 @@ const COUNTRIES: { country: string; patents: S[]; products: S[]; protection: S[]
   },
   {
     country: "United Arab Emirates",
-    patents: [EPO_FAMILY, { name: "No AE / GCC member in the EPO data: no record found (family terms only as research estimates)", kind: "rule" }, { name: "UAE patent register", kind: "none" }],
+    patents: [EPO_FAMILY, { name: "UAE patent register (Ministry of Economy), by PCT number", kind: "auto" }, { name: "No AE / GCC record: no record found (family terms only as research estimates)", kind: "rule" }, { name: "GCC Patent Office register (a few known patents only)", kind: "none" }],
     products: [{ name: "EDE Registered Medical Product Directory (official export, imported in Data sources)", href: "https://services.ede.gov.ae/drugdirectory?lang=en-US", kind: "copy", note: "robots.txt disallows automated access" }],
     protection: [{ name: "Law 11/2021 art. 62(2), Decree 321/2020, Decree-Law 38/2024 — requires manual review", kind: "rule", note: "see Data sources" }],
     extension: [{ name: "Not available", kind: "none" }],

@@ -1,4 +1,5 @@
 import type { LatinApplication } from "../latin/buildLatin";
+import type { UaeCheck } from "../gulf/ipdl";
 import type { SpcCountry } from "../spc/fromLegal";
 import type { NationalStatus } from "../epo/nationalStatus";
 
@@ -19,6 +20,8 @@ export interface DrugRegionPatents {
   latin: LatinApplication[];
   /** Saudi Arabia (SA) and GCC Patent Office (GC) members; absent in copies made before it was added. */
   saudi?: LatinApplication[];
+  /** What the UAE patent register was asked for this family; absent in older copies. */
+  uae?: UaeCheck;
   /** Eastern European national members (PL … RU) and Eurasian (EA) members; absent in older copies. */
   east?: LatinApplication[];
   pct: PctInfo | null;

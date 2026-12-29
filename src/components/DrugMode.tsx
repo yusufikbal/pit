@@ -466,7 +466,7 @@ function RecordPage({
       } else if (row.key === "SA" || row.key === "AE") {
         if (fam) checked.push(fam);
         if (row.key === "SA" && saProducts.data) checked.push("SFDA open data (registered human medicines)");
-        missing.push(...(row.key === "SA" ? ["SAIP patent register"] : ["UAE patent register", "EDE / MOHAP registered medicines list (paid request only)"]));
+        missing.push(...(row.key === "SA" ? ["SAIP patent register"] : ["GCC Patent Office register", "EDE / MOHAP registered medicines list (paid request only)"]));
         label = fam ? "Partial coverage" : "Limited coverage";
       } else {
         if (fam) checked.push(fam);

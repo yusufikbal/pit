@@ -13,7 +13,7 @@
 | El Salvador | EPO family | SRS official list (weekly probe for new editions) | products |
 | Other Latin America | EPO family | CAFTA / TPA rules (no product date) | products, registers, rules for UY, PY, BO, EC, VE, CU |
 | Saudi Arabia | — | new target: SA / GC members, Gulf coverage gap handled, rule (≥5 y, official text), registry; products from SFDA open data with SFDA drug type (NCE / Generic / Biological) | SAIP; approval dates |
-| UAE | — | new target: AE / GC members, rule (8 y, secondary), registry | patent register; EDE / MOHAP (paid) |
+| UAE | UAE patent register (Ministry of Economy, by PCT number), AE / GC members, a few GCC patents (unverified) | rule (Decree 321/2020, text read), registry | GCC Patent Office register; EDE / MOHAP (paid) |
 
 ## Central America and Eastern Europe (added 22.12.2026)
 

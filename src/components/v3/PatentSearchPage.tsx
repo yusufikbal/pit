@@ -4,6 +4,7 @@ import { countedSpcs } from "@/lib/spc/fromLegal";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { addMonths, formatDate } from "@/lib/dates";
+import { uaeCheckText } from "@/lib/gulf/ipdl";
 import { historyKey, saveManualCase } from "@/lib/history";
 import { resultToManualCase } from "@/lib/manual/fromResult";
 import { CENTRAL_AMERICA, EASTERN_EUROPE, LATIN_AMERICA } from "@/lib/epo/familyParser";
@@ -73,7 +74,7 @@ function rowsFor(
       tone: TONE[a.status.tone] ?? "text-ink",
       term: a.termEnd ? formatDate(a.termEnd) : "—",
       extra: ob?.length ? `Orange Book: ${[...new Set(ob.map((o) => formatDate(o.expires)))].join(", ")}` : [a.termBasis, ...nationalNotes(a)].filter(Boolean).join(" · "),
-      source: a.national ? `${a.national.source} up to issue ${a.national.issue} (${formatDate(a.national.asOf)})` : source,
+      source: a.national ? `${a.national.source}${a.national.issue ? ` up to issue ${a.national.issue}` : ""} (${formatDate(a.national.asOf)})` : source,
       related: 0,
     };
   };
@@ -84,7 +85,7 @@ function rowsFor(
       none.push(name);
       continue;
     }
-    // Brazil: every application of the family is known from INPI's gazette, divisionals included — one row each.
+    // Brazil and the UAE: every application known from the office itself, divisionals included — one row each.
     if (direct.some((a) => a.national))
       for (const a of [...direct].sort((x, y) => (STATUS_RANK[x.status.code] ?? 9) - (STATUS_RANK[y.status.code] ?? 9))) rows.push(line(a, "direct", name));
     else {
@@ -255,7 +256,9 @@ export function PatentSearchPage({ query, targets }: { query: string; targets: T
     if (!targets.includes(t)) continue;
     const r = rowsFor(part, countries, source, t);
     allRows.push(...r.rows);
-    if (r.none.length) allNotes.push([t, `No family member in the EPO data: ${r.none.join(", ")} (national registers not searched).`]);
+    const uae = t === "AE" && part?.ok ? uaeCheckText(part.data.uae, formatDate) : null;
+    if (uae) allNotes.push([t, `${uae}. GCC patents (filed until 6 January 2021, also valid in the UAE) are not in this register: check gccpo.org by hand.`]);
+    if (r.none.length) allNotes.push([t, `No family member in the EPO data: ${r.none.join(", ")}${uae ? "" : " (national registers not searched)"}.`]);
     if (r.error) allNotes.push([t, `${TARGET_LABEL[t]}: ${r.error}`]);
   }
 

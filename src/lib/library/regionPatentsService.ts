@@ -1,6 +1,7 @@
 import "server-only";
 import { getInpiMeta, withBrazil } from "../brazil/inpiStore";
 import { addMonths } from "../dates";
+import { withUae } from "../gulf/ipdlStore";
 import { EpoError } from "../epo/errors";
 import type { PatentFamily } from "../epo/familyParser";
 import { buildLatinResult } from "../latin/buildLatin";
@@ -27,8 +28,13 @@ function pctOf(fam: PatentFamily) {
   };
 }
 
+/** PCT applications of one EP family asked for in the UAE register (the EP's own first). */
+const UAE_PER_EP = 3;
+/** Time a drug page may spend on the UAE register; what is left is answered from PIT's copy the next time. */
+const UAE_BUDGET = 25_000;
+
 /** One EP patent of a drug: its US, Canadian and Latin American family members, PCT route, EP filing date and granted SPCs. */
-export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
+export async function regionPatents(ep: string, uaeUntil = 0): Promise<DrugRegionPatents> {
   try {
     const num = normalizePatentNumber(ep);
     const fam = await getFamilyWithLegal(num);
@@ -43,7 +49,8 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
     const la = buildLatinResult(await withBrazil(fam), num.display, num.number, now, "latin");
     const inpi = await getInpiMeta();
     const us = buildLatinResult(fam, num.display, num.number, now, "us");
-    const sa = buildLatinResult(fam, num.display, num.number, now, "saudi");
+    const uae = await withUae(fam, { country: "EP", docNumber: num.number }, uaeUntil, UAE_PER_EP);
+    const sa = buildLatinResult(uae.fam, num.display, num.number, now, "saudi");
     const east = buildLatinResult(fam, num.display, num.number, now, "east");
     return {
       ep,
@@ -52,6 +59,7 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
       latin: [...la.direct, ...la.related],
       saudi: [...sa.direct, ...sa.related],
       east: [...east.direct, ...east.related],
+      uae: uae.check,
       pct: pctOf(fam),
       inpi: inpi ? { issue: inpi.last, asOf: inpi.lastDate } : null,
       epFiling: fam.members.find((m) => m.publication.country === "EP" && m.publication.docNumber === num.number)?.application?.date ?? null,
@@ -70,12 +78,13 @@ export async function regionPatents(ep: string): Promise<DrugRegionPatents> {
   }
 }
 
-/** Several EP numbers, three at a time, in the order given. */
-export async function regionPatentsMany(eps: string[]): Promise<DrugRegionPatents[]> {
+/** Several EP numbers, three at a time, in the order given. `liveUae`: ask the UAE register too (else stored answers only). */
+export async function regionPatentsMany(eps: string[], liveUae = false): Promise<DrugRegionPatents[]> {
+  const until = liveUae ? Date.now() + UAE_BUDGET : 0;
   const out: DrugRegionPatents[] = [];
   let next = 0;
   async function worker() {
-    while (next < eps.length) out.push(await regionPatents(eps[next++]));
+    while (next < eps.length) out.push(await regionPatents(eps[next++], until));
   }
   await Promise.all([worker(), worker(), worker()]);
   return out.sort((a, b) => eps.indexOf(a.ep) - eps.indexOf(b.ep));

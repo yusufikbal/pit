@@ -22,6 +22,7 @@ import { brazilTerm, brOf, readDispatches } from "../brazil/inpi";
 import { addMonths, compareIso, formatDate } from "../dates";
 import { EASTERN_EUROPE, LATIN_AMERICA, type DocRef, type FamilyMember, type LegalEvent, type NationalRecord, type PatentFamily } from "../epo/familyParser";
 import { pctOf } from "../epo/phases";
+import type { UaeCheck } from "../gulf/ipdl";
 import type { ISODate } from "../types";
 
 /** Regions PIT covers outside the EPO, each a set of patent authorities. */
@@ -114,6 +115,8 @@ export interface LatinResult {
   countries: string[];
   retrievedAt: string;
   dataSource: "epo-ops";
+  /** Gulf: what the UAE patent register was asked, and when. */
+  uae?: UaeCheck | null;
 }
 
 /** National offices' own search services (linked for verification, never scraped). */
@@ -122,6 +125,8 @@ export const NATIONAL_OFFICE: Record<string, { name: string; url: string }> = {
   AR: { name: "INPI Argentina", url: "https://portaltramites.inpi.gob.ar/" },
   CA: { name: "CIPO", url: "https://www.ic.gc.ca/opic-cipo/cpd/eng/search/number.html" },
   US: { name: "USPTO", url: "https://ppubs.uspto.gov/pubwebapp/" },
+  AE: { name: "UAE Ministry of Economy", url: "https://eservices.moec.gov.ae/patent/IPDLListingPatent?Domain=36" },
+  GC: { name: "GCC Patent Office", url: "https://www.gccpo.org/CustomersService/Adv_SearchEn" },
   BR: { name: "INPI Brasil", url: "https://busca.inpi.gov.br/pePI/" },
   CL: { name: "INAPI", url: "https://www.inapi.cl/" },
   CO: { name: "SIC", url: "https://sipi.sic.gov.co/" },
@@ -363,11 +368,17 @@ export function buildLatinResult(
       .sort((a, b) => compareIso(a.date, b.date));
     const national = members.map((m) => m.national).find(Boolean);
     const br = country === "BR" ? readDispatches(events) : null;
-    let status = br?.status ?? deriveStatus(br ? [] : events, publications, country);
+    const own = national?.status;
+    let status: LatinStatus = own
+      ? { code: own.code, ...LABEL[own.code], date: own.date, basis: own.basis, verified: own.verified ?? own.code !== "undetermined" }
+      : (br?.status ?? deriveStatus(br ? [] : events, publications, country));
     const filingDate = national?.filed ?? members.map((m) => m.application?.date).find(Boolean) ?? null;
     const ref = br ? brazilTerm(brOf(first), termReference(members, country).date, events) : null;
     if (br && ref?.end && compareIso(ref.end, now.toISOString().slice(0, 10)) < 0 && !["refused", "withdrawn", "grant-cancelled", "lapsed"].includes(status.code))
       status = { code: "lapsed", label: "Term ended", tone: "negative", date: ref.end, basis: ref.basis ?? "end of term", verified: true };
+    const term0 = own ? twentyYears(termReference(members, country)).end : null;
+    if (own && term0 && compareIso(term0, now.toISOString().slice(0, 10)) < 0 && !["refused", "withdrawn", "lapsed"].includes(status.code))
+      status = { ...status, code: "lapsed", label: "Term ended", tone: "negative", date: term0, basis: `${status.basis}; 20 years from filing have passed` };
     const ended = ["refused", "withdrawn", "grant-cancelled", "lapsed"].includes(status.code);
     const term = ref ?? twentyYears(termReference(members, country));
     const relation = members.some((m) => relationOf(m, epMembers) === "direct") ? "direct" : "related";

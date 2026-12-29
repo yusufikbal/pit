@@ -12,6 +12,7 @@
  * paediatric extension): they are left for a separate review. A year-only patent end counts as 31 December.
  */
 import { addMonths, formatDate } from "../dates";
+import { uaeCheckText } from "../gulf/ipdl";
 import type { ListedPatent } from "../canada/patentRegister";
 import type { LatinApplication } from "../latin/buildLatin";
 import type { CanadaRegulatory } from "../canada/register";
@@ -1072,7 +1073,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
   }
 
   // Gulf countries — EPO family members (national SA / AE, and GCC Patent Office GC patents, which
-  // covered all GCC states until 2021). The EPO data covers these offices only in part: a family
+  // covered all GCC states until 2021), the UAE patent register, and the GCC patents PIT knows of. The EPO data covers these offices only in part: a family
   // with no member there is NOT taken as "no patent". Its patents are counted as possibly in force
   // until the end of the family's term (filing + 20 years), and the molecule patent's latest
   // possible end is shown.
@@ -1081,6 +1082,11 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
     const pick = (f: DrugRegionPatents) => (f.saudi ?? []).filter((a) => codes.includes(a.country));
     const molFam = mol?.ep ? fams.find((f) => epKey(f.ep) === epKey(mol.ep!)) : undefined;
     const term = (f: DrugRegionPatents) => (f.epFiling ? addMonths(f.epFiling, 240) : null);
+    // The UAE register was asked for the family's PCT applications (GCC patents are another register).
+    const uaeNote = (f: DrugRegionPatents) => {
+      const t = key === "AE" ? uaeCheckText(f.uae, formatDate) : null;
+      return t ? ` · ${t}; GCC Patent Office not searched (no automated access)` : "";
+    };
     let molecule: Fact;
     if (!mol?.ep) molecule = unknown("Molecule patent not identified");
     else if (molFam && pick(molFam).length)
@@ -1090,7 +1096,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       molecule = {
         state: "unknown",
         date: null,
-        source: `${mol.ep}: no ${name} or GCC member in the EPO data (its coverage of these offices is incomplete) — no ${name} record found`,
+        source: `${mol.ep}: no ${name} or GCC member in the EPO data (its coverage of these offices is incomplete) — no ${name} record found${uaeNote(molFam)}${key === "AE" && term(molFam)! < today ? ` · Any patent filed there from this family would have ended by ${formatDate(term(molFam)!)}` : ""}`,
         estimate: { date: term(molFam)!, basis: `If ${mol.ep}'s family had a ${name} / GCC patent, it would end at the latest ${formatDate(term(molFam)!)} (family filing + 20 years; no extension counted)` },
       };
     else molecule = unknown(family ? `${mol.ep}: no EPO family data` : `${name} / GCC data not loaded yet`);
@@ -1105,7 +1111,7 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       estimates.push({
         what: `${f.ep} family (${labels.get(epKey(f.ep)) ?? "restrictive patent"})`,
         date: end,
-        basis: `No ${name} or GCC member found in the EPO data; if one exists it would end at the latest ${formatDate(end)} (family filing + 20 years)`,
+        basis: `${key === "AE" && f.uae?.checked.length && !f.uae.checked.some((c) => c.found) ? "No record in the UAE patent register; a GCC patent cannot be excluded" : `No ${name} or GCC member found in the EPO data`}; if one exists it would end at the latest ${formatDate(end)} (family filing + 20 years)`,
       });
     }
     row(key, key, name, molecule, dp, others, molName, [], estimates);
@@ -1124,13 +1130,13 @@ export function genericEntry({ record: r, today, regions, ema, mriFirst, family,
       state: "unknown",
       date: null,
       source:
-        `Requires manual review: Ministerial Decree 321/2020 (8 years from UAE marketing approval; kept in force by Decree-Law 38/2024 art. 180(2) until its executive regulations) and Federal Law 11/2021 art. 62(2) (undisclosed test data, up to 5 years from submission) are different protections; Decree-Law 38/2024 art. 18 leaves the periods to regulations not yet issued. ` +
+        `Requires manual review: Ministerial Decree 321/2020 (8 years from the UAE approval of an active ingredient not approved there before; products approved before about October 2020 are outside it; kept in force by Decree-Law 38/2024 art. 180(2) until its executive regulations) and Federal Law 11/2021 art. 62(2) (undisclosed test data, up to 5 years from submission) are different protections; Decree-Law 38/2024 art. 18 leaves the periods to regulations not yet issued. ` +
         (aeProducts === null || aeProducts === undefined
           ? "No official dataset imported yet: the first UAE authorisation is not known."
           : aeProducts.count
             ? `EDE directory: ${aeProducts.count} matching product(s); the earliest 'Registered On' found${ede ? ` (${ede.name}, ${formatDate(ede.date)})` : ""} is not assumed to be the originator's first UAE authorisation.`
             : "EDE directory: no matching product found."),
-      ...(ede
+      ...(ede && ede.date >= "2020-10-01"
         ? { estimate: { date: addMonths(ede.date, 96), basis: `8 years (Decree 321/2020) from the earliest EDE 'Registered On' found — ${ede.name}, ${formatDate(ede.date)}; not verified as the originator's first UAE authorisation` } }
         : {}),
     });
