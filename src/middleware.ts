@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { publicAccess, safeNext, sessionCookieName } from "@/lib/auth/config";
 import { sessionSecret, verifySession } from "@/lib/auth/session";
-import { TEMP_READ_PATH, tempReadAllowed } from "@/lib/epo/tempRead";
 
 /**
  * Every page and API route requires a valid signed session, except the login
@@ -29,8 +28,6 @@ export async function middleware(req: NextRequest) {
       ? NextResponse.next()
       : NextResponse.json({ ok: false, error: { code: "AUTH_REQUIRED", message: "Not allowed." } }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
-  // Temporary read-only EPO look-ups for the library check: own key, own end date (lib/epo/tempRead.ts).
-  if (pathname === TEMP_READ_PATH && (await tempReadAllowed(req.headers.get("authorization")))) return NextResponse.next();
   const secret = sessionSecret();
   const session = secret ? await verifySession(req.cookies.get(sessionCookieName())?.value, secret) : null;
 
