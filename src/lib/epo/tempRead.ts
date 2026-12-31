@@ -4,8 +4,8 @@
  * TEMP_READ_UNTIL, and this file, its route and the middleware line are removed after the check.
  */
 export const TEMP_READ_PATH = "/api/epo-read";
-/** 0 = switched off. An end date is set only once the owner has approved the access. */
-export const TEMP_READ_UNTIL: number = 0;
+/** Approved by the owner on 31.12.2026; every request is refused from this time on. */
+export const TEMP_READ_UNTIL: number = Date.parse("2027-01-02T06:00:00Z");
 const KEY_SHA256 = "b0999f0d4dc102b6f691ad898d077ea130ba1890b910572235a54f04d13a4801";
 
 export async function tempReadAllowed(authorization: string | null, now = Date.now(), expected = KEY_SHA256): Promise<boolean> {
